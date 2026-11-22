@@ -25,4 +25,5 @@ export const queryKeys = {
   },
   preferences: () => ["preferences"] as const,
   garageOrder: () => ["preferences", "garage_order"] as const,
+  fuelPrice: () => ["preferences", "fuel_price"] as const,
 };

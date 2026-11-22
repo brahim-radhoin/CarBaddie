@@ -77,6 +77,7 @@ function garage(logs: MaintenanceLogRead[] = [log("2026-01-20", 19_500, "wipers"
     maintenance_logs: logs,
     interval_overrides: [],
     odometer_readings: [],
+    fuel_entries: [],
     current_mileage: logs.reduce((max, l) => Math.max(max, l.mileage), 0),
   };
   const summaries = [summary("oil", "2025-01-01", 10_000), summary("tyres", "2025-06-01", 10_000), summary("wipers", "2026-01-20", 19_500)];

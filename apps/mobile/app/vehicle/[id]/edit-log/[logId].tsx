@@ -1,4 +1,5 @@
-import { StyleSheet, TouchableOpacity, View, Alert, ActivityIndicator } from "react-native";
+import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
+import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { DateField } from "@/components/DateField";
 import { PickerField, serviceTypeOptions } from "@/components/PickerField";
@@ -178,12 +179,12 @@ export default function EditLogScreen() {
       <View style={styles.dateHeaderRow}>
         <Text style={[styles.label, { color: colors.text, marginTop: 0 }]}>Date *</Text>
         <View style={styles.quickDateRow}>
-          <TouchableOpacity accessibilityRole="button" onPress={setToday} style={[styles.quickDatePill, { borderColor: colors.border }]}>
+          <Tap accessibilityRole="button" onPress={setToday} style={[styles.quickDatePill, { borderColor: colors.border }]}>
             <Text style={[styles.quickDateText, { color: colors.primary }]}>Today</Text>
-          </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" onPress={setYesterday} style={[styles.quickDatePill, { borderColor: colors.border }]}>
+          </Tap>
+          <Tap accessibilityRole="button" onPress={setYesterday} style={[styles.quickDatePill, { borderColor: colors.border }]}>
             <Text style={[styles.quickDateText, { color: colors.text }]}>Yesterday</Text>
-          </TouchableOpacity>
+          </Tap>
         </View>
       </View>
       <DateField label="Log date" value={date} onChange={setDate} min={checks.minDate} max={checks.maxDate} />
@@ -244,7 +245,7 @@ export default function EditLogScreen() {
       )}
 
       {/* Save Button */}
-      <TouchableOpacity accessibilityRole="button"
+      <Tap accessibilityRole="button"
         style={[styles.saveBtn, { backgroundColor: colors.primary }]}
         onPress={handleSave}
         disabled={isSaving}
@@ -255,10 +256,10 @@ export default function EditLogScreen() {
         ) : (
           <Text style={styles.saveBtnText}>Save changes</Text>
         )}
-      </TouchableOpacity>
+      </Tap>
 
       {/* Delete Button */}
-      <TouchableOpacity accessibilityRole="button"
+      <Tap accessibilityRole="button"
         style={styles.deleteBtn}
         onPress={handleDelete}
         disabled={isDeleting}
@@ -269,7 +270,7 @@ export default function EditLogScreen() {
         ) : (
           <Text style={styles.deleteBtnText}>Delete log entry</Text>
         )}
-      </TouchableOpacity>
+      </Tap>
     </KeyboardAwareScrollView>
   );
 }

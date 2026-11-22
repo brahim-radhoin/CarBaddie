@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { moveInGarage, splitGarage } from "@carbaddie/core";
+import Animated from "react-native-reanimated";
+import { ROW_LAYOUT } from "@/src/motion";
 import { Text } from "@/components/Themed";
 import { IconButton } from "@/components/Controls";
 import { TOUCH, useTheme } from "@/src/theme";
@@ -31,11 +33,11 @@ export default function ArrangeScreen() {
           {list.map((v, i) => {
             const name = `${v.make} ${v.model}`;
             return (
-              <View key={v.id} style={[styles.row, i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+              <Animated.View key={v.id} layout={ROW_LAYOUT} style={[styles.row, i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
                 <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{name}</Text>
                 <IconButton name="up" label={`Move ${name} earlier`} color={colors.text} disabled={i === 0} onPress={() => move(v.id, -1)} />
                 <IconButton name="down" label={`Move ${name} later`} color={colors.text} disabled={i === list.length - 1} onPress={() => move(v.id, 1)} />
-              </View>
+              </Animated.View>
             );
           })}
         </View>

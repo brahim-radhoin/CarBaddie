@@ -87,7 +87,7 @@ export function ServiceTypeLogHistoryPage() {
 
       {logs.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
-          No records logged for {serviceType.name} yet.
+          No logs for this service type yet
         </div>
       ) : (
         <div className="space-y-3">

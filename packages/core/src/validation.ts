@@ -2,7 +2,7 @@
 // are not checked here: backup/format.ts normalises old files instead of rejecting them, and
 // sync takes what other devices wrote (writers are strict, readers accept anything).
 //
-// Dates must be real calendar dates. Visit, log, odometer and acquisition dates can't be later
+// Dates must be real calendar dates. Visit, log, odometer, fill-up and acquisition dates can't be later
 // than today, nor before the vehicle could exist: model years go on sale the year before, so a
 // 2019 model can have history from 1 January 2018. The repository checks only what an edit
 // changes, so an old record that breaks a newer rule can still have its notes edited.
@@ -19,6 +19,8 @@ const MAX_INTERVAL_DAYS = 36_500;
 const MAX_NAME = 80;
 const MAX_SHORT_TEXT = 500;
 const MAX_NOTES = 5000;
+/** One fill-up above this many millilitres is a typo, not a tank (1,000 L covers lorries). */
+export const MAX_FILL_UP_ML = 1_000_000;
 
 /** The first day a vehicle of this model year can have history, or null when the year is unknown. */
 export function vehicleStartDate(year: number | null | undefined): string | null {
@@ -193,6 +195,31 @@ export function validateOdometerReading(data: { date?: string; mileage?: number 
   c.done();
 }
 
+export function validateFuelEntry(
+  data: { date?: string; mileage?: number | null; volume_ml?: number | null; cost_cents?: number | null; station?: string | null; notes?: string | null },
+  ctx?: DateContext,
+  /** Updates: only the fields present are checked. */
+  partial = false,
+): void {
+  const c = new Checker();
+  const missing = (value: unknown) => (partial ? value === null : value == null);
+  if (!partial || data.date !== undefined) c.required("date", data.date);
+  c.historyDate("date", "The date", data.date, ctx);
+  if (missing(data.mileage)) c.add("mileage", "This field is required.");
+  c.mileage("mileage", data.mileage);
+  const volume = data.volume_ml;
+  if (missing(volume)) c.add("volume_ml", "This field is required.");
+  else if (volume == null) {
+    // not part of this update
+  } else if (!Number.isInteger(volume) || volume <= 0) c.add("volume_ml", "Enter how much fuel went in.");
+  else if (volume > MAX_FILL_UP_ML) c.add("volume_ml", "That's more fuel than one fill-up can be.");
+  if (missing(data.cost_cents)) c.add("cost_cents", "This field is required.");
+  c.nonNegativeInt("cost_cents", data.cost_cents);
+  c.maxLength("station", data.station, MAX_NAME);
+  c.maxLength("notes", data.notes, MAX_NOTES);
+  c.done();
+}
+
 /** `partial`: only check header fields that are present (updates); `items`, when present, must not be empty. */
 export function validateServiceEvent(
   data: {
@@ -251,7 +278,17 @@ export function validatePreference(key: string, value: string): void {
   const c = new Checker();
   if (key === "currency" && !/^[A-Z]{3}$/.test(value)) c.add(key, "Use a three-letter currency code, e.g. EUR.");
   else if (key === "distance_unit" && value !== "km" && value !== "mi") c.add(key, "Use km or mi.");
-  else if (key !== "currency" && key !== "distance_unit") c.add(key, "Unknown preference.");
+  else if (key === "volume_unit" && value !== "l" && value !== "gal_us" && value !== "gal_uk") c.add(key, "Use litres or gallons.");
+  else if (key !== "currency" && key !== "distance_unit" && key !== "volume_unit") c.add(key, "Unknown preference.");
+  c.done();
+}
+
+/** The remembered fuel price: millionths of the currency per litre, or null to forget it. */
+export function validateFuelPrice(microPerLitre: unknown): void {
+  const c = new Checker();
+  if (microPerLitre !== null && (typeof microPerLitre !== "number" || !Number.isInteger(microPerLitre) || microPerLitre <= 0 || microPerLitre > 100_000_000_000)) {
+    c.add("fuel_price", "Enter the price of one litre (or gallon), e.g. 2.525.");
+  }
   c.done();
 }
 
@@ -277,7 +314,7 @@ export function validateIntervalOverride(data: { override_interval_km?: number |
  * A warning, not a rule: the reading that makes this one look wrong, i.e. a lower mileage on a
  * later date or a higher one on an earlier date. Odometers get replaced and old entries have
  * typos, so forms show it and still let the user save. `records` are the vehicle's other dated
- * readings (visits, logs, odometer readings); leave out the one being edited.
+ * readings (visits, logs, odometer readings, fill-ups); leave out the one being edited.
  */
 export function odometerConflict(
   date: string,
@@ -305,19 +342,21 @@ export function describeOdometerConflict(
   return `${conflict.kind === "higher-before" ? "Lower" : "Higher"} than ${distance(conflict.mileage)} on ${formatISO(conflict.date)}`;
 }
 
-/** A vehicle's dated readings for `odometerConflict`, without the visit, log or reading being edited. */
+/** A vehicle's dated readings for `odometerConflict`, without the visit, log, reading or fill-up being edited. */
 export function odometerRecords(
   vehicle: {
     maintenance_logs: readonly { id: string; event_id?: string | null; date: string; mileage: number }[];
     odometer_readings: readonly { id: string; date: string; mileage: number }[];
+    fuel_entries?: readonly { id: string; date: string; mileage: number }[];
   },
-  skip: { visitId?: string; logId?: string; readingId?: string } = {},
+  skip: { visitId?: string; logId?: string; readingId?: string; fuelEntryId?: string } = {},
 ): { date: string; mileage: number }[] {
   const logs = vehicle.maintenance_logs.filter(
     (l) => !(skip.visitId && (l.event_id === skip.visitId || l.id === skip.visitId)) && l.id !== skip.logId,
   );
   const readings = vehicle.odometer_readings.filter((r) => r.id !== skip.readingId);
-  return [...logs, ...readings].map((r) => ({ date: r.date, mileage: r.mileage }));
+  const fills = (vehicle.fuel_entries ?? []).filter((f) => f.id !== skip.fuelEntryId);
+  return [...logs, ...readings, ...fills].map((r) => ({ date: r.date, mileage: r.mileage }));
 }
 
 /** Whole numbers as people type them: "45000", "45 000", "45,000", "45.000". Null for anything else. */

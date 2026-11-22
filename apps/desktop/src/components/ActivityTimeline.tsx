@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
-import { formatISO } from "@carbaddie/core";
+import { formatISO, groupByMonth, visitMatches } from "@carbaddie/core";
 import { ServiceEventRead } from "../types";
-import { format, parseISO } from "date-fns";
 import { Gauge, Search, ArrowUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -24,37 +23,12 @@ export function ActivityTimeline({ visits, onSelectDate }: ActivityTimelineProps
   const units = useUnits();
 
   const filteredLogs = useMemo(() => {
-    let result = [...visits];
-
-    if (searchTerm) {
-      const lower = searchTerm.toLowerCase();
-      result = result.filter(
-        (visit) =>
-          visit.shop?.toLowerCase().includes(lower) ||
-          visit.notes?.toLowerCase().includes(lower) ||
-          visit.items.some((log) => log.notes?.toLowerCase().includes(lower) || log.service_type?.name.toLowerCase().includes(lower))
-      );
-    }
-
-    result.sort((a, b) => {
-      const timeA = new Date(a.date).getTime();
-      const timeB = new Date(b.date).getTime();
-      return sortOrder === "desc" ? timeB - timeA : timeA - timeB;
-    });
-
-    return result;
+    // Visits arrive newest first; the same search as the phone's Activity tab.
+    const result = visits.filter((visit) => visitMatches(visit, searchTerm));
+    return sortOrder === "desc" ? result : [...result].reverse();
   }, [visits, searchTerm, sortOrder]);
 
-  const groupedLogs = useMemo(() => {
-    return filteredLogs.reduce((groups, log) => {
-      const monthYear = format(parseISO(log.date), "MMMM yyyy");
-      if (!groups[monthYear]) {
-        groups[monthYear] = [];
-      }
-      groups[monthYear].push(log);
-      return groups;
-    }, {} as Record<string, ServiceEventRead[]>);
-  }, [filteredLogs]);
+  const groupedLogs = useMemo(() => groupByMonth(filteredLogs), [filteredLogs]);
 
   return (
     <div className="space-y-5">
@@ -83,17 +57,17 @@ export function ActivityTimeline({ visits, onSelectDate }: ActivityTimelineProps
 
       {/* Timeline Stream */}
       <div className="space-y-6">
-        {Object.keys(groupedLogs).length === 0 ? (
+        {groupedLogs.length === 0 ? (
           <div className="text-center py-8 text-xs text-muted-foreground border border-dashed border-border rounded-lg">
-            No activity matches your search criteria.
+            {visits.length === 0 ? "No visits yet" : "No visits match your search"}
           </div>
         ) : (
-          Object.entries(groupedLogs).map(([month, monthLogs]) => (
+          groupedLogs.map(({ month, items: monthLogs }) => (
             <div key={month} className="space-y-2.5">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-medium text-foreground tracking-tight">{month}</span>
                 <span className="h-px flex-1 bg-border/60" />
-                <span className="font-mono text-xs text-muted-foreground">{monthLogs.length} events</span>
+                <span className="font-mono text-xs text-muted-foreground">{monthLogs.length} {monthLogs.length === 1 ? "visit" : "visits"}</span>
               </div>
 
               <div className="space-y-2 pl-2 border-l border-border/80 ml-1">

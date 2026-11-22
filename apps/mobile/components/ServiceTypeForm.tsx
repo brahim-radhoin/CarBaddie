@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import React, { useState, useEffect } from "react";
-import { StyleSheet, TouchableOpacity, View, Alert, ActivityIndicator } from "react-native";
+import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
+import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
 import { useTheme, type Palette } from "@/src/theme";
@@ -234,7 +235,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
       {/* Resets Section (Inheritance) */}
       <View style={[styles.section, { borderTopColor: colors.border }]}>
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Resets interval countdown</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Resets these too</Text>
           {resets.length > 0 && (
             <View style={[styles.badge, { backgroundColor: colors.okBg }]}>
               <Text style={[styles.badgeText, { color: colors.ok }]}>{resets.length} selected</Text>
@@ -242,19 +243,19 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
           )}
         </View>
         <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
-          When this service is performed, also reset the scheduled countdown for these service types (e.g. Major Service resets Oil Change).
+          Logging this service also restarts the countdown for these service types
         </Text>
 
         {candidateCategories.length === 0 ? (
           <Text style={[styles.emptyNote, { color: colors.textMuted }]}>
-            No other service types exist yet.
+            No other service types yet
           </Text>
         ) : (
           <View style={styles.chipGrid}>
             {candidateCategories.map((st) => {
               const selected = resets.includes(st.id);
               return (
-                <TouchableOpacity accessibilityRole="button"
+                <Tap accessibilityRole="button"
                   key={`reset-${st.id}`}
                   style={[
                     styles.chip,
@@ -276,7 +277,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
                   >
                     {st.name}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               );
             })}
           </View>
@@ -286,7 +287,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
       {/* Suggestions Section */}
       <View style={[styles.section, { borderTopColor: colors.border }]}>
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Co-Performance Suggestions</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Suggested with this service</Text>
           {suggestions.length > 0 && (
             <View style={[styles.badge, { backgroundColor: colors.warnBg }]}>
               <Text style={[styles.badgeText, { color: colors.warn }]}>{suggestions.length} selected</Text>
@@ -294,19 +295,19 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
           )}
         </View>
         <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
-          When logging this service, suggest these additional maintenance items to perform together (e.g. Brake Pads suggests Brake Rotors).
+          Offered as extra items of the visit when this service is logged
         </Text>
 
         {candidateCategories.length === 0 ? (
           <Text style={[styles.emptyNote, { color: colors.textMuted }]}>
-            No other service types exist yet.
+            No other service types yet
           </Text>
         ) : (
           <View style={styles.chipGrid}>
             {candidateCategories.map((st) => {
               const selected = suggestions.includes(st.id);
               return (
-                <TouchableOpacity accessibilityRole="button"
+                <Tap accessibilityRole="button"
                   key={`sug-${st.id}`}
                   style={[
                     styles.chip,
@@ -326,7 +327,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
                   >
                     {selected ? "★ " : ""}{st.name}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               );
             })}
           </View>
@@ -337,9 +338,9 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
       <View style={[styles.section, { borderTopColor: colors.border }]}>
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Custom fields</Text>
-          <TouchableOpacity accessibilityRole="button" onPress={addField} style={styles.addFieldBtn}>
+          <Tap accessibilityRole="button" onPress={addField} style={styles.addFieldBtn}>
             <Text style={[styles.addFieldBtnText, { color: colors.primary }]}>Add field</Text>
-          </TouchableOpacity>
+          </Tap>
         </View>
         <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
           Extra values to record on each log, such as oil viscosity or tire tread depth.
@@ -359,9 +360,9 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
                 <Text style={[styles.fieldCardIndex, { color: colors.textMuted }]}>
                   Field #{idx + 1}
                 </Text>
-                <TouchableOpacity accessibilityRole="button" onPress={() => removeField(field._key)} style={styles.removeFieldBtn}>
+                <Tap accessibilityRole="button" onPress={() => removeField(field._key)} style={styles.removeFieldBtn}>
                   <Text style={styles.removeFieldBtnText}>Remove</Text>
-                </TouchableOpacity>
+                </Tap>
               </View>
 
               <Text style={[styles.subLabel, { color: colors.text }]}>Field name *</Text>
@@ -378,7 +379,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
                 {FIELD_TYPES.map((t) => {
                   const isSelected = field.field_type === t.type;
                   return (
-                    <TouchableOpacity accessibilityRole="button"
+                    <Tap accessibilityRole="button"
                       key={t.type}
                       style={[
                         styles.typePill,
@@ -401,7 +402,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
                       >
                         {t.label}
                       </Text>
-                    </TouchableOpacity>
+                    </Tap>
                   );
                 })}
               </View>
@@ -424,7 +425,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
       </View>
 
       {/* Save Button */}
-      <TouchableOpacity accessibilityRole="button"
+      <Tap accessibilityRole="button"
         style={[styles.saveBtn, { backgroundColor: colors.primary }]}
         onPress={handleSave}
         disabled={isSaving}
@@ -435,11 +436,11 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
         ) : (
           <Text style={styles.saveBtnText}>{isEdit ? "Save changes" : "Create service type"}</Text>
         )}
-      </TouchableOpacity>
+      </Tap>
 
       {/* Delete Button (Edit mode only) */}
       {isEdit && (
-        <TouchableOpacity accessibilityRole="button"
+        <Tap accessibilityRole="button"
           style={styles.deleteBtn}
           onPress={handleDelete}
           disabled={isDeleting}
@@ -450,7 +451,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
           ) : (
             <Text style={styles.deleteBtnText}>Delete service type</Text>
           )}
-        </TouchableOpacity>
+        </Tap>
       )}
     </KeyboardAwareScrollView>
   );

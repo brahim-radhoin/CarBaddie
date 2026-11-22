@@ -2,7 +2,6 @@ import { useState, useMemo, useRef } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router-dom";
 import { VehicleDetailContext } from "./VehicleDetailPage";
 import {
-  useAllLogsForVehicle,
   useServiceTypeSummaries,
   useServiceTypes,
   useDeleteMaintenanceLog,
@@ -11,12 +10,13 @@ import {
 } from "../api";
 import { ActivityTimeline } from "../components/ActivityTimeline";
 import { LogHistoryList } from "../components/LogHistoryList";
-import { VehicleStatistics, VehicleStatsData } from "../components/VehicleStatistics";
+import { VehicleStatistics } from "../components/VehicleStatistics";
 import { UpdateOdometerPopover } from "../components/UpdateOdometerPopover";
 import { useUnits } from "../hooks/useUnits";
-import { STATUS_LABEL, daysBetweenISO, formatISO, parseISO, summariseStatuses, todayISO } from "@carbaddie/core";
+import { STATUS_LABEL, formatDaysAgo, formatISO, summariseCosts, summariseStatuses, todayISO } from "@carbaddie/core";
 import { useUpcomingMaintenance } from "../hooks/useUpcomingMaintenance";
 import { VehiclePartsPanel } from "../components/Garage";
+import { FuelSection } from "../components/FuelSection";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -25,52 +25,29 @@ import { Skeleton } from "@/components/ui/skeleton";
 // Icons
 import { ChevronRight, Plus } from "lucide-react";
 import { SegmentedControl } from "@/components/interior/segmented-control";
+import { motion, useReducedMotion } from "motion/react";
 
 export function VehicleMaintenancePage() {
   const { vehicle } = useOutletContext<VehicleDetailContext>();
   const { vehicleId } = useParams<{ vehicleId: string }>();
   const navigate = useNavigate();
 
-  const { data: allLogs = [], isLoading: isLoadingLogs } = useAllLogsForVehicle(vehicleId);
   const { data: serviceTypeSummaries = [], isLoading: isLoadingSummaries } = useServiceTypeSummaries(vehicleId);
   const { data: allServiceTypes = [], isLoading: isLoadingTypes } = useServiceTypes();
   const { data: visits = [], isLoading: isLoadingVisits } = useVisitsForVehicle(vehicleId);
   const deleteLogMutation = useDeleteMaintenanceLog();
   const deleteVisitMutation = useDeleteServiceEvent();
   const units = useUnits();
+  const reduceMotion = useReducedMotion();
 
-  const [activeTab, setActiveTab] = useState<"dashboard" | "statistics" | "calendar">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "statistics" | "fuel" | "calendar">("dashboard");
   const [dateFilter, setDateFilter] = useState<string | null>(null);
   const historySectionRef = useRef<HTMLDivElement>(null);
 
-  const isLoading = isLoadingLogs || isLoadingSummaries || isLoadingVisits;
+  const isLoading = isLoadingSummaries || isLoadingVisits;
 
-  const vehicleStats = useMemo<VehicleStatsData | null>(() => {
-    if (!vehicle || !allLogs) return null;
-    const latestLog = allLogs.length > 0 ? allLogs[0] : null;
-    return {
-      currentMileage: vehicle.current_mileage ?? 0,
-      lastServiceDate: latestLog?.date ?? null,
-      daysSinceLastSvc: latestLog
-        ? daysBetweenISO(latestLog.date, todayISO())
-        : null,
-      totalLogs: allLogs.length,
-      totalCostCents: allLogs.reduce((sum, log) => sum + log.cost_cents, 0),
-      averageCostCentsPerService:
-        allLogs.length > 0 ? Math.round(allLogs.reduce((sum, log) => sum + log.cost_cents, 0) / allLogs.length) : 0,
-      vehicleAge: vehicle.year ? new Date().getFullYear() - vehicle.year : null,
-    };
-  }, [vehicle, allLogs]);
-
-  // Cost this year
-  const thisYear = new Date().getFullYear();
-  const costYTD = useMemo(
-    () =>
-      allLogs
-        .filter((l) => parseISO(l.date)?.y === thisYear)
-        .reduce((sum, l) => sum + l.cost_cents, 0),
-    [allLogs, thisYear]
-  );
+  // The same figures as the phone (core summariseCosts).
+  const costs = useMemo(() => summariseCosts(vehicle, todayISO()), [vehicle]);
 
   // Overdue services, from the shared due-date engine
   const upcomingItems = useUpcomingMaintenance({
@@ -115,16 +92,24 @@ export function VehicleMaintenancePage() {
           options={[
             { value: "dashboard", label: "Overview" },
             { value: "statistics", label: "Costs" },
+            { value: "fuel", label: "Fuel" },
             { value: "calendar", label: "Activity" },
           ]}
           value={activeTab}
-          onValueChange={(val) => setActiveTab(val as "dashboard" | "statistics" | "calendar")}
+          onValueChange={(val) => setActiveTab(val as "dashboard" | "statistics" | "fuel" | "calendar")}
         />
         <div className="hidden sm:block text-xs font-mono text-muted-foreground">
           {vehicle.vin ? `VIN ${vehicle.vin}` : "No VIN recorded"}
         </div>
       </div>
 
+      {/* The tab's content fades in, like the phone's (not under reduce motion) */}
+      <motion.div
+        key={activeTab}
+        initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+      >
       {/* DASHBOARD OVERVIEW */}
       {activeTab === "dashboard" && (
         <div className="space-y-6">
@@ -143,7 +128,7 @@ export function VehicleMaintenancePage() {
               </div>
               <div className="mt-2">
                 <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-                  {units.toDisplay(vehicleStats?.currentMileage ?? 0).toLocaleString()}
+                  {units.toDisplay(vehicle.current_mileage ?? 0).toLocaleString()}
                   <span className="text-xs font-normal text-muted-foreground ml-1">{units.unit}</span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -159,10 +144,10 @@ export function VehicleMaintenancePage() {
               </span>
               <div className="mt-2">
                 <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-                  {units.money(vehicleStats?.totalCostCents ?? 0)}
+                  {units.money(costs.total_cents)}
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5 font-mono">
-                  {units.money(costYTD)} this year
+                  {units.money(costs.this_year_cents)} this year
                 </p>
               </div>
             </div>
@@ -174,12 +159,12 @@ export function VehicleMaintenancePage() {
               </span>
               <div className="mt-2">
                 <div className="font-mono text-base font-medium text-foreground truncate">
-                  {vehicleStats?.daysSinceLastSvc != null
-                    ? `${vehicleStats.daysSinceLastSvc} days ago`
-                    : "No records"}
+                  {costs.days_since_last_service != null
+                    ? formatDaysAgo(costs.days_since_last_service)
+                    : "No services yet"}
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5 font-mono truncate">
-                  {vehicleStats?.lastServiceDate ? formatISO(vehicleStats.lastServiceDate) : "No services logged yet"}
+                  {costs.last_service_date ? formatISO(costs.last_service_date) : "No service logs yet"}
                 </p>
               </div>
             </div>
@@ -246,7 +231,7 @@ export function VehicleMaintenancePage() {
 
             {serviceTypeSummaries.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
-                No service logs recorded yet. Add your first log to begin category tracking.
+                No service logs yet
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -326,15 +311,10 @@ export function VehicleMaintenancePage() {
       )}
 
       {/* STATISTICS TAB */}
-      {activeTab === "statistics" && vehicleStats && (
-        <VehicleStatistics
-          vehicle={vehicle}
-          vehicleStats={vehicleStats}
-          serviceTypeSummaries={serviceTypeSummaries}
-          allServiceTypes={allServiceTypes}
-          allLogs={allLogs}
-        />
-      )}
+      {activeTab === "statistics" && <VehicleStatistics vehicle={vehicle} summary={costs} />}
+
+      {/* FUEL TAB */}
+      {activeTab === "fuel" && <FuelSection vehicle={vehicle} />}
 
       {/* CALENDAR / ACTIVITY TAB */}
       {activeTab === "calendar" && (
@@ -344,6 +324,7 @@ export function VehicleMaintenancePage() {
           </div>
         </div>
       )}
+      </motion.div>
     </div>
   );
 }

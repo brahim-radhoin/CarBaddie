@@ -223,6 +223,43 @@ export interface OdometerReadingRead {
 export interface OdometerReadingUpdate extends Partial<OdometerReadingCreate> {}
 
 // ----------------------------------------
+// Fuel (fill-ups)
+// ----------------------------------------
+
+/**
+ * One fill-up. Volume is integer millilitres and cost integer hundredths, so sums are exact;
+ * `fuel/consumption.ts` works out consumption from full tank to full tank.
+ */
+export interface FuelEntryCreate {
+  date: string; // ISO format: "YYYY-MM-DD"
+  mileage: number; // km, the odometer at the pump
+  volume_ml: number;
+  /** What was paid in total, in hundredths of the currency unit. */
+  cost_cents: number;
+  /** Filled to the top. Partial fills are added to the next full one. */
+  full_tank: boolean;
+  /** A fill-up before this one wasn't recorded, so the distance since the last full tank can't be used. */
+  missed_previous?: boolean;
+  station?: string | null;
+  notes?: string | null;
+}
+
+export interface FuelEntryUpdate extends Partial<FuelEntryCreate> {}
+
+export interface FuelEntryRead {
+  id: Id;
+  vehicle_id: Id;
+  date: string;
+  mileage: number;
+  volume_ml: number;
+  cost_cents: number;
+  full_tank: boolean;
+  missed_previous: boolean;
+  station: string | null;
+  notes: string | null;
+}
+
+// ----------------------------------------
 // Vehicles
 // ----------------------------------------
 
@@ -252,8 +289,10 @@ export interface VehicleRead extends VehicleBase {
   interval_overrides: VehicleServiceIntervalOverrideRead[];
   /** Newest first (by date, then mileage). */
   odometer_readings: OdometerReadingRead[];
+  /** Newest first (by date, then mileage). */
+  fuel_entries: FuelEntryRead[];
   /**
-   * The highest known mileage in km: initial mileage, logs and odometer readings.
+   * The highest known mileage in km: initial mileage, logs, odometer readings and fill-ups.
    * Null when none is known.
    */
   current_mileage: number | null;
@@ -358,10 +397,17 @@ export interface RestorePlan {
 // ----------------------------------------
 
 export type DistanceUnit = "km" | "mi";
+/** Litres, US gallons, imperial gallons. Volumes are always stored in millilitres. */
+export type VolumeUnit = "l" | "gal_us" | "gal_uk";
 
 export interface Preferences {
   /** ISO 4217 code, e.g. "EUR". */
   currency: string;
   /** How distances are shown and typed; they are always stored in km. */
   distance_unit: DistanceUnit;
+  /**
+   * How fuel is shown and typed, and with it consumption (L/100 km or mpg). Unset resolves from
+   * the distance unit (miles → US gallons, else litres), the same on every device.
+   */
+  volume_unit: VolumeUnit;
 }

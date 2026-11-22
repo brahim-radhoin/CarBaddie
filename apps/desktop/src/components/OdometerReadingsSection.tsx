@@ -17,6 +17,9 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Trash2 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { rowMotion } from "@/lib/motion";
+
 
 interface OdometerReadingsSectionProps {
   vehicle: VehicleRead;
@@ -35,7 +38,7 @@ export function OdometerReadingsSection({ vehicle }: OdometerReadingsSectionProp
           <h3 className="text-sm font-medium text-foreground">Odometer readings</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
             Current odometer: {vehicle.current_mileage != null ? units.distance(vehicle.current_mileage) : "unknown"} (the
-            highest of the starting odometer, service logs and these readings).
+            highest of the starting odometer, service logs, fill-ups and these readings).
           </p>
         </div>
         <UpdateOdometerPopover vehicleId={vehicle.id} currentMileage={vehicle.current_mileage} />
@@ -47,8 +50,9 @@ export function OdometerReadingsSection({ vehicle }: OdometerReadingsSectionProp
         </div>
       ) : (
         <div className="rounded-lg border border-border divide-y divide-border">
+          <AnimatePresence initial={false} mode="popLayout">
           {readings.map((reading) => (
-            <div key={reading.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+            <motion.div key={reading.id} {...rowMotion} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
               <div className="flex items-center gap-4 min-w-0">
                 <span className="font-mono text-muted-foreground flex-shrink-0">{formatISO(reading.date)}</span>
                 <span className="font-mono font-medium text-foreground flex-shrink-0">{units.distance(reading.mileage)}</span>
@@ -84,8 +88,9 @@ export function OdometerReadingsSection({ vehicle }: OdometerReadingsSectionProp
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-            </div>
+            </motion.div>
           ))}
+          </AnimatePresence>
         </div>
       )}
     </div>

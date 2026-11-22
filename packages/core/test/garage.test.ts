@@ -20,22 +20,16 @@ const open = () => openRepository(openTestDb(), clock);
 
 const v = (id: string, is_favorite?: boolean | null) => ({ id, is_favorite });
 
-test("unset vehicles fill the free deck places in creation order", () => {
-  const { deck, others } = splitGarage([v("e"), v("a"), v("d"), v("b"), v("c")]);
-  assert.deepEqual(deck.map((x) => x.id), ["a", "b", "c"]);
-  assert.deepEqual(others.map((x) => x.id), ["d", "e"]);
+test("only starred vehicles are on the deck; unset and unstarred ones are in the list, by age", () => {
+  const { deck, others } = splitGarage([v("e", true), v("a"), v("d", true), v("b", false), v("c")]);
+  assert.deepEqual(deck.map((x) => x.id), ["d", "e"]);
+  assert.deepEqual(others.map((x) => x.id), ["a", "b", "c"]);
 });
 
-test("a chosen favourite takes a place, an unfavourited vehicle leaves the deck", () => {
-  const { deck, others } = splitGarage([v("a"), v("b", false), v("c"), v("d"), v("e", true)]);
-  assert.deepEqual(deck.map((x) => x.id), ["a", "c", "e"]);
-  assert.deepEqual(others.map((x) => x.id), ["b", "d"]);
-});
-
-test("the deck is never empty while a vehicle exists", () => {
-  const { deck, others } = splitGarage([v("b", false), v("a", false)]);
-  assert.deepEqual(deck.map((x) => x.id), ["a"]);
-  assert.deepEqual(others.map((x) => x.id), ["b"]);
+test("with nothing starred the deck is empty, however many vehicles there are", () => {
+  const { deck, others } = splitGarage([v("b", false), v("a"), v("c")]);
+  assert.deepEqual(deck, []);
+  assert.deepEqual(others.map((x) => x.id), ["a", "b", "c"]);
   assert.deepEqual(splitGarage([]), { deck: [], others: [] });
 });
 
@@ -52,15 +46,12 @@ test("two devices with the same vehicles see the same deck, whatever order they 
 const ids = (g: { deck: { id: string }[]; others: { id: string }[] }) => [g.deck.map((x) => x.id), g.others.map((x) => x.id)];
 
 test("the arranged order sorts the deck and the list but never changes what is on the deck", () => {
-  const list = [v("a"), v("b"), v("c"), v("d"), v("e")];
+  const list = [v("a", true), v("b", true), v("c", true), v("d"), v("e")];
   assert.deepEqual(ids(splitGarage(list, ["c", "e", "a"])), [["c", "a", "b"], ["e", "d"]]);
   // No order is the order from before there was one.
   assert.deepEqual(ids(splitGarage(list, [])), ids(splitGarage(list)));
   // Ids that are gone are skipped, a repeated id counts once, vehicles not named follow by age.
   assert.deepEqual(ids(splitGarage(list, ["gone", "b", "b", "a"])), [["b", "a", "c"], ["d", "e"]]);
-  // The vehicle promoted to keep the deck from being empty doesn't depend on the order either.
-  const unfavoured = [v("a", false), v("b", false)];
-  assert.deepEqual(ids(splitGarage(unfavoured, ["b"])), [["a"], ["b"]]);
 });
 
 test("moving a vehicle swaps it with its neighbour in its own group, and saving that shows it so", () => {
@@ -87,15 +78,15 @@ test("the garage order syncs, and an unreadable stored value is no order", async
   const a = await openRepository(aDb, clock);
   const b = await open();
   assert.deepEqual(await a.repo.getGarageOrder(), []);
-  const one = await a.repo.createVehicle({ make: "Ford", model: "Fiesta" });
-  const two = await a.repo.createVehicle({ make: "Ford", model: "Puma" });
+  const one = await a.repo.createVehicle({ make: "Ford", model: "Fiesta", is_favorite: true });
+  const two = await a.repo.createVehicle({ make: "Ford", model: "Puma", is_favorite: true });
   await a.repo.setGarageOrder([two.id, one.id]);
   await a.sync(drive);
   await b.sync(drive);
   assert.deepEqual(await b.repo.getGarageOrder(), [two.id, one.id]);
   assert.deepEqual(splitGarage(await b.repo.getAllVehicles(), await b.repo.getGarageOrder()).deck.map((x) => x.id), [two.id, one.id]);
   // It is a preference row the other preferences don't see.
-  assert.deepEqual(await b.repo.getPreferences(), { currency: "USD", distance_unit: "km" });
+  assert.deepEqual(await b.repo.getPreferences(), { currency: "USD", distance_unit: "km", volume_unit: "l" });
 
   await assert.rejects(a.repo.setGarageOrder([one.id, one.id]), ValidationError);
   await assert.rejects(a.repo.setGarageOrder("nope" as unknown as string[]), ValidationError);
@@ -145,8 +136,9 @@ test("a vehicle keeps a body type this app can't draw, and updates that don't me
   assert.equal(cleared.is_favorite, null);
 });
 
-test("new vehicles start with nothing chosen", async () => {
+test("new vehicles start with no body type, and unstarred once something is starred", async () => {
   const { repo } = await open();
+  await repo.createVehicle({ make: "Ford", model: "Puma" }); // the first is starred
   const created = await repo.createVehicle({ make: "Ford", model: "Fiesta" });
   assert.equal(created.body_type, null);
   assert.equal(created.is_favorite, null);
@@ -157,11 +149,27 @@ test("a body type is a short lowercase id when written", async () => {
   await assert.rejects(repo.createVehicle({ make: "Ford", model: "Fiesta", body_type: "Not Valid!" }), ValidationError);
 });
 
-test("a favourite chosen on one device is on the deck of another", async () => {
+test("a vehicle added while nothing is starred is starred; later ones aren't unless asked", async () => {
+  const { repo } = await open();
+  const first = await repo.createVehicle({ make: "Kia", model: "Rio" });
+  const second = await repo.createVehicle({ make: "Kia", model: "Ceed" });
+  const chosen = await repo.createVehicle({ make: "Kia", model: "Niro", is_favorite: true });
+  assert.deepEqual([first.is_favorite, second.is_favorite, chosen.is_favorite], [true, null, true]);
+  await repo.updateVehicle(first.id, { is_favorite: false });
+  await repo.updateVehicle(chosen.id, { is_favorite: false });
+  assert.equal((await repo.createVehicle({ make: "Kia", model: "Soul", is_favorite: false })).is_favorite, false, "a choice stands");
+  assert.equal((await repo.createVehicle({ make: "Kia", model: "Stonic" })).is_favorite, true);
+});
+
+test("starring a vehicle puts it on the deck, unstarring takes it off", async () => {
   const a = await open();
   const created = await a.repo.createVehicle({ make: "Ford", model: "Fiesta", is_favorite: false, body_type: "car" });
   assert.equal(created.is_favorite, false);
-  assert.deepEqual(splitGarage(await a.repo.getAllVehicles()).others.length, 0, "the only vehicle is promoted so the deck is not empty");
+  assert.equal(splitGarage(await a.repo.getAllVehicles()).deck.length, 0, "nothing starred: an empty deck");
+  await a.repo.updateVehicle(created.id, { is_favorite: true });
+  assert.deepEqual(splitGarage(await a.repo.getAllVehicles()).deck.map((x) => x.id), [created.id]);
+  await a.repo.updateVehicle(created.id, { is_favorite: false });
+  assert.deepEqual(splitGarage(await a.repo.getAllVehicles()).others.map((x) => x.id), [created.id]);
 });
 
 // ── backups ─────────────────────────────────────────────────────────────────────────────────

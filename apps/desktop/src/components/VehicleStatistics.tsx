@@ -1,99 +1,21 @@
-import { useMemo } from "react";
-import {
-  VehicleRead,
-  ServiceTypeLogSummary,
-  ServiceTypeRead,
-  MaintenanceLogRead,
-} from "../types";
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip as RechartsTooltip,
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-} from "recharts";
-
+// The Costs view: the same figures as the phone's Costs tab, from core `summariseCosts`.
+import { formatDaysAgo, formatISO, type CostSummary } from "@carbaddie/core";
+import { Tooltip as RechartsTooltip, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid } from "recharts";
 import { Gauge, Calendar, DollarSign, Activity } from "lucide-react";
+import type { VehicleRead } from "../types";
 import { useUnits } from "../hooks/useUnits";
-
-export interface VehicleStatsData {
-  currentMileage: number;
-  lastServiceDate: string | null;
-  daysSinceLastSvc: number | null;
-  totalLogs: number;
-  totalCostCents: number;
-  averageCostCentsPerService: number;
-  vehicleAge: number | null;
-}
 
 interface VehicleStatisticsProps {
   vehicle: VehicleRead;
-  vehicleStats: VehicleStatsData;
-  serviceTypeSummaries: ServiceTypeLogSummary[];
-  allServiceTypes: ServiceTypeRead[];
-  allLogs: MaintenanceLogRead[];
+  summary: CostSummary;
 }
 
-// Consistent instrumental palette
-const CHART_COLORS = [
-  "#d97706", // Amber
-  "#3b82f6", // Blue
-  "#10b981", // Emerald
-  "#6b7280", // Slate
-  "#9ca3af", // Gray
-  "#8b5cf6", // Purple
-];
-
-export function VehicleStatistics({
-  vehicle,
-  vehicleStats,
-  serviceTypeSummaries,
-  allLogs,
-}: VehicleStatisticsProps) {
+export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) {
   const units = useUnits();
-  // 1. Cost per km / mile, in cents
-  const costPerDistance = useMemo(() => {
-    if (allLogs.length === 0 || !vehicle.initial_mileage) return 0;
-    const distance = units.toDisplay(vehicleStats.currentMileage - vehicle.initial_mileage);
-    return distance > 0 ? Math.round(vehicleStats.totalCostCents / distance) : 0;
-  }, [allLogs, vehicle, vehicleStats, units]);
-
-  // 2. Cumulative Spend Timeline
-  const spendTimelineData = useMemo(() => {
-    if (allLogs.length === 0) return [];
-    const sorted = [...allLogs].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    let cumulative = 0;
-    return sorted.map((log) => {
-      cumulative += log.cost_cents;
-      return {
-        date: log.date,
-        cost: log.cost_cents,
-        cumulative,
-      };
-    });
-  }, [allLogs]);
-
-  // 3. Category Distribution Data
-  const categoryChartData = useMemo(() => {
-    return serviceTypeSummaries
-      .filter((s) => s.total_cost_cents > 0)
-      .map((s) => ({
-        name: s.service_type_name,
-        value: s.total_cost_cents,
-        count: s.log_count,
-      }))
-      .sort((a, b) => b.value - a.value)
-      .slice(0, 6);
-  }, [serviceTypeSummaries]);
+  const topTotal = summary.top_service_types[0]?.total_cents ?? 0;
 
   return (
     <div className="space-y-6">
-      {/* KPI Cards Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="kpi-card">
           <div className="flex items-center justify-between text-muted-foreground text-xs">
@@ -102,11 +24,10 @@ export function VehicleStatistics({
           </div>
           <div className="mt-2">
             <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-              {units.toDisplay(vehicleStats.currentMileage).toLocaleString()}
-              <span className="text-xs font-normal text-muted-foreground ml-1">{units.unit}</span>
+              {units.distance(vehicle.current_mileage ?? 0)}
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              +{units.distance(Math.max(0, vehicleStats.currentMileage - (vehicle.initial_mileage ?? 0)))} logged
+              {summary.distance_km != null ? `${units.distance(summary.distance_km)} since you got it` : "Starting odometer not set"}
             </p>
           </div>
         </div>
@@ -117,28 +38,21 @@ export function VehicleStatistics({
             <DollarSign className="h-3.5 w-3.5 opacity-60" />
           </div>
           <div className="mt-2">
-            <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-              {units.money(vehicleStats.totalCostCents)}
-            </div>
+            <div className="font-mono text-xl font-medium text-foreground tracking-tight">{units.money(summary.total_cents)}</div>
             <p className="text-xs text-muted-foreground mt-0.5 font-mono">
-              {units.money(costPerDistance)}/{units.unit}
+              {summary.cost_per_km_cents != null ? units.perThousand(summary.cost_per_km_cents) : `${units.money(summary.this_year_cents)} this year`}
             </p>
           </div>
         </div>
 
         <div className="kpi-card">
           <div className="flex items-center justify-between text-muted-foreground text-xs">
-            <span>Service history</span>
+            <span>Service logs</span>
             <Activity className="h-3.5 w-3.5 opacity-60" />
           </div>
           <div className="mt-2">
-            <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-              {vehicleStats.totalLogs}
-              <span className="text-xs font-normal text-muted-foreground ml-1">records</span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5 font-mono">
-              avg {units.money(vehicleStats.averageCostCentsPerService)}/svc
-            </p>
+            <div className="font-mono text-xl font-medium text-foreground tracking-tight">{summary.log_count}</div>
+            <p className="text-xs text-muted-foreground mt-0.5 font-mono">{units.money(summary.average_cents)} on average</p>
           </div>
         </div>
 
@@ -149,57 +63,45 @@ export function VehicleStatistics({
           </div>
           <div className="mt-2">
             <div className="font-mono text-base font-medium text-foreground truncate mt-1">
-              {vehicleStats.lastServiceDate ?? "No logs"}
+              {summary.days_since_last_service != null ? formatDaysAgo(summary.days_since_last_service) : "No services yet"}
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {vehicleStats.daysSinceLastSvc !== null
-                ? `${vehicleStats.daysSinceLastSvc} days ago`
-                : "No service yet"}
+              {summary.last_service_date ? formatISO(summary.last_service_date) : "No service logs yet"}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Visual Telemetry Charts */}
-      {allLogs.length > 0 && (
+      {summary.log_count > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Cumulative Spend Timeline */}
-          <div className="rounded-lg border border-border bg-card p-4 flex flex-col justify-between">
+          <div className="rounded-lg border border-border bg-card p-4">
             <div className="flex items-center justify-between pb-3 border-b border-border text-xs">
-              <span className="font-medium text-foreground">Cumulative spend</span>
-              <span className="font-mono text-muted-foreground text-xs">{spendTimelineData.length} records</span>
+              <span className="font-medium text-foreground">Spent over time</span>
+              <span className="font-mono text-muted-foreground text-xs">{units.money(summary.this_year_cents)} this year</span>
             </div>
             <div className="h-56 mt-4 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={spendTimelineData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <LineChart data={summary.cumulative} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.15} vertical={false} />
                   <XAxis
                     dataKey="date"
-                    tick={{ fontSize: 10 }}
+                    tick={{ fontSize: 12 }}
+                    tickFormatter={(d) => formatISO(String(d))}
                     tickLine={false}
-                    axisLine={{ stroke: "rgba(128,128,128,0.2)" }}
+                    axisLine={{ stroke: "var(--border)" }}
                   />
-                  <YAxis
-                    tick={{ fontSize: 10 }}
-                    tickLine={false}
-                    axisLine={false}
-                    tickFormatter={(val) => units.money(Number(val))}
-                  />
+                  <YAxis tick={{ fontSize: 12 }} tickLine={false} axisLine={false} tickFormatter={(val) => units.money(Number(val))} />
                   <RechartsTooltip
-                    contentStyle={{
-                      backgroundColor: "var(--card)",
-                      borderColor: "var(--border)",
-                      fontSize: "12px",
-                      borderRadius: "6px",
-                    }}
-                    formatter={(val) => [units.money(Number(val ?? 0)), "Cumulative"]}
+                    contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", fontSize: "12px", borderRadius: "6px" }}
+                    labelFormatter={(d) => formatISO(String(d))}
+                    formatter={(val) => [units.money(Number(val ?? 0)), "Total spent"]}
                   />
                   <Line
                     type="monotone"
-                    dataKey="cumulative"
-                    stroke="#d97706"
+                    dataKey="cumulative_cents"
+                    stroke="var(--brand-accent)"
                     strokeWidth={1.5}
-                    dot={{ r: 2.5, fill: "#d97706" }}
+                    dot={{ r: 2.5, fill: "var(--brand-accent)" }}
                     activeDot={{ r: 4 }}
                   />
                 </LineChart>
@@ -207,60 +109,29 @@ export function VehicleStatistics({
             </div>
           </div>
 
-          {/* Cost by Category */}
-          <div className="rounded-lg border border-border bg-card p-4 flex flex-col justify-between">
+          <div className="rounded-lg border border-border bg-card p-4">
             <div className="flex items-center justify-between pb-3 border-b border-border text-xs">
-              <span className="font-medium text-foreground">Spend by service type</span>
-              <span className="font-mono text-muted-foreground text-xs">Top service types</span>
+              <span className="font-medium text-foreground">Spent by service type</span>
+              <span className="font-mono text-muted-foreground text-xs">Top {summary.top_service_types.length}</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 items-center">
-              <div className="h-48 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={categoryChartData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={45}
-                      outerRadius={70}
-                      paddingAngle={2}
-                      dataKey="value"
-                    >
-                      {categoryChartData.map((_, index) => (
-                        <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: "var(--card)",
-                        borderColor: "var(--border)",
-                        fontSize: "12px",
-                        borderRadius: "6px",
-                      }}
-                      formatter={(val) => [units.money(Number(val ?? 0)), "Cost"]}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-
-              {/* Legend List */}
-              <div className="space-y-1.5 text-xs">
-                {categoryChartData.map((entry, index) => (
-                  <div key={entry.name} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2 h-2 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }}
-                      />
-                      <span className="truncate text-muted-foreground text-xs">{entry.name}</span>
+            {summary.top_service_types.length === 0 ? (
+              <p className="mt-4 text-xs text-muted-foreground">No costs recorded yet</p>
+            ) : (
+              <ul className="mt-4 space-y-3 text-xs">
+                {summary.top_service_types.map((t) => (
+                  <li key={t.service_type_id} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-foreground">{t.name}</span>
+                      <span className="font-mono font-medium text-foreground">{units.money(t.total_cents)}</span>
                     </div>
-                    <span className="font-mono text-xs font-medium text-foreground ml-2">
-                      {units.money(entry.value)}
-                    </span>
-                  </div>
+                    <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
+                      <div className="h-full rounded-full" style={{ width: `${(t.total_cents / topTotal) * 100}%`, backgroundColor: "var(--brand-accent)" }} />
+                    </div>
+                    <p className="text-muted-foreground">{t.log_count} {t.log_count === 1 ? "log" : "logs"}</p>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            )}
           </div>
         </div>
       )}

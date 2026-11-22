@@ -245,3 +245,53 @@
   --sidebar-border: rgba(255, 255, 255, 0.06);
   --sidebar-ring: #f4f4f5;
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * Motion. One set of curves; things appear on a decelerating curve and leave faster on an
+ * accelerating one; pop-ups grow out of the control that opened them; a pressed button gives
+ * under the pointer. Not in a layer, so it wins over the component utilities it tunes.
+ * ---------------------------------------------------------------------------------------------- */
+:root {
+  --motion-out: cubic-bezier(0.22, 1, 0.36, 1); /* arrive: fast, then settles */
+  --motion-in: cubic-bezier(0.4, 0, 1, 1); /* leave: gathers speed */
+  --motion-sheet: cubic-bezier(0.32, 0.72, 0, 1); /* sheets and drawers */
+}
+
+/* Menus, popovers, selects and tooltips grow from their trigger (Radix gives the origin). */
+[data-slot="popover-content"] { transform-origin: var(--radix-popover-content-transform-origin); }
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"] { transform-origin: var(--radix-dropdown-menu-content-transform-origin); }
+[data-slot="select-content"] { transform-origin: var(--radix-select-content-transform-origin); }
+[data-slot="tooltip-content"] { transform-origin: var(--radix-tooltip-content-transform-origin); }
+
+:is([data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"],
+    [data-slot="select-content"], [data-slot="tooltip-content"], [data-slot="alert-dialog-content"]) {
+  &[data-state="open"], &[data-state="delayed-open"], &[data-state="instant-open"] {
+    --tw-animation-duration: 180ms;
+    --tw-ease: var(--motion-out);
+  }
+  &[data-state="closed"] {
+    --tw-animation-duration: 110ms;
+    --tw-ease: var(--motion-in);
+  }
+}
+:is([data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]) {
+  &[data-state="open"] { --tw-animation-duration: 220ms; --tw-ease: var(--motion-out); }
+  &[data-state="closed"] { --tw-animation-duration: 160ms; --tw-ease: var(--motion-in); }
+}
+[data-slot="sheet-content"] {
+  &[data-state="open"] { --tw-animation-duration: 380ms; --tw-ease: var(--motion-sheet); }
+  &[data-state="closed"] { --tw-animation-duration: 220ms; --tw-ease: var(--motion-in); }
+}
+
+/* Reduce motion: no movement anywhere (spinners still turn, slowly enough to read as busy). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-spin { animation-duration: 1.5s !important; animation-iteration-count: infinite !important; }
+  :active { scale: none !important; }
+}

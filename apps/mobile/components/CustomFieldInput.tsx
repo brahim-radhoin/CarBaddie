@@ -1,7 +1,8 @@
 // One custom field of a service type, typed the way its type needs: a calendar for dates, a
 // number keyboard for numbers, yes/no buttons, text otherwise. Shared by the visit form and the
 // standalone log form, so a date field can't take text anywhere on the phone.
-import { StyleSheet, TouchableOpacity, View, type StyleProp, type TextStyle } from "react-native";
+import { StyleSheet, View, type StyleProp, type TextStyle } from "react-native";
+import { Tap } from "@/components/Tap";
 import { fieldValueProblem, parseISO, type CustomFieldRead } from "@carbaddie/core";
 import { Text, TextInput } from "@/components/Themed";
 import { DateField } from "@/components/DateField";
@@ -33,7 +34,7 @@ export function CustomFieldInput({
           {(["true", "false"] as const).map((v) => {
             const selected = value === v;
             return (
-              <TouchableOpacity
+              <Tap
                 key={v}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
@@ -44,13 +45,13 @@ export function CustomFieldInput({
                 <Text style={{ color: selected ? colors.onPrimary : colors.text, fontWeight: selected ? "600" : "500", fontSize: 13 }}>
                   {v === "true" ? "Yes" : "No"}
                 </Text>
-              </TouchableOpacity>
+              </Tap>
             );
           })}
           {value !== "" && (
-            <TouchableOpacity accessibilityRole="button" style={[styles.clear, { borderColor: colors.border }]} onPress={() => onChange("")}>
+            <Tap accessibilityRole="button" style={[styles.clear, { borderColor: colors.border }]} onPress={() => onChange("")}>
               <Text style={{ color: colors.textMuted, fontSize: 12 }}>Clear</Text>
-            </TouchableOpacity>
+            </Tap>
           )}
         </View>
       ) : field.field_type === "date" ? (

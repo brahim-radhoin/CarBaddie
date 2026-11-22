@@ -4,7 +4,7 @@ import { openRepository } from "../src/db/open.ts";
 import { LATEST_SCHEMA_VERSION } from "../src/db/migrations.ts";
 import { parseSyncFileName, syncFileName } from "../src/sync/files.ts";
 import { SYNCED_TABLE_INFO } from "../src/sync/tables.ts";
-import { getSyncProblem, SYNC_BLOCKED_TEXT } from "../src/sync/status.ts";
+import { getSyncProblem, SYNC_BLOCKED_TEXT, SYNC_WAITING_TEXT } from "../src/sync/status.ts";
 import type { SyncTransport } from "../src/sync/transport.ts";
 import { openTestDb, type TestDb } from "./helpers/sqlite.ts";
 
@@ -75,7 +75,7 @@ test("changes made on one device reach another, and edits come back", async () =
 
   // Nothing new: nothing moves.
   const idle = await a.sync(drive.transport);
-  assert.deepEqual(idle, { downloaded: 0, applied: 0, uploaded: 0, compacted: false, blocked: [] });
+  assert.deepEqual(idle, { downloaded: 0, applied: 0, uploaded: 0, compacted: false, blocked: [], waiting: [] });
 });
 
 test("the newer of two concurrent edits wins on both devices", async () => {
@@ -328,6 +328,37 @@ test("a VIN merge moves odometer readings to the surviving vehicle", async () =>
   assert.deepEqual(await liveState(a.db), await liveState(b.db));
 });
 
+test("a VIN merge moves fill-ups to the surviving vehicle, and a delete on one device removes them on the other", async () => {
+  const drive = memoryDrive();
+  const a = await device();
+  const b = await device();
+  const vin = "WVWZZZ1JZXW000002";
+  const va = await a.repo.createVehicle({ make: "VW", model: "Polo", vin });
+  const vb = await b.repo.createVehicle({ make: "VW", model: "Polo", vin });
+  const fa = await a.repo.addFuelEntry(va.id, { date: "2025-01-01", mileage: 90000, volume_ml: 40000, cost_cents: 7000, full_tank: true });
+  const fb = await b.repo.addFuelEntry(vb.id, { date: "2025-02-01", mileage: 90600, volume_ml: 36000, cost_cents: 6500, full_tank: true });
+
+  await a.sync(drive.transport);
+  await b.sync(drive.transport);
+  await a.sync(drive.transport);
+  await b.sync(drive.transport);
+
+  const keep = va.id < vb.id ? va.id : vb.id;
+  for (const d of [a, b]) {
+    const vehicles = await d.repo.getAllVehicles();
+    assert.equal(vehicles.length, 1);
+    assert.equal(vehicles[0].id, keep);
+    assert.deepEqual(vehicles[0].fuel_entries.map((f) => f.id), [fb.id, fa.id]);
+    assert.equal(vehicles[0].current_mileage, 90600);
+  }
+  assert.deepEqual(await liveState(a.db), await liveState(b.db));
+
+  await a.repo.deleteVehicle(keep);
+  await a.sync(drive.transport);
+  await b.sync(drive.transport);
+  assert.equal((await b.db.all("SELECT 1 FROM fuel_entries WHERE deleted_at IS NULL")).length, 0);
+});
+
 test("after a reset, the first push carries rows other devices wrote, so a new account gets everything", async () => {
   const first = memoryDrive();
   const a = await device();
@@ -345,4 +376,35 @@ test("after a reset, the first push carries rows other devices wrote, so a new a
   await c.sync(second.transport);
   assert.equal((await c.repo.getVehicleById(v.id))?.maintenance_logs.length, 1);
   assert.deepEqual(await liveState(c.db), await liveState(a.db));
+});
+
+test("a change file deleted from Drive doesn't stall sync silently: others wait and say so, the writer heals it", async () => {
+  const drive = memoryDrive();
+  const a = await device();
+  const b = await device();
+  const v1 = await a.repo.createVehicle({ make: "Seat", model: "Ibiza" });
+  await a.sync(drive.transport);
+  const v2 = await a.repo.createVehicle({ make: "Seat", model: "Leon" });
+  await a.sync(drive.transport);
+  const v3 = await a.repo.createVehicle({ make: "Seat", model: "Arona" });
+  await a.sync(drive.transport);
+
+  // Someone deletes a's second change file by hand.
+  const second = (await drive.transport.list()).find((f) => f.name === syncFileName({ kind: "changes", deviceId: a.deviceId, seq: 2 }))!;
+  await drive.transport.remove(second);
+
+  const stuck = await b.sync(drive.transport);
+  assert.deepEqual(stuck.waiting, [{ deviceId: a.deviceId, missing: 2 }]);
+  assert.deepEqual((await b.repo.getAllVehicles()).map((v) => v.id), [v1.id], "files after the hole wait");
+  assert.deepEqual(await getSyncProblem(b.repo), { kind: "waiting", text: SYNC_WAITING_TEXT });
+
+  // a syncs with nothing new, notices the hole in its own files and writes a snapshot.
+  const healing = await a.sync(drive.transport);
+  assert.equal(healing.compacted, true);
+
+  const healed = await b.sync(drive.transport);
+  assert.deepEqual(healed.waiting, []);
+  assert.deepEqual((await b.repo.getAllVehicles()).map((v) => v.id).sort(), [v1.id, v2.id, v3.id].sort());
+  assert.equal(await getSyncProblem(b.repo), null);
+  assert.equal((await a.sync(drive.transport)).compacted, false, "no hole left, so no more snapshots");
 });

@@ -1,0 +1,74 @@
+{
+  "format": "carbaddie-sync",
+  "version": 1,
+  "kind": "changes",
+  "device_id": "fixture-device-v10",
+  "seq": 1,
+  "schema_version": 10,
+  "min_reader": 7,
+  "created_at": "2026-11-22T10:00:00.000Z",
+  "tables": {
+    "vehicles": [
+      {
+        "id": "01a2062d-e20c-74e2-b700-34f4c81bc198",
+        "make": "Ford",
+        "model": "Fiesta",
+        "year": 2003,
+        "vin": null,
+        "initial_mileage": null,
+        "acquisition_date": null,
+        "updated_at": "001795400000015-000000-fixture-device-v10",
+        "deleted_at": null,
+        "device_id": "fixture-device-v10",
+        "merged_into": null,
+        "body_type": "car",
+        "is_favorite": 1
+      }
+    ],
+    "service_types": [
+      {
+        "id": "01a2062d-e206-78cf-85d3-c60020bab4bd",
+        "slug": null,
+        "name": "Wheel bearings",
+        "recommended_interval_km": 100000,
+        "recommended_interval_days": null,
+        "updated_at": "001795400000009-000000-fixture-device-v10",
+        "deleted_at": null,
+        "device_id": "fixture-device-v10",
+        "zone": "wheels"
+      }
+    ],
+    "fuel_entries": [
+      {
+        "id": "01a2062d-e212-72c8-9e0c-e025a37ce257",
+        "vehicle_id": "01a2062d-e20c-74e2-b700-34f4c81bc198",
+        "date": "2026-11-01",
+        "mileage": 120000,
+        "volume_ml": 38000,
+        "cost_cents": 6650,
+        "full_tank": 1,
+        "missed_previous": 0,
+        "station": "Esso",
+        "notes": null,
+        "updated_at": "001795400000021-000000-fixture-device-v10",
+        "deleted_at": null,
+        "device_id": "fixture-device-v10"
+      },
+      {
+        "id": "01a2062d-e218-7a6f-ad69-eb96bc1e0b09",
+        "vehicle_id": "01a2062d-e20c-74e2-b700-34f4c81bc198",
+        "date": "2026-11-15",
+        "mileage": 120550,
+        "volume_ml": 33000,
+        "cost_cents": 5900,
+        "full_tank": 1,
+        "missed_previous": 0,
+        "station": null,
+        "notes": null,
+        "updated_at": "001795400000027-000000-fixture-device-v10",
+        "deleted_at": null,
+        "device_id": "fixture-device-v10"
+      }
+    ]
+  }
+}

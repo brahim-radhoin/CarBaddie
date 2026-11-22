@@ -1,15 +1,8 @@
 import { useMemo, useState } from "react";
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { FlatList, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BottomSheet } from "@/components/BottomSheet";
+import { haptic } from "@/src/haptics";
 import { groupServiceTypes } from "@carbaddie/core";
 import { Text, TextInput } from "@/components/Themed";
 import { Icon } from "@/components/Controls";
@@ -59,11 +52,9 @@ export function PickerField({
     return q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
   }, [options, query]);
 
-  const close = () => {
-    setOpen(false);
-    setQuery("");
-  };
+  const close = () => setOpen(false);
   const choose = (v: string | null) => {
+    if (v !== value) haptic.selection();
     onChange(v);
     close();
   };
@@ -74,7 +65,10 @@ export function PickerField({
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${current ? current.label : "not set"}`}
         accessibilityHint="Opens a list"
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          setQuery("");
+          setOpen(true);
+        }}
         style={({ pressed }) => [
           styles.field,
           { backgroundColor: colors.card, borderColor: colors.border },
@@ -88,16 +82,13 @@ export function PickerField({
         <Icon name="chevronDown" color={colors.textMuted} size={18} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-        {/* Lifts the list above the keyboard on Android too (the app draws edge to edge). */}
-        <KeyboardAvoidingView behavior="padding" automaticOffset style={styles.fill}>
-          <Pressable style={styles.backdrop} onPress={close} accessibilityRole="button" accessibilityLabel="Close list" />
-          <View
-            accessibilityViewIsModal
-            style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border, paddingBottom: insets.bottom + 8 }]}
-          >
-            <View style={[styles.grabber, { backgroundColor: colors.border }]} />
-            <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">{title}</Text>
+      <BottomSheet
+        visible={open}
+        onClose={close}
+        closeLabel="Close list"
+        style={[styles.sheet, { paddingBottom: insets.bottom + 8 }]}
+        header={<Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">{title}</Text>}
+      >
             {searchable && (
               <View style={[styles.search, { backgroundColor: colors.raised, borderColor: colors.border }]}>
                 <Icon name="search" color={colors.textMuted} size={16} />
@@ -131,9 +122,7 @@ export function PickerField({
                 </>
               )}
             />
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      </BottomSheet>
     </>
   );
 }
@@ -157,8 +146,6 @@ function Row({ label, hint, selected, muted, onPress }: { label: string; hint?: 
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, justifyContent: "flex-end" },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.5)" },
   field: {
     minHeight: TOUCH,
     borderWidth: 1,
@@ -170,8 +157,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   fieldText: { fontSize: 15, flex: 1 },
-  sheet: { maxHeight: "75%", borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, borderBottomWidth: 0, paddingHorizontal: 16, paddingTop: 8 },
-  grabber: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, marginBottom: 8 },
+  sheet: { maxHeight: "75%" },
   title: { fontSize: 17, fontWeight: "600", marginBottom: 12 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, marginBottom: 8 },
   searchInput: { flex: 1, minHeight: TOUCH, fontSize: 15 },

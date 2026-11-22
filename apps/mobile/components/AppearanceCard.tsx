@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { haptic } from "@/src/haptics";
 import { ACCENTS, accentColor, type OutlineColour, type ThemeMode } from "@carbaddie/core";
 import { Text } from "@/components/Themed";
 import { Icon } from "@/components/Controls";
@@ -28,7 +29,10 @@ function Segments<T extends string>({ label, options, value, onChange }: { label
             key={o.value}
             accessibilityRole="radio"
             accessibilityState={{ selected }}
-            onPress={() => onChange(o.value)}
+            onPress={() => {
+              if (!selected) haptic.selection();
+              onChange(o.value);
+            }}
             style={[styles.segment, selected && { backgroundColor: colors.primary }]}
           >
             <Text style={[styles.segmentText, { color: selected ? colors.onPrimary : colors.text }]}>{o.label}</Text>
@@ -67,7 +71,10 @@ export function AppearanceCard() {
               accessibilityRole="radio"
               accessibilityLabel={a.label}
               accessibilityState={{ selected }}
-              onPress={() => setAccent(a.id)}
+              onPress={() => {
+                if (!selected) haptic.selection();
+                setAccent(a.id);
+              }}
               style={[styles.swatchHit, selected && { borderColor: colors.text }]}
             >
               <View style={[styles.swatch, { backgroundColor: accentColor(a.id, scheme) }]}>
@@ -93,7 +100,10 @@ export function AppearanceCard() {
         </View>
         <Switch
           value={loopDeck}
-          onValueChange={setLoopDeck}
+          onValueChange={(on) => {
+            haptic.selection();
+            setLoopDeck(on);
+          }}
           trackColor={{ false: colors.textMuted, true: colors.accent }}
           thumbColor="#ffffff"
           accessibilityLabel="Loop the garage deck"

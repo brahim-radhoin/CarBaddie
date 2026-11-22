@@ -41,8 +41,9 @@ CI (.github/workflows/ci.yml): frozen install, typecheck, core tests.
   the old desktop's duplicate types into built-ins once per device (`service_types.legacy_merged`).
 - Money and distance (`packages/core/src/units.ts`): costs are integer hundredths (`cost_cents`, `*_cents`),
   distances are km everywhere in storage and the engine. One synced `preferences` table holds `currency`
-  (ISO code) and `distance_unit` (km|mi); apps show/parse through `useUnits()` (each app's src/hooks) and
-  convert typed distances with `fromDisplay` before saving. Sync upgrades rows from older-schema files
+  (ISO code), `distance_unit` (km|mi) and `volume_unit` (l|gal_us|gal_uk; unset → gal_us for miles, else l);
+  fuel volumes are integer millilitres (`volume_ml`). Apps show/parse through `useUnits()` (each app's src/hooks,
+  identical apart from the import) and convert typed distances with `fromDisplay` before saving. Sync upgrades rows from older-schema files
   (`sync/upgrade.ts`); a new column rename needs a case there.
 - Backup/Drive JSON keeps file-local integer ids (`packages/core/src/backup/format.ts`, zod), compatible with
   files from older app versions; importers always create fresh local ids.
@@ -70,13 +71,19 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
 - Primary is ink on light and off-white on dark; the accent only marks focus, selection, links, the main
   chart series and the active menu item, and the vehicle outline when the user picks "Accent" for it.
   Status colours (`danger`, `warn`, `ok`) carry meaning only.
+- Vehicle views: both apps have Overview, Costs and Activity (desktop tabs; mobile tabs Overview, Service types,
+  Activity, Costs) and Fuel (desktop tab; mobile screen). Costs figures come from core `summariseCosts`
+  (`maintenance/costs.ts`), Activity groups with `groupByMonth` and searches with `visitMatches`; the summary
+  cards are Odometer, Total spent, Last service (`formatDaysAgo`) and the status line. Charts use the accent only.
+  Empty states: "No visits yet", "No service logs yet", "No logs for this service type yet", "No fill-ups yet".
 - Due state: the engine's `message` says when, `STATUS_LABEL` / `summariseStatuses` (core
   `maintenance/status.ts`) say which bucket (Overdue, Due soon, On track). A status dot in the status colour
   is the signature, used wherever something is due.
 - Dates: `formatISO` / `todayISO` / `parseISO` / `daysBetweenISO` from core (`dates.ts`). Never
   `toISOString()` or `new Date("YYYY-MM-DD")` for a calendar date (UTC off-by-one).
 - Words: "service type" (not category), "visit" (one garage visit) and "log" (one service in it), "odometer",
-  "Total spent", "part of the vehicle" (what service types are grouped by; the outline's parts), "Vehicle outline". Sentence case everywhere, no jargon (telemetry, fleet), no exclamation marks, short UI strings
+  "Total spent" (maintenance only; fuel is "Fuel spent"), "fill-up", "Full tank", "Partial fill", "Missed a fill-up
+  before this one", "Average consumption" / "Last consumption", "part of the vehicle" (what service types are grouped by; the outline's parts), "Vehicle outline". Sentence case everywhere, no jargon (telemetry, fleet), no exclamation marks, short UI strings
   end without a period. Nav: Vehicles, Service types, Settings. Settings groups: Sync, Preferences, Appearance,
   Data and backup, Danger zone.
 - Appearance: mode (system, light, dark), accent and vehicle outline colour (Neutral = text colour, Accent) are
@@ -85,15 +92,31 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   garage deck" is phone-only (the desktop deck is a grid). Syncing the accent between devices would mean a new
   synced preference (core types, backup schema, sync upgrade).
 - Type: weights 400 to 600, nothing under 12px, tabular figures for numbers. Touch targets 48dp on mobile.
-- Garage deck (mobile home): favourites are big swipeable cards, the rest sit behind one row above them, Add visit
-  is a bar at the bottom for the card in view. `vehicles.body_type` (a string; unknown kinds pass through) picks the
+- Motion (same feel on both apps): pressed things give under the finger (shrink fast, spring back) and
+  everything is interruptible; things arrive on a decelerating curve and leave faster on an accelerating one;
+  pop-ups grow from their trigger; list rows fade in/out while the others glide; tab content fades in; nothing
+  moves under reduce motion. Mobile: `src/motion.ts` (springs, durations, row animations), `components/Tap.tsx`
+  (use it, not TouchableOpacity; 50 ms press delay like iOS scroll views), `components/BottomSheet.tsx` (every
+  sheet: backdrop fades, sheet springs up, drag the handle/title down or flick to dismiss), `SegmentedTabs`
+  (sliding pill), Reanimated layout animations in `<LayoutAnimationConfig skipEntering>`. Haptics (`src/haptics.ts`,
+  expo-haptics, a no-op on builds without it): selection when something settles or is picked, success on a
+  save, warning on a delete; mutation hooks in `useDatabase.ts` own the save/delete ones. Desktop: motion curves
+  and pop-up/sheet timing in `index.css` (`--motion-*`, not Tailwind's `--ease-*`), buttons press to 0.97,
+  `lib/motion.ts` `rowMotion` for list rows, `MotionConfig reducedMotion="user"` in main.tsx.
+- Garage deck (mobile home): the starred vehicles (`is_favorite` true, and only those) are big swipeable cards, the
+  rest sit behind one row above them, Add visit is a bar at the bottom for the card in view. A star (`StarButton`,
+  both apps; `useSetFavorite` updates the list before the write) stars or unstars from the deck card, the other
+  vehicles list and, when nothing is starred, the "Star a vehicle" card (mobile `StarPrompt`, desktop a hint). A
+  vehicle created while nothing is starred is starred by core `createVehicle`. The deck loops by default
+  (`appearance.loop_deck` "0" = off). Desktop deck cards pin Add visit to the bottom so side-by-side cards align. `vehicles.body_type` (a string; unknown kinds pass through) picks the
   outline from `packages/core/src/vehicles/silhouettes.ts` (data both apps can render); `is_favorite` NULL means
-  unset and resolves identically on every device (`vehicles/garage.ts`). Service types sit in a part of the vehicle
+  unset: not on the deck, identically on every device (`vehicles/garage.ts`). Service types sit in a part of the vehicle
   (`maintenance/zones.ts`): `service_types.zone` (v9, a string, NULL = unset → built-in slug's part, else "other";
   forms send it only when the user picks one), resolved by `serviceTypeZone`; lists and pickers group by it
   (`groupServiceTypes`) and the outline marks it. Outline colour is one token (`outline` in
   `apps/mobile/src/theme.ts`, `--outline` on desktop). With "Loop the garage deck" the deck is repeated
-  (`LOOP_ROUNDS`) and opened in the middle; cards scale and fade near the centre (off under reduce motion).
+  (`LOOP_ROUNDS`) and opened in the middle. With two or more cards (looping or not) they scale and fade near the
+  centre and the dots follow the finger (off under reduce motion); each card crossing the middle ticks.
 - Geist on both apps, bundled: desktop @fontsource-variable/geist, mobile @expo-google-fonts/geist (400/500/600
   files, `apps/mobile/src/fonts.ts`). Mobile text goes through Themed `Text`/`TextInput`, which turn the weight into
   the family (no `fontWeight` left); navigation uses `font()` / the theme's `fonts`. Why: on the user's Android phone
@@ -113,6 +136,8 @@ update). When unsure: breaking. Rules that make additive changes safe, all cover
 
 - Sync files carry `schema_version` (the writer) and `min_reader` (the newest breaking migration). A reader older
   than `min_reader` skips that device's files, keeps syncing the rest, still pushes, and reports `blocked`.
+- A table the app doesn't know is skipped; after any schema upgrade `openRepository` forgets `sync.seen`, so the next
+  sync re-reads every remote file and picks up the rows it skipped. That is what makes a new table additive.
 - A column the app doesn't know is kept in `sync_extra` and sent back with the row, so a device that is behind
   never strips what one that is ahead wrote; `adoptExtras` (run on open) moves it into the column after an update.
 - Copies of one row that carry different columns are combined (newer wins per column it carries), not picked between.
@@ -149,7 +174,8 @@ its connection pool can't keep BEGIN/COMMIT on one connection).
    service type / active field name → larger id renamed "Name (2)"; children of deleted parents tombstoned.
    Files from a newer schema are refused. Sync state is in app_settings (`sync.*`). Desktop: PKCE + `state`
    loopback sign-in, refresh token in the OS keychain (`src-tauri/src/secrets.rs`, keyring crate),
-   `useAutoSync` (start, 5 min, focus, after edits); set `VITE_GOOGLE_CLIENT_SECRET` if the Desktop OAuth
+   `useAutoSync` (start, 5 min, focus, after edits); Google scopes are appdata + email only (the old visible
+   `carbaddie_backup.json` and its drive.file scope are gone on both apps); set `VITE_GOOGLE_CLIENT_SECRET` if the Desktop OAuth
    client demands its (non-confidential) secret. Verified on a copy of the real desktop DB vs a fresh device.
    Mobile (Android only): native account picker via @react-native-google-signin (no Firebase, so no
    config plugin; Play services refreshes tokens, nothing stored), `expo-dev-client`; needs an EAS
@@ -165,19 +191,27 @@ its connection pool can't keep BEGIN/COMMIT on one connection).
       each item is a log, so the engine is unchanged; logs without event_id are single-item visits.
    d. DONE — reminders (core `maintenance/reminders.ts`, one key per due occurrence, app_settings `reminders.*`):
       desktop tauri-plugin-notification; mobile expo-notifications + 09:00 due-date ones (new EAS build needed).
+   e. DONE (core tested; UIs typecheck/build only) — fuel: migration v10 `fuel_entries` (additive; synced, moved on
+      VIN merge, cascaded, in backups). Consumption full tank to full tank (core `fuel/consumption.ts`); the pump
+      odometer counts in `current_mileage`, the engine and odometer warnings. Desktop: Fuel tab on the vehicle page
+      (`components/FuelSection.tsx`); mobile: `vehicle/[id]/fuel` (button under Add visit). Add, edit and delete.
+      The form asks for the amount paid and the price per litre (remembered: synced preference row `fuel_price`,
+      millionths of the currency per litre, `getFuelPrice`/`setFuelPrice`, first guess the last fill-up's price);
+      litres are worked out (`volumeFromCost`) unless typed, which suits fixed-price pumps ("20 dinars of fuel").
 
 ## Known open issues
 
-- Desktop's "Save/Import backup file" buttons still use `carbaddie_backup.json` (drive.file); mobile no
-  longer reads or writes it.
-- The engine (`upcoming.ts`) rounds day gaps up, so across the autumn DST change `remainingDays` is one too
-  many (`Math.round` would fix it); reminders.ts compensates for its keys and due dates.
+- A v9 app ignores fill-ups, so its current odometer (and due state) can trail a v10 device's for the same
+  vehicle until it updates (inherent to an additive table; it catches up on update).
 - No iOS sign-in yet (needs an iOS OAuth client and the plugin's `iosUrlScheme`).
 - Visits made by migration v7 (co-performed logs grouped by vehicle+date+mileage) keep the logs'
   `updated_at`, so a grouping only one device could make (it held unsynced logs) stays local until those
   logs are edited.
-- The phone needs a new EAS development build for expo-notifications (reminders); step 6 UIs are only
-  typechecked/built, not yet tried on screen.
-- Sync stalls silently if a device's change file is missing from Drive with no snapshot covering it
-  (e.g. files deleted by hand): `engine.ts` stops at the gap and reports nothing.
-- Tauri capability allows writing text files anywhere (`"**"`).
+- The phone needs a new EAS development build for expo-notifications (reminders), expo-haptics and Fuel; step 6
+  UIs and the motion work are only typechecked/built, not yet tried on screen. Sheet dragging runs on the JS
+  thread (PanResponder; react-native-gesture-handler isn't installed).
+- Desktop file access: text files are read and written only in $APPDATA; export, CSV and restore work on the
+  file the user picks, which the dialog plugin adds to the fs scope at runtime (not yet tried in a build).
+- A device's change file missing from Drive (deleted by hand): other devices stop at the hole and report
+  `waiting` ("Some changes from another device are missing on Drive"); the writer sees the hole in its own
+  files on its next sync and writes a snapshot that covers it (`engine.ts`, test in sync.test.ts).

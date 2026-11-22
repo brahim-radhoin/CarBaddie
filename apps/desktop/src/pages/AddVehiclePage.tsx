@@ -40,7 +40,7 @@ export function AddVehiclePage() {
           Add vehicle
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Enter make, model, year, and starting odometer reading to initialize telemetry.
+          Make, model, year and the odometer when you got it
         </p>
       </div>
 

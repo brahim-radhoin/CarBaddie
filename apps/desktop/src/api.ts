@@ -22,11 +22,15 @@ import type {
   CustomFieldRead,
   OdometerReadingCreate,
   OdometerReadingRead,
+  FuelEntryCreate,
+  FuelEntryRead,
+  FuelEntryUpdate,
   Preferences,
   ServiceEventRead,
   ServiceEventCreate,
   ServiceEventUpdate,
 } from "./types";
+import { ValidationError } from "@carbaddie/core";
 import { getRepository } from "./db";
 import { queryKeys } from "./queryKeys";
 
@@ -49,6 +53,22 @@ export function useSetPreference() {
     // Every money and distance on screen depends on these.
     onSuccess: () => queryClient.invalidateQueries(),
     onError: (error) => toast.error(message(error, "Failed to save the preference.")),
+  });
+}
+
+/** The fuel price the fill-up form starts from, millionths of the currency per litre (synced). */
+export function useFuelPrice() {
+  return useQuery<number | null>({
+    queryKey: queryKeys.fuelPrice(),
+    queryFn: async () => (await getRepository()).getFuelPrice(),
+  });
+}
+
+export function useSetFuelPrice() {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, number | null>({
+    mutationFn: async (price) => (await getRepository()).setFuelPrice(price),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.fuelPrice() }),
   });
 }
 
@@ -126,6 +146,28 @@ export function useUpdateVehicle() {
   });
 }
 
+/**
+ * Star or unstar a vehicle (the deck is the starred ones, core vehicles/garage.ts). The list updates
+ * before the write so the card moves at once; put back if the write fails.
+ */
+export function useSetFavorite() {
+  const queryClient = useQueryClient();
+  return useMutation<VehicleRead, Error, { id: Id; favorite: boolean }, { previous?: VehicleRead[] }>({
+    mutationFn: async ({ id, favorite }) => (await getRepository()).updateVehicle(id, { is_favorite: favorite }),
+    onMutate: async ({ id, favorite }) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.vehicles.all() });
+      const previous = queryClient.getQueryData<VehicleRead[]>(queryKeys.vehicles.all());
+      if (previous) queryClient.setQueryData(queryKeys.vehicles.all(), previous.map((v) => (v.id === id ? { ...v, is_favorite: favorite } : v)));
+      return { previous };
+    },
+    onError: (error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKeys.vehicles.all(), context.previous);
+      toast.error(message(error, "Failed to change the favourite."));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.vehicles.all() }),
+  });
+}
+
 export function useDeleteVehicle() {
   const queryClient = useQueryClient();
   return useMutation<void, Error, Id>({
@@ -166,6 +208,49 @@ export function useDeleteOdometerReading() {
       queryClient.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
     },
     onError: (error) => toast.error(message(error, "Failed to delete the odometer reading.")),
+  });
+}
+
+// --- FUEL (part of VehicleRead: fuel_entries; the pump odometer feeds current_mileage) ---
+
+export function useAddFuelEntry() {
+  const queryClient = useQueryClient();
+  return useMutation<FuelEntryRead, Error, { vehicleId: Id; entry: FuelEntryCreate }>({
+    mutationFn: async ({ vehicleId, entry }) => (await getRepository()).addFuelEntry(vehicleId, entry),
+    onSuccess: () => {
+      toast.success("Fill-up saved.");
+      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
+    },
+    // Field errors are shown under the fields; anything else gets a toast.
+    onError: (error) => {
+      if (!(error instanceof ValidationError)) toast.error(message(error, "Failed to save the fill-up."));
+    },
+  });
+}
+
+export function useUpdateFuelEntry() {
+  const queryClient = useQueryClient();
+  return useMutation<FuelEntryRead, Error, { entryId: Id; vehicleId: Id; entry: FuelEntryUpdate }>({
+    mutationFn: async ({ entryId, entry }) => (await getRepository()).updateFuelEntry(entryId, entry),
+    onSuccess: () => {
+      toast.success("Fill-up updated.");
+      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
+    },
+    onError: (error) => {
+      if (!(error instanceof ValidationError)) toast.error(message(error, "Failed to save the fill-up."));
+    },
+  });
+}
+
+export function useDeleteFuelEntry() {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, { entryId: Id; vehicleId: Id }>({
+    mutationFn: async ({ entryId }) => (await getRepository()).deleteFuelEntry(entryId),
+    onSuccess: () => {
+      toast.success("Fill-up deleted.");
+      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
+    },
+    onError: (error) => toast.error(message(error, "Failed to delete the fill-up.")),
   });
 }
 

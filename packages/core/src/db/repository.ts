@@ -13,6 +13,8 @@ import { vehicleIdentityKey } from "../vehicles/identity.ts";
 import {
   normaliseVin,
   validateFieldValues,
+  validateFuelEntry,
+  validateFuelPrice,
   validateGarageOrder,
   validateIntervalOverride,
   validateMaintenanceLog,
@@ -24,7 +26,7 @@ import {
   type DateContext,
 } from "../validation.ts";
 import { todayISO } from "../dates.ts";
-import { DEFAULT_PREFERENCES } from "../units.ts";
+import { DEFAULT_PREFERENCES, defaultVolumeUnit, isVolumeUnit } from "../units.ts";
 import { seedBuiltinServiceTypes } from "./seed.ts";
 import { transaction } from "./transaction.ts";
 import type { SqlDriver, SqlValue, WriteContext } from "./driver";
@@ -35,6 +37,9 @@ import type {
   CustomFieldRead,
   CustomFieldValueCreate,
   CustomFieldValueRead,
+  FuelEntryCreate,
+  FuelEntryRead,
+  FuelEntryUpdate,
   FullBackupData,
   Id,
   MaintenanceLogCreate,
@@ -63,6 +68,7 @@ import type {
 
 type Row = Record<string, any>;
 const GARAGE_ORDER_KEY = "garage_order";
+const FUEL_PRICE_KEY = "fuel_price";
 type LinkTable = "service_type_resets" | "service_type_suggestions";
 type LinkColumn = "reset_id" | "suggestion_id";
 
@@ -306,13 +312,38 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     );
   }
 
+  const FUEL_COLUMNS = "id, vehicle_id, date, mileage, volume_ml, cost_cents, full_tank, missed_previous, station, notes";
+  const fuelEntry = (r: Row): FuelEntryRead => ({
+    id: r.id,
+    vehicle_id: r.vehicle_id,
+    date: r.date,
+    mileage: r.mileage,
+    volume_ml: r.volume_ml,
+    cost_cents: r.cost_cents,
+    full_tank: r.full_tank === 1,
+    missed_previous: r.missed_previous === 1,
+    station: r.station ?? null,
+    notes: r.notes ?? null,
+  });
+
+  /** Newest first: by date, then the higher mileage. */
+  async function listFuelEntries(vehicleId: Id): Promise<FuelEntryRead[]> {
+    return (await all(
+      `SELECT ${FUEL_COLUMNS} FROM fuel_entries
+       WHERE vehicle_id = ? AND deleted_at IS NULL ORDER BY date DESC, mileage DESC, id DESC`,
+      [vehicleId],
+    )).map(fuelEntry);
+  }
+
   async function buildVehicle(row: Row): Promise<VehicleRead> {
     const maintenance_logs = await listLogs(row.id);
     const odometer_readings = await listReadings(row.id);
+    const fuel_entries = await listFuelEntries(row.id);
     const known = [
       ...(row.initial_mileage != null ? [row.initial_mileage as number] : []),
       ...maintenance_logs.map((l) => l.mileage),
       ...odometer_readings.map((r) => r.mileage),
+      ...fuel_entries.map((f) => f.mileage),
     ];
     return {
       id: row.id,
@@ -327,6 +358,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       maintenance_logs,
       interval_overrides: await listOverrides(row.id),
       odometer_readings,
+      fuel_entries,
       current_mileage: known.length ? Math.max(...known) : null,
     };
   }
@@ -366,6 +398,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     await run(`UPDATE service_events SET ${del} WHERE deleted_at IS NULL AND vehicle_id = ?`, [...delVals, id]);
     await run(`UPDATE vehicle_service_interval_overrides SET ${del} WHERE deleted_at IS NULL AND vehicle_id = ?`, [...delVals, id]);
     await run(`UPDATE odometer_readings SET ${del} WHERE deleted_at IS NULL AND vehicle_id = ?`, [...delVals, id]);
+    await run(`UPDATE fuel_entries SET ${del} WHERE deleted_at IS NULL AND vehicle_id = ?`, [...delVals, id]);
     await run(`UPDATE vehicles SET ${del} WHERE deleted_at IS NULL AND id = ?`, [...delVals, id]);
   }
 
@@ -584,6 +617,19 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     return id;
   }
 
+  async function insertFuelEntry(vehicleId: Id, data: FuelEntryCreate): Promise<Id> {
+    const id = w.newId();
+    await run(
+      `INSERT INTO fuel_entries (id, vehicle_id, date, mileage, volume_ml, cost_cents, full_tank, missed_previous,
+                                 station, notes, updated_at, deleted_at, device_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+      [id, vehicleId, data.date, data.mileage, data.volume_ml, data.cost_cents, data.full_tank ? 1 : 0,
+        data.missed_previous ? 1 : 0, data.station ? cleanLine(data.station) || null : null, cleanText(data.notes),
+        w.stamp(), w.deviceId],
+    );
+    return id;
+  }
+
   /** One override row per vehicle and service type, with the same id on every device. */
   async function writeOverride(vehicleId: Id, serviceTypeId: Id, data: VehicleServiceIntervalOverrideCreate): Promise<void> {
     await run(
@@ -707,6 +753,9 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       for (const reading of v.odometer_readings) {
         await insertReading(vehicleId, reading);
       }
+      for (const fill of v.fuel_entries) {
+        await insertFuelEntry(vehicleId, fill);
+      }
     }
   }
 
@@ -732,7 +781,15 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
 
     async createVehicle(data: VehicleCreate): Promise<VehicleRead> {
       validateVehicle(data, false, { today: today(), year: data.year });
-      const id = await tx(() => insertVehicle(data));
+      const id = await tx(async () => {
+        // The deck is the starred vehicles (vehicles/garage.ts): one added while none is starred is
+        // starred, so a first vehicle doesn't land on an empty deck. A choice the caller made stands.
+        if (data.is_favorite === undefined) {
+          const starred = await first("SELECT 1 FROM vehicles WHERE is_favorite = 1 AND deleted_at IS NULL");
+          if (!starred) data = { ...data, is_favorite: true };
+        }
+        return insertVehicle(data);
+      });
       return (await repo.getVehicleById(id))!;
     },
 
@@ -746,8 +803,9 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
         const oldest = await first<{ date: string | null }>(
           `SELECT MIN(date) AS date FROM (
              SELECT date FROM maintenance_logs WHERE vehicle_id = ? AND deleted_at IS NULL
-             UNION ALL SELECT date FROM odometer_readings WHERE vehicle_id = ? AND deleted_at IS NULL)`,
-          [id, id],
+             UNION ALL SELECT date FROM odometer_readings WHERE vehicle_id = ? AND deleted_at IS NULL
+             UNION ALL SELECT date FROM fuel_entries WHERE vehicle_id = ? AND deleted_at IS NULL)`,
+          [id, id, id],
         );
         const acquired = changed.acquisition_date === undefined ? row.acquisition_date : null;
         earliestRecord = [oldest?.date, acquired].filter((d): d is string => !!d).sort()[0] ?? null;
@@ -780,7 +838,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       return (await repo.getVehicleById(id))!;
     },
 
-    /** Deletes a vehicle with its visits, logs, odometer readings and interval overrides. */
+    /** Deletes a vehicle with its visits, logs, odometer readings, fill-ups and interval overrides. */
     deleteVehicle: (id: Id): Promise<void> => tx(() => tombstoneVehicle(id)),
 
     /** Deletes every vehicle with its logs and overrides. Service types are kept. */
@@ -1015,6 +1073,47 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
         await run(`UPDATE odometer_readings SET ${del} WHERE deleted_at IS NULL AND id = ?`, [...delVals, id]);
       }),
 
+    // --- Fuel (fill-ups) ---
+    getFuelEntries: (vehicleId: Id): Promise<FuelEntryRead[]> => listFuelEntries(vehicleId),
+
+    async addFuelEntry(vehicleId: Id, data: FuelEntryCreate): Promise<FuelEntryRead> {
+      validateFuelEntry(data, await dateContext(vehicleId));
+      const id = await tx(() => insertFuelEntry(vehicleId, data));
+      return fuelEntry((await first(`SELECT ${FUEL_COLUMNS} FROM fuel_entries WHERE id = ?`, [id]))!);
+    },
+
+    async updateFuelEntry(id: Id, data: FuelEntryUpdate): Promise<FuelEntryRead> {
+      const row = await first("SELECT * FROM fuel_entries WHERE id = ? AND deleted_at IS NULL", [id]);
+      if (!row) throw new Error("This fill-up no longer exists.");
+      // Only what changes is checked; the switches are stored as 0/1, so compare them that way.
+      const bit = (v: boolean | undefined) => (v === undefined ? undefined : v ? 1 : 0);
+      const changed = changedFields({ ...data, full_tank: bit(data.full_tank), missed_previous: bit(data.missed_previous) }, row);
+      validateFuelEntry(changed as FuelEntryUpdate, await dateContext(row.vehicle_id), true);
+      await tx(async () => {
+        const sets: string[] = [];
+        const vals: SqlValue[] = [];
+        if (data.date !== undefined) { sets.push("date = ?"); vals.push(data.date); }
+        if (data.mileage !== undefined) { sets.push("mileage = ?"); vals.push(data.mileage); }
+        if (data.volume_ml !== undefined) { sets.push("volume_ml = ?"); vals.push(data.volume_ml); }
+        if (data.cost_cents !== undefined) { sets.push("cost_cents = ?"); vals.push(data.cost_cents); }
+        if (data.full_tank !== undefined) { sets.push("full_tank = ?"); vals.push(data.full_tank ? 1 : 0); }
+        if (data.missed_previous !== undefined) { sets.push("missed_previous = ?"); vals.push(data.missed_previous ? 1 : 0); }
+        if (data.station !== undefined) { sets.push("station = ?"); vals.push(data.station ? cleanLine(data.station) || null : null); }
+        if (data.notes !== undefined) { sets.push("notes = ?"); vals.push(cleanText(data.notes)); }
+        if (sets.length > 0) {
+          const [touch, touchVals] = touched();
+          await run(`UPDATE fuel_entries SET ${sets.join(", ")}, ${touch} WHERE id = ? AND deleted_at IS NULL`, [...vals, ...touchVals, id]);
+        }
+      });
+      return fuelEntry((await first(`SELECT ${FUEL_COLUMNS} FROM fuel_entries WHERE id = ?`, [id]))!);
+    },
+
+    deleteFuelEntry: (id: Id): Promise<void> =>
+      tx(async () => {
+        const [del, delVals] = tombstoned();
+        await run(`UPDATE fuel_entries SET ${del} WHERE deleted_at IS NULL AND id = ?`, [...delVals, id]);
+      }),
+
     // --- Interval overrides ---
     getOverridesForVehicle: (vehicleId: Id): Promise<VehicleServiceIntervalOverrideRead[]> => listOverrides(vehicleId),
 
@@ -1081,7 +1180,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     async exportBackup(config: BackupConfiguration, exportedAt: Date = new Date()): Promise<FullBackupData> {
       let vehicles = await repo.getAllVehicles();
       if (config.vehicle_ids?.length) vehicles = vehicles.filter((v) => config.vehicle_ids!.includes(v.id));
-      // Odometer readings are history too: they follow the date range and the logs switch.
+      // Odometer readings and fill-ups are history too: they follow the date range and the logs switch.
       if (config.start_date || config.end_date) {
         const inRange = (date: string) =>
           !(config.start_date && date < config.start_date) && !(config.end_date && date > config.end_date);
@@ -1089,10 +1188,11 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
           ...v,
           maintenance_logs: v.maintenance_logs.filter((log) => inRange(log.date)),
           odometer_readings: v.odometer_readings.filter((r) => inRange(r.date)),
+          fuel_entries: v.fuel_entries.filter((f) => inRange(f.date)),
         }));
       }
       if (config.include_maintenance_logs === false) {
-        vehicles = vehicles.map((v) => ({ ...v, maintenance_logs: [], odometer_readings: [] }));
+        vehicles = vehicles.map((v) => ({ ...v, maintenance_logs: [], odometer_readings: [], fuel_entries: [] }));
       }
       const serviceEvents = await all<Pick<ServiceEventRead, "id" | "vehicle_id" | "date" | "mileage" | "shop" | "notes">>(
         "SELECT id, vehicle_id, date, mileage, shop, notes FROM service_events WHERE deleted_at IS NULL ORDER BY id",
@@ -1137,9 +1237,12 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     async getPreferences(): Promise<Preferences> {
       const rows = await all<{ key: string; value: string }>("SELECT key, value FROM preferences WHERE deleted_at IS NULL");
       const stored = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+      const distance_unit = stored.distance_unit === "mi" ? "mi" : DEFAULT_PREFERENCES.distance_unit;
       return {
         currency: stored.currency ?? DEFAULT_PREFERENCES.currency,
-        distance_unit: stored.distance_unit === "mi" ? "mi" : DEFAULT_PREFERENCES.distance_unit,
+        distance_unit,
+        // Unset (or a unit a newer app wrote) follows the distance unit, the same on every device.
+        volume_unit: isVolumeUnit(stored.volume_unit) ? stored.volume_unit : defaultVolumeUnit(distance_unit),
       };
     },
 
@@ -1168,6 +1271,26 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     async setGarageOrder(ids: Id[]): Promise<void> {
       validateGarageOrder(ids);
       await tx(() => writePreference(GARAGE_ORDER_KEY, JSON.stringify(ids)));
+    },
+
+    /**
+     * The fuel price the fill-up form starts from (millionths of the currency per litre), or null.
+     * A synced preference row like the garage order, so apps that don't know it keep and pass it on;
+     * anything unreadable is no price.
+     */
+    async getFuelPrice(): Promise<number | null> {
+      const row = await first<{ value: string }>("SELECT value FROM preferences WHERE key = ? AND deleted_at IS NULL", [FUEL_PRICE_KEY]);
+      const n = row ? Number(row.value) : NaN;
+      return Number.isInteger(n) && n > 0 ? n : null;
+    },
+
+    async setFuelPrice(microPerLitre: number | null): Promise<void> {
+      validateFuelPrice(microPerLitre);
+      await tx(async () => {
+        if (microPerLitre !== null) return writePreference(FUEL_PRICE_KEY, String(microPerLitre));
+        const [del, delVals] = tombstoned();
+        await run(`UPDATE preferences SET ${del} WHERE key = ? AND deleted_at IS NULL`, [...delVals, FUEL_PRICE_KEY]);
+      });
     },
 
     // --- Device-local settings (not synced) ---

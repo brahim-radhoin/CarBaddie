@@ -55,6 +55,7 @@ const vehicles: VehicleRead[] = [
     ],
     interval_overrides: [{ id: "ov-1", vehicle_id: V1, service_type_id: ST_OIL, override_interval_km: 10000 }],
     odometer_readings: [{ id: "odo-1", vehicle_id: V1, date: "2025-09-01", mileage: 97000, note: " tyres " }],
+    fuel_entries: [{ id: "fuel-1", vehicle_id: V1, date: "2025-09-02", mileage: 97100, volume_ml: 41250, cost_cents: 7020, full_tank: true, missed_previous: false, station: null, notes: null }],
     current_mileage: 97000,
   },
 ];
@@ -75,6 +76,10 @@ test("encoded backups use file-local integer ids and survive a JSON round trip",
     id: 1, vehicle_id: 1, service_type_id: 1, override_interval_km: 10000, override_interval_days: null,
   });
   assert.deepEqual(v.odometer_readings, [{ id: 1, vehicle_id: 1, date: "2025-09-01", mileage: 97000, note: " tyres " }]);
+  assert.deepEqual(v.fuel_entries, [{
+    id: 1, vehicle_id: 1, date: "2025-09-02", mileage: 97100, volume_ml: 41250, cost_cents: 7020,
+    full_tank: true, missed_previous: false, station: null, notes: null,
+  }]);
   assert.deepEqual(file.metadata.config_used.vehicle_ids, [1], "no local UUIDs leak into the file");
   assert.ok(!JSON.stringify(file).includes(V1));
 });
@@ -113,6 +118,7 @@ test("files from older desktop and mobile versions are normalised", () => {
   assert.equal(v.vin, null);
   assert.deepEqual(v.interval_overrides, []);
   assert.deepEqual(v.odometer_readings, [], "files from before odometer readings have none");
+  assert.deepEqual(v.fuel_entries, [], "files from before fill-ups have none");
   assert.equal(v.service_events, undefined, "files from before visits have none");
   const log = v.maintenance_logs[0];
   assert.equal(log.event_id, undefined);

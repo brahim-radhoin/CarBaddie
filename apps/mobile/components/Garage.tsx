@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Tap } from "@/components/Tap";
+import { StarButton } from "@/components/StarButton";
 import { useRouter } from "expo-router";
 import {
   BODY_TYPES,
@@ -64,7 +66,8 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
   return (
     <View style={[styles.card, { width, height, backgroundColor: colors.card, borderColor: colors.border }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.cardBody} nestedScrollEnabled>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, open`} onPress={open} style={styles.head}>
+        <View style={styles.headRow}>
+        <Tap scale={0.98} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, open`} onPress={open} style={[styles.head, styles.flex]}>
           <View style={styles.flex}>
             <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{vehicle.make} {vehicle.model}</Text>
             <Text style={[styles.sub, { color: colors.textMuted }]} numberOfLines={1}>{[vehicle.year, label].filter(Boolean).join(" · ")}</Text>
@@ -73,7 +76,9 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
             <Text style={[styles.odoValue, figures, { color: colors.text }]}>{odometer}</Text>
             <Text style={[styles.sub, { color: colors.textMuted }]}>{units.unit}</Text>
           </View>
-        </Pressable>
+        </Tap>
+          <StarButton vehicle={vehicle} />
+        </View>
 
         <View style={styles.outline}>
           <VehicleOutline bodyType={bodyType} zones={groups} onZone={(zone) => onSheet({ vehicle, zone })} />
@@ -85,7 +90,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
         </View>
 
         {due.slice(0, 3).map((item) => (
-          <Pressable
+          <Tap scale={0.98}
             key={item.serviceTypeId}
             accessibilityRole="button"
             accessibilityLabel={`${item.serviceTypeName}, ${STATUS_LABEL[item.status]}, ${item.message}`}
@@ -95,7 +100,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
             <StatusDot status={item.status === "Overdue" ? "overdue" : "soon"} />
             <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>{item.serviceTypeName}</Text>
             <Text style={[styles.rowMsg, { color: colors.textSecondary }]} numberOfLines={1}>{item.message}</Text>
-          </Pressable>
+          </Tap>
         ))}
         {due.length < 3 && upNext.length > 0 && (
           <>
@@ -110,9 +115,9 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
           </>
         )}
         {due.length > 3 && (
-          <Pressable accessibilityRole="button" onPress={() => onSheet({ vehicle, zone: "due" })} style={styles.more}>
+          <Tap scale={0.98} accessibilityRole="button" onPress={() => onSheet({ vehicle, zone: "due" })} style={styles.more}>
             <Text style={[styles.moreText, { color: colors.accent }]}>All {due.length} due</Text>
-          </Pressable>
+          </Tap>
         )}
 
         <View style={styles.chips}>
@@ -127,7 +132,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
           <>
             <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>Recent visits</Text>
             {visits.slice(0, 2).map((visit) => (
-              <Pressable
+              <Tap scale={0.98}
                 key={visit.id}
                 accessibilityRole="button"
                 onPress={() => router.push(visit.standalone ? `/vehicle/${vehicle.id}/edit-log/${visit.id}` : `/vehicle/${vehicle.id}/edit-visit/${visit.id}`)}
@@ -136,7 +141,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
                 <Text style={[styles.visitDate, figures, { color: colors.textMuted }]}>{formatISO(visit.date)}</Text>
                 <Text style={[styles.rowName, styles.flex, { color: colors.text }]} numberOfLines={1}>{visit.items.map((i) => i.service_type?.name ?? "Service").join(" + ") || "Service"}</Text>
                 <Text style={[styles.rowMsg, figures, { color: colors.textSecondary }]}>{units.money(visit.total_cost_cents)}</Text>
-              </Pressable>
+              </Tap>
             ))}
           </>
         )}
@@ -148,13 +153,13 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
 function Chip({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <Tap scale={0.98}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, { backgroundColor: pressed ? colors.border : colors.raised, borderColor: colors.border }]}
+      style={[styles.chip, { backgroundColor: colors.raised, borderColor: colors.border }]}
     >
       <Text style={[styles.chipText, { color: colors.text }]}>{label}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -173,11 +178,16 @@ export function EmptyGarage({ onAdd }: { onAdd: () => void }) {
 
 /** The services of one part (or all that are due), each with a way to log it. */
 export function ServicesSheet({ target, onClose }: { target: SheetTarget | null; onClose: () => void }) {
-  // The body calls hooks that need a vehicle, so it only exists while there is a target.
-  return target ? <ServicesSheetBody key={target.vehicle.id} target={target} onClose={onClose} /> : null;
+  // The body calls hooks that need a vehicle, so it only exists once there has been a target; it
+  // keeps showing the last one while the sheet slides out, instead of vanishing mid-exit.
+  const [shown, setShown] = useState(target);
+  useEffect(() => {
+    if (target) setShown(target);
+  }, [target]);
+  return shown ? <ServicesSheetBody key={shown.vehicle.id} target={shown} visible={!!target} onClose={onClose} /> : null;
 }
 
-function ServicesSheetBody({ target, onClose }: { target: SheetTarget; onClose: () => void }) {
+function ServicesSheetBody({ target, visible, onClose }: { target: SheetTarget; visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
   const vehicle = target.vehicle;
@@ -210,14 +220,14 @@ function ServicesSheetBody({ target, onClose }: { target: SheetTarget; onClose: 
   if (target.zone === "parts") {
     const zones = ([...Object.keys(art.zones), "whole", "other"] as ZoneId[]).filter((z) => (groups[z]?.length ?? 0) > 0 || z in art.zones);
     return (
-      <Sheet visible title="Parts" subtitle={name} onClose={onClose}>
+      <Sheet visible={visible} title="Parts" subtitle={name} onClose={onClose}>
         <PartsList groups={groups} zones={zones} labels={art.labels} />
       </Sheet>
     );
   }
   if (target.zone === "due") {
     return (
-      <Sheet visible title="Due" subtitle={name} onClose={onClose}>
+      <Sheet visible={visible} title="Due" subtitle={name} onClose={onClose}>
         {serviceRows(due.map((d) => ({ serviceTypeId: d.serviceTypeId, name: d.serviceTypeName, status: d.status, message: d.message })))}
       </Sheet>
     );
@@ -226,7 +236,7 @@ function ServicesSheetBody({ target, onClose }: { target: SheetTarget; onClose: 
   const title = (zone in art.labels ? art.labels[zone as DrawnZoneId] : undefined) ?? ZONE_LABEL[zone];
   const list = [...groups[zone]].sort((a, b) => rank(a.status) - rank(b.status));
   return (
-    <Sheet visible title={title} subtitle={name} onClose={onClose}>
+    <Sheet visible={visible} title={title} subtitle={name} onClose={onClose}>
       {serviceRows(list)}
     </Sheet>
   );
@@ -244,11 +254,11 @@ function PartsList({ groups, zones, labels }: { groups: Record<ZoneId, ZoneServi
         const title = ((labels as Record<string, string>)[z] ?? ZONE_LABEL[z]) + ` (${groups[z].length})`;
         return (
           <View key={z}>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === z }} onPress={() => setOpen(open === z ? null : z)} style={[styles.sheetRow, { borderBottomColor: colors.border }]}>
+            <Tap scale={0.98} accessibilityRole="button" accessibilityState={{ expanded: open === z }} onPress={() => setOpen(open === z ? null : z)} style={[styles.sheetRow, { borderBottomColor: colors.border }]}>
               <StatusDot status={status} />
               <Text style={[styles.rowName, styles.flex, { color: colors.text }]}>{title}</Text>
               <Icon name={open === z ? "chevronDown" : "chevron"} color={colors.textMuted} size={16} />
-            </Pressable>
+            </Tap>
             {open === z &&
               groups[z].map((s) => (
                 <Text key={s.serviceTypeId} style={[styles.partItem, { color: colors.textSecondary }]}>
@@ -273,7 +283,7 @@ export function OthersSheet({ vehicles, visible, onClose }: { vehicles: VehicleR
     return q ? vehicles.filter((v) => `${v.make} ${v.model} ${v.vin ?? ""}`.toLowerCase().includes(q)) : vehicles;
   }, [vehicles, query]);
   return (
-    <Sheet visible={visible} title="Other vehicles" onClose={onClose}>
+    <Sheet visible={visible} title="Other vehicles" subtitle="Star one to put it on the deck" onClose={onClose}>
       {vehicles.length > 5 && (
         <TextInput
           style={[styles.search, { backgroundColor: colors.raised, color: colors.text, borderColor: colors.border }]}
@@ -285,21 +295,45 @@ export function OthersSheet({ vehicles, visible, onClose }: { vehicles: VehicleR
         />
       )}
       {shown.map((v) => (
-        <Pressable
+        <VehicleRow
           key={v.id}
-          accessibilityRole="button"
-          onPress={() => {
+          vehicle={v}
+          onOpen={() => {
             onClose();
             router.push(`/vehicle/${v.id}`);
           }}
-          style={[styles.sheetRow, { borderBottomColor: colors.border }]}
-        >
-          <OtherStatus vehicle={v} />
-          <Text style={[styles.rowName, styles.flex, { color: colors.text }]} numberOfLines={1}>{v.make} {v.model}</Text>
-          <Text style={[styles.sheetMsg, figures, { color: colors.textMuted }]}>{v.current_mileage != null ? units.distance(v.current_mileage) : ""}</Text>
-        </Pressable>
+        />
       ))}
     </Sheet>
+  );
+}
+
+/** A vehicle in a list: its due state, name, odometer and star. Tapping the row opens it. */
+function VehicleRow({ vehicle, onOpen }: { vehicle: VehicleRead; onOpen: () => void }) {
+  const { colors } = useTheme();
+  const units = useUnits();
+  return (
+    <Tap scale={0.98} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, open`} onPress={onOpen} style={[styles.sheetRow, { borderBottomColor: colors.border }]}>
+      <OtherStatus vehicle={vehicle} />
+      <Text style={[styles.rowName, styles.flex, { color: colors.text }]} numberOfLines={1}>{vehicle.make} {vehicle.model}</Text>
+      <Text style={[styles.sheetMsg, figures, { color: colors.textMuted }]}>{vehicle.current_mileage != null ? units.distance(vehicle.current_mileage) : ""}</Text>
+      <StarButton vehicle={vehicle} />
+    </Tap>
+  );
+}
+
+/** Nothing starred yet: the deck is the starred vehicles, so say so and list them with their stars. */
+export function StarPrompt({ vehicles }: { vehicles: VehicleRead[] }) {
+  const { colors } = useTheme();
+  const router = useRouter();
+  return (
+    <ScrollView contentContainerStyle={[styles.empty, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Text style={[styles.emptyTitle, { color: colors.text, marginTop: 0 }]} accessibilityRole="header">Star a vehicle</Text>
+      <Text style={[styles.emptyBody, { color: colors.textSecondary, marginBottom: 12 }]}>Starred vehicles are the big cards here</Text>
+      {vehicles.map((v) => (
+        <VehicleRow key={v.id} vehicle={v} onOpen={() => router.push(`/vehicle/${v.id}`)} />
+      ))}
+    </ScrollView>
   );
 }
 
@@ -312,6 +346,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { borderRadius: 24, borderWidth: 1, overflow: "hidden" },
   cardBody: { padding: 16, paddingBottom: 20 },
+  headRow: { flexDirection: "row", alignItems: "flex-start", gap: 4 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12, minHeight: 48 },
   name: { fontSize: 20, fontWeight: "600" },
   sub: { fontSize: 12, marginTop: 2 },

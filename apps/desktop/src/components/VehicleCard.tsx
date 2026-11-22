@@ -1,6 +1,7 @@
 import { VehicleRead as Vehicle } from "../types";
 import { useNavigate } from "react-router-dom";
 import { useUnits } from "../hooks/useUnits";
+import { StarButton } from "./StarButton";
 
 interface VehicleCardProps {
   vehicle: Vehicle;
@@ -16,12 +17,13 @@ export function VehicleCard({ vehicle }: VehicleCardProps) {
   const currentMileage = vehicle.current_mileage;
 
   return (
+    <div className="relative">
     <button
       type="button"
       onClick={() => navigate(`/vehicles/${vehicle.id}`)}
-      className="group flex w-full flex-col rounded-lg border border-border bg-card p-4 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex h-full w-full flex-col rounded-lg border border-border bg-card p-4 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <h3 className="truncate text-base font-medium leading-tight text-foreground">
+      <h3 className="truncate pr-8 text-base font-medium leading-tight text-foreground">
         {vehicle.make} {vehicle.model}
       </h3>
       <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
@@ -51,5 +53,7 @@ export function VehicleCard({ vehicle }: VehicleCardProps) {
         </div>
       </dl>
     </button>
+    <StarButton vehicle={vehicle} className="absolute right-2 top-2" />
+    </div>
   );
 }

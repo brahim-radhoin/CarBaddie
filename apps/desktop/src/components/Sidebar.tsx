@@ -115,9 +115,9 @@ export function Sidebar() {
                       {v.year ? `${v.year} ` : ""}
                       {v.make} {v.model}
                     </span>
-                    {v.initial_mileage && (
+                    {v.current_mileage != null && (
                       <span className="font-mono text-xs text-muted-foreground opacity-60 ml-1.5 flex-shrink-0">
-                        {units.distance(v.initial_mileage)}
+                        {units.distance(v.current_mileage)}
                       </span>
                     )}
                   </NavLink>

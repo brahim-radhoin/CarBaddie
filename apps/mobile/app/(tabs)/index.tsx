@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Animated, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
+import { Tap } from "@/components/Tap";
+import { haptic } from "@/src/haptics";
 import { useRouter } from "expo-router";
 import { splitGarage } from "@carbaddie/core";
 import { Text } from "@/components/Themed";
 import { Button, Icon } from "@/components/Controls";
-import { EmptyGarage, GarageCard, OthersSheet, ServicesSheet, type SheetTarget } from "@/components/Garage";
+import { EmptyGarage, GarageCard, OthersSheet, ServicesSheet, type SheetTarget, StarPrompt } from "@/components/Garage";
 import { useTheme } from "@/src/theme";
 import { useAppearance } from "@/src/appearance";
 import { useGarageOrder, useVehicles } from "@/src/hooks/useDatabase";
@@ -39,11 +41,15 @@ export default function GarageScreen() {
   const [areaHeight, setAreaHeight] = useState(0);
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const [othersOpen, setOthersOpen] = useState(false);
+  useEffect(() => {
+    if (others.length === 0) setOthersOpen(false);
+  }, [others.length]);
 
   const n = deck.length;
   const several = n > 1;
   const loop = loopDeck && several;
-  const animate = loop && !reduceMotion;
+  // Depth while swiping: the card in view full size, its neighbours a little smaller and dimmer.
+  const animate = several && !reduceMotion;
   const cardWidth = several ? Math.round(width * 0.86) : width - SIDE * 2;
   const interval = cardWidth + GAP;
   // Looping cards sit in the middle, so the neighbours peek in on both sides.
@@ -88,6 +94,7 @@ export default function GarageScreen() {
           if (p !== positionRef.current) {
             positionRef.current = p;
             setPosition(p);
+            haptic.selection(); // a detent as each card crosses the middle
           }
         },
       }),
@@ -105,10 +112,19 @@ export default function GarageScreen() {
     );
   }
 
+  // Nothing starred: the deck is empty, so ask for a star instead of showing nothing.
+  if (!isLoading && n === 0) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <StarPrompt vehicles={others} />
+      </View>
+    );
+  }
+
   const renderCard = (item: DeckItem, i: number) => {
     if (item.kind === "add") {
       return (
-        <Pressable
+        <Tap
           accessibilityRole="button"
           accessibilityLabel="Add vehicle"
           onPress={() => router.push("/vehicle/new")}
@@ -116,12 +132,11 @@ export default function GarageScreen() {
         >
           <Icon name="add" color={colors.textSecondary} size={24} />
           <Text style={[styles.ghostText, { color: colors.textSecondary }]}>Add vehicle</Text>
-        </Pressable>
+        </Tap>
       );
     }
     const card = <GarageCard vehicle={item.vehicle} width={cardWidth} height={cardHeight} onSheet={setSheet} />;
     if (!animate) return card;
-    // Subtle: the card in view is full size, its neighbours a little smaller and dimmer.
     const inputRange = [(i - 1) * interval, i * interval, (i + 1) * interval];
     const scale = scrollX.interpolate({ inputRange, outputRange: [0.93, 1, 0.93], extrapolate: "clamp" });
     const opacity = scrollX.interpolate({ inputRange, outputRange: [0.6, 1, 0.6], extrapolate: "clamp" });
@@ -129,29 +144,33 @@ export default function GarageScreen() {
   };
 
   const dot = (k: number) => {
-    if (!round || reduceMotion) return { opacity: k === index ? 1 : 0.3 };
-    // Dot k is lit at k × interval; dot 0 also as the round wraps back to it.
+    if (reduceMotion) return { opacity: k === index ? 1 : 0.3 };
+    // The dots follow the finger. Dot k is lit at k × interval; when looping, dot 0 also as the
+    // round wraps back to it.
+    const source: Animated.AnimatedInterpolation<number> | Animated.Value = round ?? scrollX;
+    const lerp = (outputRange: number[]) => (source as Animated.Value).interpolate({ inputRange, outputRange, extrapolate: "clamp" });
     const at = k * interval;
-    const inputRange = k === 0 ? [0, interval, (n - 1) * interval, n * interval] : [at - interval, at, at + interval];
-    const lit = k === 0 ? [1, 0, 0, 1] : [0, 1, 0];
+    const wraps = !!round && k === 0;
+    const inputRange = wraps ? [0, interval, (n - 1) * interval, n * interval] : [at - interval, at, at + interval];
+    const lit = wraps ? [1, 0, 0, 1] : [0, 1, 0];
     return {
-      opacity: round.interpolate({ inputRange, outputRange: lit.map((v) => 0.3 + 0.7 * v), extrapolate: "clamp" }),
-      transform: [{ scale: round.interpolate({ inputRange, outputRange: lit.map((v) => 1 + 0.35 * v), extrapolate: "clamp" }) }],
+      opacity: lerp(lit.map((v) => 0.3 + 0.7 * v)),
+      transform: [{ scale: lerp(lit.map((v) => 1 + 0.35 * v)) }],
     };
   };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {others.length > 0 && (
-        <Pressable
+        <Tap
           accessibilityRole="button"
           accessibilityLabel={`${others.length} other vehicles`}
           onPress={() => setOthersOpen(true)}
-          style={({ pressed }) => [styles.others, { backgroundColor: pressed ? colors.raised : colors.card, borderColor: colors.border }]}
+          style={[styles.others, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
           <Text style={[styles.othersText, { color: colors.text }]}>{others.length} other {others.length === 1 ? "vehicle" : "vehicles"}</Text>
           <Icon name="chevron" color={colors.textMuted} size={16} />
-        </Pressable>
+        </Tap>
       )}
 
       <View style={styles.area} onLayout={(e) => setAreaHeight(e.nativeEvent.layout.height)}>
@@ -198,7 +217,8 @@ export default function GarageScreen() {
       )}
 
       <ServicesSheet target={sheet} onClose={() => setSheet(null)} />
-      <OthersSheet vehicles={others} visible={othersOpen} onClose={() => setOthersOpen(false)} />
+      {/* Closes itself once the last vehicle in it has been starred */}
+      <OthersSheet vehicles={others} visible={othersOpen && others.length > 0} onClose={() => setOthersOpen(false)} />
     </View>
   );
 }

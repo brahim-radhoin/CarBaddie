@@ -1,4 +1,5 @@
-import { StyleSheet, TouchableOpacity, View, Alert } from "react-native";
+import { StyleSheet, View, Alert } from "react-native";
+import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { DateField } from "@/components/DateField";
 import { BodyTypePicker } from "@/components/BodyTypePicker";
@@ -94,14 +95,14 @@ export default function AddVehicleScreen() {
         max={todayISO()}
       />
 
-      <TouchableOpacity accessibilityRole="button"
+      <Tap accessibilityRole="button"
         style={[styles.saveBtn, { backgroundColor: colors.primary }]}
         onPress={handleSave}
         disabled={addMutation.isPending}
         activeOpacity={0.8}
       >
         <Text style={styles.saveBtnText}>{addMutation.isPending ? "Saving" : "Add vehicle"}</Text>
-      </TouchableOpacity>
+      </Tap>
     </KeyboardAwareScrollView>
   );
 }

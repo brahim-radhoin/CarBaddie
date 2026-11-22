@@ -42,7 +42,7 @@ function ServiceTypeCheckboxList({
   return (
     <div className="space-y-1.5 border border-border rounded p-3 bg-background max-h-48 overflow-y-auto">
       {filtered.length === 0 && (
-        <p className="text-xs text-muted-foreground">No other service types available.</p>
+        <p className="text-xs text-muted-foreground">No other service types yet</p>
       )}
       {filtered.map((st) => (
         <label key={st.id} className="flex items-center gap-2 cursor-pointer text-xs">
@@ -306,10 +306,10 @@ export function AddEditServiceTypePage() {
           <div className="pt-3 border-t border-border space-y-4">
             <div>
               <Label className="text-xs font-medium text-foreground">
-                Auto-Resets (Cascading Reset)
+                Resets these too
               </Label>
               <p className="text-xs text-muted-foreground mt-0.5 mb-2">
-                When this service is performed, automatically reset intervals for these sub-services:
+                Logging this service also restarts the countdown for these service types
               </p>
               <ServiceTypeCheckboxList
                 allServiceTypes={allServiceTypes}
@@ -321,10 +321,10 @@ export function AddEditServiceTypePage() {
 
             <div>
               <Label className="text-xs font-medium text-foreground">
-                Smart Co-Service Suggestions
+                Suggested with this service
               </Label>
               <p className="text-xs text-muted-foreground mt-0.5 mb-2">
-                Prompt the mechanic to check or co-perform these services when logging this category:
+                Offered as extra items of the visit when this service is logged
               </p>
               <ServiceTypeCheckboxList
                 allServiceTypes={allServiceTypes}

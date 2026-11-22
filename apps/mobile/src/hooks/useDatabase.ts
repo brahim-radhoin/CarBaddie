@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as repo from "../db/repository";
 import { triggerBackgroundCloudPush } from "../services/googleDrive";
+import { haptic } from "../haptics";
 import type {
   VehicleRead, VehicleCreate, VehicleUpdate,
   ServiceTypeRead, ServiceTypeCreate, ServiceTypeUpdate,
@@ -8,6 +9,7 @@ import type {
   VehicleServiceIntervalOverrideCreate, VehicleServiceIntervalOverrideRead,
   ServiceTypeLogSummary, CustomFieldRead, Preferences,
   OdometerReadingCreate, OdometerReadingRead,
+  FuelEntryCreate, FuelEntryRead, FuelEntryUpdate,
   ServiceEventRead, ServiceEventCreate, ServiceEventUpdate,
 } from "../types";
 
@@ -42,6 +44,7 @@ export const queryKeys = {
   },
   preferences: () => ["preferences"] as const,
   garageOrder: () => ["preferences", "garage_order"] as const,
+  fuelPrice: () => ["preferences", "fuel_price"] as const,
 };
 
 // ====================================================================
@@ -62,11 +65,31 @@ export function useSetPreference() {
     onSuccess: () => {
       qc.invalidateQueries(); // every money and distance on screen depends on these
       triggerBackgroundCloudPush();
+      haptic.selection();
     },
   });
 }
 
 /** The order the user arranged the garage in (synced; see core vehicles/garage.ts). */
+/** The fuel price the fill-up form starts from, millionths of the currency per litre (synced). */
+export function useFuelPrice() {
+  return useQuery<number | null>({
+    queryKey: queryKeys.fuelPrice(),
+    queryFn: () => repo.getFuelPrice(),
+  });
+}
+
+export function useSetFuelPrice() {
+  const qc = useQueryClient();
+  return useMutation<void, Error, number | null>({
+    mutationFn: (price) => repo.setFuelPrice(price),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.fuelPrice() });
+      triggerBackgroundCloudPush();
+    },
+  });
+}
+
 export function useGarageOrder() {
   return useQuery<string[]>({
     queryKey: queryKeys.garageOrder(),
@@ -83,6 +106,7 @@ export function useSetGarageOrder() {
       await qc.cancelQueries({ queryKey: queryKeys.garageOrder() });
       const previous = qc.getQueryData<string[]>(queryKeys.garageOrder());
       qc.setQueryData(queryKeys.garageOrder(), ids);
+      haptic.selection(); // the row moves now, so the tick comes now too
       return { previous };
     },
     onError: (_e, _ids, context) => qc.setQueryData(queryKeys.garageOrder(), context?.previous),
@@ -118,6 +142,7 @@ export function useAddVehicle() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
       triggerBackgroundCloudPush();
+      haptic.success();
     },
   });
 }
@@ -130,7 +155,31 @@ export function useUpdateVehicle() {
       qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
       qc.setQueryData(queryKeys.vehicles.one(updated.id), updated);
       triggerBackgroundCloudPush();
+      haptic.success();
     },
+  });
+}
+
+/**
+ * Star or unstar a vehicle (the deck is the starred ones, core vehicles/garage.ts). The list updates
+ * before the write so the card moves under the finger; put back if the write fails.
+ */
+export function useSetFavorite() {
+  const qc = useQueryClient();
+  return useMutation<VehicleRead, Error, { id: string; favorite: boolean }, { previous?: VehicleRead[] }>({
+    mutationFn: ({ id, favorite }) => repo.updateVehicle(id, { is_favorite: favorite }),
+    onMutate: async ({ id, favorite }) => {
+      haptic.selection();
+      await qc.cancelQueries({ queryKey: queryKeys.vehicles.all() });
+      const previous = qc.getQueryData<VehicleRead[]>(queryKeys.vehicles.all());
+      if (previous) qc.setQueryData(queryKeys.vehicles.all(), previous.map((v) => (v.id === id ? { ...v, is_favorite: favorite } : v)));
+      return { previous };
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) qc.setQueryData(queryKeys.vehicles.all(), context.previous);
+    },
+    onSuccess: () => triggerBackgroundCloudPush(),
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() }),
   });
 }
 
@@ -141,6 +190,7 @@ export function useDeleteVehicle() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
       triggerBackgroundCloudPush();
+      haptic.warning();
     },
   });
 }
@@ -169,7 +219,10 @@ export function useAddServiceType() {
   const qc = useQueryClient();
   return useMutation<ServiceTypeRead, Error, ServiceTypeCreate>({
     mutationFn: (data) => repo.createServiceType(data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: queryKeys.serviceTypes.all() }); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.serviceTypes.all() });
+      haptic.success();
+    },
   });
 }
 
@@ -180,6 +233,7 @@ export function useUpdateServiceType() {
     onSuccess: (updated) => {
       qc.invalidateQueries({ queryKey: queryKeys.serviceTypes.all() });
       qc.setQueryData(queryKeys.serviceTypes.one(updated.id), updated);
+      haptic.success();
     },
   });
 }
@@ -189,7 +243,10 @@ export function useDeleteServiceType() {
   return useMutation<void, Error, string>({
     mutationFn: (id) => repo.deleteServiceType(id),
     // Its logs lose their type and its interval overrides go too: other queries change as well.
-    onSuccess: () => { qc.invalidateQueries(); },
+    onSuccess: () => {
+      qc.invalidateQueries();
+      haptic.warning();
+    },
   });
 }
 
@@ -247,6 +304,7 @@ export function useAddMaintenanceLog() {
       qc.invalidateQueries({ queryKey: queryKeys.logs.forVehicle(vehicleId) });
       qc.invalidateQueries({ queryKey: queryKeys.summaries.forVehicle(vehicleId) });
       triggerBackgroundCloudPush();
+      haptic.success();
     },
   });
 }
@@ -261,6 +319,7 @@ export function useUpdateMaintenanceLog() {
       qc.invalidateQueries({ queryKey: queryKeys.summaries.forVehicle(updated.vehicle_id) });
       qc.setQueryData(queryKeys.logs.one(updated.id), updated);
       triggerBackgroundCloudPush();
+      haptic.success();
     },
   });
 }
@@ -274,6 +333,7 @@ export function useDeleteMaintenanceLog() {
       qc.invalidateQueries({ queryKey: queryKeys.logs.forVehicle(vehicleId) });
       qc.invalidateQueries({ queryKey: queryKeys.summaries.forVehicle(vehicleId) });
       triggerBackgroundCloudPush();
+      haptic.warning();
     },
   });
 }
@@ -289,6 +349,7 @@ export function useAddOdometerReading() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
       triggerBackgroundCloudPush();
+      haptic.success();
     },
   });
 }
@@ -300,6 +361,47 @@ export function useDeleteOdometerReading() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
       triggerBackgroundCloudPush();
+      haptic.warning();
+    },
+  });
+}
+
+// ====================================================================
+// FUEL HOOKS (fill-ups are part of VehicleRead; the pump odometer feeds current_mileage)
+// ====================================================================
+
+export function useAddFuelEntry() {
+  const qc = useQueryClient();
+  return useMutation<FuelEntryRead, Error, { vehicleId: string; data: FuelEntryCreate }>({
+    mutationFn: ({ vehicleId, data }) => repo.addFuelEntry(vehicleId, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
+      triggerBackgroundCloudPush();
+      haptic.success();
+    },
+  });
+}
+
+export function useUpdateFuelEntry() {
+  const qc = useQueryClient();
+  return useMutation<FuelEntryRead, Error, { entryId: string; vehicleId: string; data: FuelEntryUpdate }>({
+    mutationFn: ({ entryId, data }) => repo.updateFuelEntry(entryId, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
+      triggerBackgroundCloudPush();
+      haptic.success();
+    },
+  });
+}
+
+export function useDeleteFuelEntry() {
+  const qc = useQueryClient();
+  return useMutation<void, Error, { entryId: string; vehicleId: string }>({
+    mutationFn: ({ entryId }) => repo.deleteFuelEntry(entryId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
+      triggerBackgroundCloudPush();
+      haptic.warning();
     },
   });
 }
@@ -329,7 +431,8 @@ export function useServiceEvent(visitId?: string) {
 
 function useInvalidateVisits() {
   const qc = useQueryClient();
-  return (vehicleId: string) => {
+  return (vehicleId: string, feel: "success" | "warning" = "success") => {
+    haptic[feel]();
     qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
     qc.invalidateQueries({ queryKey: queryKeys.logs.all() }); // includes the visit keys
     qc.invalidateQueries({ queryKey: queryKeys.summaries.forVehicle(vehicleId) });
@@ -357,7 +460,7 @@ export function useDeleteServiceEvent() {
   const invalidate = useInvalidateVisits();
   return useMutation<void, Error, { visitId: string; vehicleId: string }>({
     mutationFn: ({ visitId }) => repo.deleteServiceEvent(visitId),
-    onSuccess: (_, { vehicleId }) => invalidate(vehicleId),
+    onSuccess: (_, { vehicleId }) => invalidate(vehicleId, "warning"),
   });
 }
 
@@ -375,6 +478,7 @@ export function useUpsertIntervalOverride() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
       triggerBackgroundCloudPush();
+      haptic.success();
     },
   });
 }
@@ -387,6 +491,7 @@ export function useDeleteIntervalOverride() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
       triggerBackgroundCloudPush();
+      haptic.warning();
     },
   });
 }

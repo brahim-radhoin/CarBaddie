@@ -35,8 +35,8 @@ export function VehicleList() {
   const [arranging, setArranging] = useState(false);
   const { data: order = [] } = useGarageOrder();
 
-  // The deck is the phone's garage deck exactly (favourites, then unset vehicles by age, in the
-  // order the user arranged): search and sort only apply to the vehicles below it.
+  // The deck is the phone's garage deck exactly (the starred vehicles, in the order the user
+  // arranged): search and sort only apply to the vehicles below it.
   const garage = useMemo(() => splitGarage(allVehicles, order), [allVehicles, order]);
   const { deck, others } = garage;
 
@@ -106,12 +106,19 @@ export function VehicleList() {
         <EmptyGarage onAdd={() => navigate("/vehicles/new")} />
       ) : (
         <>
-          {/* The garage deck: favourites as big cards with their outline, as on the phone */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-            {deck.map((vehicle) => (
-              <GarageCard key={vehicle.id} vehicle={vehicle} onParts={setPartsTarget} />
-            ))}
-          </div>
+          {/* The garage deck: the starred vehicles as big cards with their outline, as on the phone */}
+          {deck.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border p-6 text-center">
+              <h2 className="text-sm font-medium text-foreground">Star a vehicle</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Starred vehicles are the big cards here. Click the star on any vehicle below.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+              {deck.map((vehicle) => (
+                <GarageCard key={vehicle.id} vehicle={vehicle} onParts={setPartsTarget} />
+              ))}
+            </div>
+          )}
 
           {others.length > 0 && (
             <section className="space-y-3">

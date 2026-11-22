@@ -9,13 +9,13 @@ import type { VehicleRead } from "../types";
 
 export function useHistoryChecks(
   vehicle: VehicleRead | null | undefined,
-  skip: { visitId?: string; logId?: string; readingId?: string } = {},
+  skip: { visitId?: string; logId?: string; readingId?: string; fuelEntryId?: string } = {},
 ) {
   const units = useUnits();
-  const { visitId, logId, readingId } = skip;
+  const { visitId, logId, readingId, fuelEntryId } = skip;
   const records = useMemo(
-    () => (vehicle ? odometerRecords(vehicle, { visitId, logId, readingId }) : []),
-    [vehicle, visitId, logId, readingId],
+    () => (vehicle ? odometerRecords(vehicle, { visitId, logId, readingId, fuelEntryId }) : []),
+    [vehicle, visitId, logId, readingId, fuelEntryId],
   );
   return {
     minDate: vehicleStartDate(vehicle?.year) ?? undefined,

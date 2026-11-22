@@ -116,33 +116,6 @@
         },
         {
           "path": "$APPDATA/**"
-        },
-        {
-          "path": "$DESKTOP"
-        },
-        {
-          "path": "$DESKTOP/**"
-        },
-        {
-          "path": "$DOWNLOAD"
-        },
-        {
-          "path": "$DOWNLOAD/**"
-        },
-        {
-          "path": "$DOCUMENT"
-        },
-        {
-          "path": "$DOCUMENT/**"
-        },
-        {
-          "path": "$HOME"
-        },
-        {
-          "path": "$HOME/**"
-        },
-        {
-          "path": "**"
         }
       ]
     },
@@ -157,18 +130,6 @@
         },
         {
           "path": "$APPDATA/**"
-        },
-        {
-          "path": "$DESKTOP/**"
-        },
-        {
-          "path": "$DOWNLOAD/**"
-        },
-        {
-          "path": "$DOCUMENT/**"
-        },
-        {
-          "path": "$HOME/**"
         }
       ]
     },

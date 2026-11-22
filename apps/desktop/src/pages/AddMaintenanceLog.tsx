@@ -345,10 +345,10 @@ export function AddMaintenanceLogPage() {
             >
               {/* Smart Co-Service Suggestions: each one checked is another item of this visit */}
               {isVisit && index === 0 && suggestions.length > 0 && (
-                <div className="rounded border border-amber-500/25 bg-amber-500/5 p-3 text-xs space-y-2">
-                  <div className="font-medium text-foreground">Also resets</div>
+                <div className="rounded border border-border bg-secondary/40 p-3 text-xs space-y-2">
+                  <div className="font-medium text-foreground">Suggested with this service</div>
                   <p className="text-xs text-muted-foreground">
-                    Commonly inspected or replaced alongside {mainType?.name}. Select to add them to this visit:
+                    Check to add them to this visit
                   </p>
                   <div className="space-y-1.5 pt-1">
                     {suggestions.map((sug) => (

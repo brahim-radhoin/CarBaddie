@@ -101,6 +101,10 @@ function RootLayoutNav() {
             options={{ title: "Odometer" }}
           />
           <Stack.Screen
+            name="vehicle/[id]/fuel"
+            options={{ title: "Fuel" }}
+          />
+          <Stack.Screen
             name="arrange"
             options={{ title: "Arrange garage" }}
           />

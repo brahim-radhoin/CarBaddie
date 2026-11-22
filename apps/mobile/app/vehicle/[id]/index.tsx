@@ -1,12 +1,26 @@
-import { StyleSheet, ScrollView, TouchableOpacity, Pressable, View, Alert } from "react-native";
+import { StyleSheet, Pressable, View, Alert } from "react-native";
+import { Tap } from "@/components/Tap";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import Svg, { Polyline } from "react-native-svg";
+import Animated, { FadeIn } from "react-native-reanimated";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { formatISO } from "@/src/dates";
-import { STATUS_LABEL, summariseStatuses } from "@carbaddie/core";
+import {
+  STATUS_LABEL,
+  computeFuelStats,
+  formatDaysAgo,
+  groupByMonth,
+  summariseCosts,
+  summariseStatuses,
+  todayISO,
+  visitMatches,
+} from "@carbaddie/core";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme, figures, type Palette } from "@/src/theme";
 import { Button, Icon, StatusDot } from "@/components/Controls";
 import { useVehicle, useServiceTypeSummaries, useServiceTypes, useDeleteVehicle, useVisitsForVehicle } from "@/src/hooks/useDatabase";
 import { useUpcomingMaintenance } from "@/src/hooks/useUpcomingMaintenance";
-import { Text } from "@/components/Themed";
+import { Text, TextInput } from "@/components/Themed";
 import { useState, useMemo } from "react";
 import { useUnits } from "@/src/hooks/useUnits";
 import type { ServiceEventRead } from "@/src/types";
@@ -24,7 +38,10 @@ export default function VehicleDetailScreen() {
   const deleteMutation = useDeleteVehicle();
   const units = useUnits();
 
-  const [activeTab, setActiveTab] = useState<"overview" | "categories" | "history">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "categories" | "activity" | "costs">("overview");
+  const [search, setSearch] = useState("");
+  const [newestFirst, setNewestFirst] = useState(true);
+  const costs = useMemo(() => (vehicle ? summariseCosts(vehicle, todayISO()) : null), [vehicle]);
 
   const upcomingItems = useUpcomingMaintenance({
     vehicle,
@@ -40,9 +57,8 @@ export default function VehicleDetailScreen() {
     );
   }
 
-  const totalCost = vehicle.maintenance_logs.reduce((sum, l) => sum + l.cost_cents, 0);
-  const logCount = vehicle.maintenance_logs.length;
   const currentMileage = vehicle.current_mileage ?? 0;
+  const fuelAverage = computeFuelStats(vehicle.fuel_entries).average_l_per_100km;
 
   const overdueItems = upcomingItems.filter((i) => i.status === "Overdue");
   const dueSoonItems = upcomingItems.filter((i) => i.status === "Upcoming");
@@ -52,7 +68,7 @@ export default function VehicleDetailScreen() {
     const notes = visit.notes ?? (visit.standalone ? visit.items[0]?.notes : null);
     const showItems = full && visit.items.length > 1;
     return (
-      <TouchableOpacity accessibilityRole="button"
+      <Tap accessibilityRole="button"
         key={visit.id}
         style={[styles.logCard, { backgroundColor: colors.card, borderColor: colors.border }]}
         onPress={() => router.push(visit.standalone ? `/vehicle/${id}/edit-log/${visit.id}` : `/vehicle/${id}/edit-visit/${visit.id}`)}
@@ -95,7 +111,7 @@ export default function VehicleDetailScreen() {
             )}
           </View>
         )}
-      </TouchableOpacity>
+      </Tap>
     );
   };
 
@@ -113,7 +129,7 @@ export default function VehicleDetailScreen() {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
       {/* Spec header: identity, then the three numbers, then due state */}
       <View style={[styles.header, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.headerTitleRow}>
@@ -145,12 +161,14 @@ export default function VehicleDetailScreen() {
             </View>
           </Pressable>
           <View style={styles.kpi}>
-            <Text style={[styles.kpiValue, figures, { color: colors.text }]}>{units.money(totalCost)}</Text>
+            <Text style={[styles.kpiValue, figures, { color: colors.text }]}>{units.money(costs!.total_cents)}</Text>
             <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Total spent</Text>
           </View>
           <View style={styles.kpi}>
-            <Text style={[styles.kpiValue, figures, { color: colors.text }]}>{logCount}</Text>
-            <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Logs</Text>
+            <Text style={[styles.kpiValue, figures, { color: colors.text, textAlign: "center" }]} numberOfLines={2}>
+              {costs!.days_since_last_service != null ? formatDaysAgo(costs!.days_since_last_service) : "No services yet"}
+            </Text>
+            <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Last service</Text>
           </View>
         </View>
 
@@ -176,33 +194,34 @@ export default function VehicleDetailScreen() {
                 </Text>
               </View>
               <Text style={[styles.urgentMessage, { color: colors.textSecondary }]}>{item.message}</Text>
-              <Button label="Log this service" variant="outline" style={styles.urgentAction} onPress={() => router.push(`/vehicle/${id}/add-log`)} />
+              <Button label="Log this service" variant="outline" style={styles.urgentAction} onPress={() => router.push(`/vehicle/${id}/add-log?serviceTypeId=${encodeURIComponent(item.serviceTypeId)}`)} />
             </View>
           ))}
         </View>
       )}
 
       <Button label="Add visit" onPress={() => router.push(`/vehicle/${id}/add-log`)} style={styles.primaryAction} />
+      <Button
+        label={fuelAverage != null ? `Fuel · ${units.consumption(fuelAverage)}` : "Fuel"}
+        variant="outline"
+        onPress={() => router.push(`/vehicle/${id}/fuel`)}
+        style={styles.primaryAction}
+      />
 
-      {/* Tab switcher */}
-      <View style={[styles.tabBar, { backgroundColor: colors.card, borderColor: colors.border }]} accessibilityRole="tablist">
-        {([
+      {/* Tab switcher: a pill that slides, then the tab's content fades in */}
+      <SegmentedTabs
+        options={[
           ["overview", "Overview"],
-          ["categories", `Service types (${summaries.length})`],
-          ["history", `History (${visits.length})`],
-        ] as const).map(([key, label]) => (
-          <Pressable
-            key={key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === key }}
-            style={[styles.tabItem, activeTab === key && { backgroundColor: colors.primary }]}
-            onPress={() => setActiveTab(key)}
-          >
-            <Text style={[styles.tabText, { color: activeTab === key ? colors.onPrimary : colors.text }]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+          ["categories", "Service types"],
+          ["activity", "Activity"],
+          ["costs", "Costs"],
+        ] as const}
+        value={activeTab}
+        onChange={setActiveTab}
+        style={styles.tabBar}
+      />
 
+      <Animated.View key={activeTab} entering={FadeIn.duration(180)}>
       {/* TAB 1: OVERVIEW */}
       {activeTab === "overview" && (
         <View style={styles.tabContent}>
@@ -211,15 +230,15 @@ export default function VehicleDetailScreen() {
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>Recent visits</Text>
               {visits.length > 5 && (
-                <TouchableOpacity accessibilityRole="button" hitSlop={12} onPress={() => setActiveTab("history")}>
+                <Tap accessibilityRole="button" hitSlop={12} onPress={() => setActiveTab("activity")}>
                   <Text style={[styles.seeAllText, { color: colors.accent }]}>View all ({visits.length})</Text>
-                </TouchableOpacity>
+                </Tap>
               )}
             </View>
 
             {visits.length === 0 ? (
               <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No maintenance logged yet.</Text>
+                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No visits yet</Text>
               </View>
             ) : (
               visits.slice(0, 5).map((visit) => renderVisit(visit, false))
@@ -234,11 +253,11 @@ export default function VehicleDetailScreen() {
           <Button label="Interval overrides" variant="outline" style={{ marginBottom: 12 }} onPress={() => router.push(`/vehicle/${id}/settings`)} />
           {summaries.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No service types logged yet.</Text>
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No service logs yet</Text>
             </View>
           ) : (
             summaries.map((s) => (
-              <TouchableOpacity accessibilityRole="button"
+              <Tap accessibilityRole="button"
                 key={s.service_type_id}
                 style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => router.push(`/vehicle/${id}/history/${s.service_type_id}`)}
@@ -260,30 +279,128 @@ export default function VehicleDetailScreen() {
                     </Text>
                   )}
                 </View>
-              </TouchableOpacity>
+              </Tap>
             ))
           )}
         </View>
       )}
 
-      {/* TAB 3: FULL HISTORY */}
-      {activeTab === "history" && (
-        <View style={styles.tabContent}>
-          {visits.length === 0 ? (
-            <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No logs on record.</Text>
+      {/* TAB 3: ACTIVITY — visits by month, searchable (desktop's Activity tab) */}
+      {activeTab === "activity" && (() => {
+        const matching = visits.filter((visit) => visitMatches(visit, search));
+        const groups = groupByMonth(newestFirst ? matching : [...matching].reverse());
+        return (
+          <View style={styles.tabContent}>
+            <View style={styles.activityTools}>
+              <TextInput
+                style={[styles.searchInput, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]}
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Search by service type or notes"
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel="Search visits"
+              />
+              <Button label={newestFirst ? "Newest first" : "Oldest first"} variant="outline" onPress={() => setNewestFirst(!newestFirst)} />
             </View>
-          ) : (
-            visits.map((visit) => renderVisit(visit, true))
-          )}
-        </View>
-      )}
+            {groups.length === 0 ? (
+              <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                  {visits.length === 0 ? "No visits yet" : "No visits match your search"}
+                </Text>
+              </View>
+            ) : (
+              groups.map((g) => (
+                <View key={g.month} style={styles.sectionBlock}>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={[styles.monthTitle, { color: colors.text }]} accessibilityRole="header">{g.month}</Text>
+                    <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>
+                      {g.items.length} {g.items.length === 1 ? "visit" : "visits"}
+                    </Text>
+                  </View>
+                  {g.items.map((visit) => renderVisit(visit, true))}
+                </View>
+              ))
+            )}
+          </View>
+        );
+      })()}
+
+      {/* TAB 4: COSTS — the same figures as desktop's Costs tab (core summariseCosts) */}
+      {activeTab === "costs" && costs && (() => {
+        const top = costs.top_service_types[0]?.total_cents ?? 0;
+        const points = costs.cumulative;
+        const max = points[points.length - 1]?.cumulative_cents ?? 0;
+        const line = points.length > 1 && max > 0
+          ? points.map((p, i) => `${(i / (points.length - 1)) * 300},${100 - (p.cumulative_cents / max) * 96 - 2}`).join(" ")
+          : null;
+        const cards: [string, string, string][] = [
+          ["Odometer", units.distance(vehicle.current_mileage ?? 0),
+            costs.distance_km != null ? `${units.distance(costs.distance_km)} since you got it` : "Starting odometer not set"],
+          ["Total spent", units.money(costs.total_cents),
+            costs.cost_per_km_cents != null ? units.perThousand(costs.cost_per_km_cents) : `${units.money(costs.this_year_cents)} this year`],
+          ["Service logs", String(costs.log_count), `${units.money(costs.average_cents)} on average`],
+          ["Last service", costs.days_since_last_service != null ? formatDaysAgo(costs.days_since_last_service) : "No services yet",
+            costs.last_service_date ? formatISO(costs.last_service_date) : "No service logs yet"],
+        ];
+        return (
+          <View style={styles.tabContent}>
+            <View style={styles.costGrid}>
+              {cards.map(([label, value, hint]) => (
+                <View key={label} style={[styles.costCard, { backgroundColor: colors.card, borderColor: colors.border }]} accessible>
+                  <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>{label}</Text>
+                  <Text style={[styles.kpiValue, figures, { color: colors.text }]} numberOfLines={1}>{value}</Text>
+                  <Text style={[styles.logDetail, figures, { color: colors.textSecondary }]}>{hint}</Text>
+                </View>
+              ))}
+            </View>
+            {costs.log_count > 0 && (
+              <>
+                <View style={[styles.costPanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={[styles.monthTitle, { color: colors.text }]}>Spent over time</Text>
+                    <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>{units.money(costs.this_year_cents)} this year</Text>
+                  </View>
+                  {line && (
+                    <Svg width="100%" height={100} viewBox="0 0 300 100" preserveAspectRatio="none" accessibilityLabel={`Total spent over time, ${units.money(max)} in all`}>
+                      <Polyline points={line} fill="none" stroke={colors.accent} strokeWidth={2} />
+                    </Svg>
+                  )}
+                </View>
+                <View style={[styles.costPanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={[styles.monthTitle, { color: colors.text }]}>Spent by service type</Text>
+                    <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>Top {costs.top_service_types.length}</Text>
+                  </View>
+                  {costs.top_service_types.length === 0 ? (
+                    <Text style={[styles.logDetail, { color: colors.textSecondary }]}>No costs recorded yet</Text>
+                  ) : (
+                    costs.top_service_types.map((t) => (
+                      <View key={t.service_type_id} style={styles.barRow} accessible>
+                        <View style={styles.logHeader}>
+                          <Text style={[styles.logDetail, { color: colors.text, flex: 1 }]} numberOfLines={1}>{t.name}</Text>
+                          <Text style={[styles.logDetail, figures, { color: colors.text }]}>{units.money(t.total_cents)}</Text>
+                        </View>
+                        <View style={[styles.barTrack, { backgroundColor: colors.raised }]}>
+                          <View style={[styles.barFill, { width: `${(t.total_cents / top) * 100}%`, backgroundColor: colors.accent }]} />
+                        </View>
+                        <Text style={[styles.logDetail, { color: colors.textMuted }]}>{t.log_count} {t.log_count === 1 ? "log" : "logs"}</Text>
+                      </View>
+                    ))
+                  )}
+                </View>
+              </>
+            )}
+          </View>
+        );
+      })()}
+
+      </Animated.View>
 
       {/* Danger Zone */}
-      <TouchableOpacity accessibilityRole="button" style={styles.deleteBtn} onPress={handleDelete} activeOpacity={0.8}>
+      <Tap accessibilityRole="button" style={styles.deleteBtn} onPress={handleDelete} activeOpacity={0.8}>
         <Text style={styles.deleteBtnText}>Delete vehicle</Text>
-      </TouchableOpacity>
-    </ScrollView>
+      </Tap>
+    </KeyboardAwareScrollView>
   );
 }
 
@@ -306,9 +423,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   statusText: { fontSize: 13, fontWeight: "500", flex: 1 },
   primaryAction: { marginBottom: 16 },
   urgentAction: { alignSelf: "flex-end" },
-  tabBar: { flexDirection: "row", borderRadius: 10, borderWidth: 1, padding: 3, marginBottom: 16 },
-  tabItem: { flex: 1, minHeight: 44, justifyContent: "center", paddingVertical: 8, alignItems: "center", borderRadius: 8 },
-  tabText: { fontSize: 12, fontWeight: "600" },
+  tabBar: { marginBottom: 16 },
   tabContent: { marginBottom: 20 },
   sectionBlock: { marginBottom: 18 },
   sectionHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
@@ -338,6 +453,15 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   itemRow: { borderTopWidth: 1, marginTop: 8, paddingTop: 6 },
   cfvRow: { borderTopWidth: 1, marginTop: 8, paddingTop: 6, flexDirection: "row", flexWrap: "wrap", gap: 8 },
   cfvBadge: { fontSize: 12, fontFamily: "SpaceMono" },
+  activityTools: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 14 },
+  searchInput: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 14 },
+  monthTitle: { fontSize: 14, fontWeight: "600" },
+  costGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 12 },
+  costCard: { flexBasis: "47%", flexGrow: 1, borderRadius: 12, borderWidth: 1, padding: 12, gap: 2 },
+  costPanel: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 12 },
+  barRow: { marginTop: 10, gap: 4 },
+  barTrack: { height: 6, borderRadius: 3, overflow: "hidden" },
+  barFill: { height: 6, borderRadius: 3 },
   deleteBtn: { marginTop: 10, minHeight: 48, borderRadius: 12, justifyContent: "center", alignItems: "center", backgroundColor: "transparent", borderWidth: 1, borderColor: colors.border },
   deleteBtnText: { color: colors.danger, fontSize: 14, fontWeight: "600" },
 });

@@ -1,4 +1,5 @@
-import { StyleSheet, SectionList, TouchableOpacity, View, Alert } from "react-native";
+import { StyleSheet, SectionList, View, Alert } from "react-native";
+import { Tap } from "@/components/Tap";
 import { groupServiceTypes } from "@carbaddie/core";
 import { IconButton, Icon } from "@/components/Controls";
 import { useRouter } from "expo-router";
@@ -57,7 +58,7 @@ export default function ServiceTypesScreen() {
   };
 
   const renderServiceType = ({ item }: { item: ServiceTypeRead }) => (
-    <TouchableOpacity accessibilityRole="button"
+    <Tap accessibilityRole="button"
       style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
       onPress={() => router.push(`/service-type/${item.id}/edit`)}
       onLongPress={() => handleDelete(item.id, item.name)}
@@ -105,7 +106,7 @@ export default function ServiceTypesScreen() {
           </View>
         )}
       </View>
-    </TouchableOpacity>
+    </Tap>
   );
 
   return (
@@ -157,7 +158,7 @@ export default function ServiceTypesScreen() {
                   : "Create custom service types or load the 25 standard automotive service types."}
               </Text>
               {!search && (
-                <TouchableOpacity accessibilityRole="button"
+                <Tap accessibilityRole="button"
                   style={[styles.seedBtn, { backgroundColor: colors.primary }]}
                   onPress={handleSeedDefaults}
                   disabled={isSeeding}
@@ -166,19 +167,19 @@ export default function ServiceTypesScreen() {
                   <Text style={styles.seedBtnText}>
                     {isSeeding ? "Loading" : "Load 25 default services"}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               )}
             </View>
           ) : undefined
         }
       />
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add service type"
+      <Tap accessibilityRole="button" accessibilityLabel="Add service type"
         style={[styles.fab, { backgroundColor: colors.primary }]}
         onPress={() => router.push("/service-type/new")}
         activeOpacity={0.8}
       >
         <Icon name="add" color={colors.onPrimary} size={24} />
-      </TouchableOpacity>
+      </Tap>
     </View>
   );
 }

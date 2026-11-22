@@ -83,7 +83,7 @@ test("currency and distance unit are shared preferences that sync", async () => 
   const drive = memoryDrive();
   const a = await openRepository(openTestDb(), clock);
   const b = await openRepository(openTestDb(), clock);
-  assert.deepEqual(await a.repo.getPreferences(), { currency: "USD", distance_unit: "km" });
+  assert.deepEqual(await a.repo.getPreferences(), { currency: "USD", distance_unit: "km", volume_unit: "l" });
 
   await a.repo.setPreference("currency", "EUR");
   await b.repo.setPreference("distance_unit", "mi");
@@ -93,7 +93,7 @@ test("currency and distance unit are shared preferences that sync", async () => 
   await b.sync(drive);
   await a.sync(drive);
   // b's GBP is newer than a's EUR.
-  for (const d of [a, b]) assert.deepEqual(await d.repo.getPreferences(), { currency: "GBP", distance_unit: "mi" });
+  for (const d of [a, b]) assert.deepEqual(await d.repo.getPreferences(), { currency: "GBP", distance_unit: "mi", volume_unit: "gal_us" });
 
   await assert.rejects(a.repo.setPreference("currency", "euro"), ValidationError);
   await assert.rejects(a.repo.setPreference("distance_unit", "yards" as "km"), ValidationError);

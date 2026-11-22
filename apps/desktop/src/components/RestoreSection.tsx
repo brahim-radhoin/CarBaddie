@@ -119,10 +119,10 @@ export function RestoreSection() {
     <div className="rounded-lg border border-border bg-card p-5 space-y-4">
       <div>
         <h3 className="text-sm font-medium text-foreground">
-          Import & Restore Backup
+          Import from backup file
         </h3>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Load a JSON backup file to restore vehicles, maintenance logs, and categories with dry-run conflict analysis.
+          Restore vehicles, logs and service types from a CarBaddie backup; you see what it adds before anything changes
         </p>
       </div>
 

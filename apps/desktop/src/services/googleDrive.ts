@@ -1,29 +1,25 @@
-// Google account connection for sync, plus the visible `carbaddie_backup.json` file in Drive
-// (the format older app versions and the mobile app exchange).
+// Google account connection for sync (Drive appDataFolder only; the old visible
+// `carbaddie_backup.json` file is gone: sync replaced it, and manual backups are files).
 //
 // Sign-in: OAuth authorization code flow with PKCE and `state`, redirected to a loopback port
 // the Rust shell listens on. The refresh token lives in the OS keychain (src-tauri/src/secrets.rs);
 // the access token only in memory. Non-secret details (email, client id, auto sync) stay in
 // localStorage.
 import { invoke } from "@tauri-apps/api/core";
-import { DRIVE_APPDATA_SCOPE, parseBackup } from "@carbaddie/core";
-import { FullBackupData } from "../types";
+import { DRIVE_APPDATA_SCOPE } from "@carbaddie/core";
 
 export interface GoogleDriveStatus {
   isConnected: boolean;
   email?: string;
-  lastBackupTime?: string;
   autoSyncEnabled: boolean;
 }
 
 const STORAGE_EMAIL = "carbaddie_gdrive_email";
-const STORAGE_LAST_BACKUP = "carbaddie_gdrive_last_backup";
 const STORAGE_AUTO_SYNC = "carbaddie_gdrive_auto_sync";
 const STORAGE_CLIENT_ID = "carbaddie_gdrive_client_id";
 /** Tokens older versions kept in localStorage; removed, they lacked the sync scope anyway. */
-const LEGACY_STORAGE_KEYS = ["carbaddie_gdrive_token", "carbaddie_gdrive_refresh_token", "carbaddie_gdrive_file_id"];
+const LEGACY_STORAGE_KEYS = ["carbaddie_gdrive_token", "carbaddie_gdrive_refresh_token", "carbaddie_gdrive_file_id", "carbaddie_gdrive_last_backup"];
 const SECRET_REFRESH_TOKEN = "google_refresh_token";
-const BACKUP_FILENAME = "carbaddie_backup.json";
 
 const DEFAULT_GOOGLE_CLIENT_ID = "58648902421-3ksgpe4l3jetkbvi5rusivmp02glltuq.apps.googleusercontent.com";
 /**
@@ -34,17 +30,8 @@ const CLIENT_SECRET: string | undefined = import.meta.env.VITE_GOOGLE_CLIENT_SEC
 
 const SCOPES = [
   DRIVE_APPDATA_SCOPE, // sync files, hidden in the app's own Drive folder
-  "https://www.googleapis.com/auth/drive.file", // the visible backup file
   "https://www.googleapis.com/auth/userinfo.email",
 ];
-
-/** Thrown when Drive has no CarBaddie backup file yet (as opposed to a network/auth failure). */
-export class BackupNotFoundError extends Error {
-  constructor(message = `No '${BACKUP_FILENAME}' found in your Google Drive.`) {
-    super(message);
-    this.name = "BackupNotFoundError";
-  }
-}
 
 /** Thrown when there is no usable Google sign-in. */
 export class NotConnectedError extends Error {
@@ -139,7 +126,6 @@ export async function getGoogleDriveStatus(): Promise<GoogleDriveStatus> {
   return {
     isConnected,
     email: localStorage.getItem(STORAGE_EMAIL) || undefined,
-    lastBackupTime: localStorage.getItem(STORAGE_LAST_BACKUP) || undefined,
     autoSyncEnabled: localStorage.getItem(STORAGE_AUTO_SYNC) !== "false",
   };
 }
@@ -152,7 +138,6 @@ export async function disconnectGoogleDrive(): Promise<void> {
   accessToken = null;
   await invoke("secret_delete", { name: SECRET_REFRESH_TOKEN });
   localStorage.removeItem(STORAGE_EMAIL);
-  localStorage.removeItem(STORAGE_LAST_BACKUP);
 }
 
 /**
@@ -217,62 +202,5 @@ export async function signInWithGoogle(customClientId?: string): Promise<{ succe
     return { success: true, email };
   } catch (e) {
     return { success: false, error: (e as Error).message || "Sign-in failed." };
-  }
-}
-
-// ------------------------------------------------------------------
-// The visible backup file
-// ------------------------------------------------------------------
-
-async function driveFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  const send = async (token: string) =>
-    fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` } });
-  const res = await send(await getAccessToken());
-  return res.status === 401 ? send(await getAccessToken(true)) : res;
-}
-
-async function findBackupFile(): Promise<{ id: string; modifiedTime: string } | null> {
-  const query = encodeURIComponent(`name = '${BACKUP_FILENAME}' and trashed = false`);
-  const res = await driveFetch(
-    `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=1`,
-  );
-  if (!res.ok) throw new Error(`Failed to search Google Drive for the backup file (${res.status}).`);
-  return ((await res.json()) as { files?: { id: string; modifiedTime: string }[] }).files?.[0] ?? null;
-}
-
-/** Writes `carbaddie_backup.json`, replacing the existing one. */
-export async function uploadBackupToGoogleDrive(backupData: FullBackupData): Promise<{ modifiedTime: string }> {
-  const existing = await findBackupFile();
-  const boundary = `CarBaddieBoundary${Date.now()}`;
-  const metadata = existing
-    ? { description: "CarBaddie backup" }
-    : { name: BACKUP_FILENAME, mimeType: "application/json", description: "CarBaddie backup" };
-  const body =
-    `\r\n--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}` +
-    `\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(backupData, null, 2)}\r\n--${boundary}--`;
-  const url = existing
-    ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`
-    : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
-  const res = await driveFetch(url, {
-    method: existing ? "PATCH" : "POST",
-    headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-    body,
-  });
-  if (!res.ok) throw new Error(`Google Drive upload failed (${res.status}): ${await res.text()}`);
-  const modifiedTime = new Date().toISOString();
-  localStorage.setItem(STORAGE_LAST_BACKUP, modifiedTime);
-  return { modifiedTime };
-}
-
-/** Reads `carbaddie_backup.json`. Throws BackupNotFoundError if there is none. */
-export async function downloadBackupFromGoogleDrive(): Promise<{ backupData: FullBackupData; modifiedTime: string }> {
-  const file = await findBackupFile();
-  if (!file) throw new BackupNotFoundError();
-  const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`);
-  if (!res.ok) throw new Error(`Failed to download the backup from Google Drive (${res.status}).`);
-  try {
-    return { backupData: parseBackup(JSON.parse(await res.text())), modifiedTime: file.modifiedTime };
-  } catch (e) {
-    throw new Error(`The backup file in Google Drive is invalid or corrupted. ${e instanceof Error ? e.message : ""}`.trim());
   }
 }

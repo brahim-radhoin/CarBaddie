@@ -2,6 +2,8 @@
 // (mobile components/Garage.tsx). Layout differs: a grid of cards and a side sheet instead of
 // swipeable cards and a bottom sheet.
 import { useState, type ReactNode } from "react";
+import { motion } from "motion/react";
+import { rowMotion } from "@/lib/motion";
 import { useNavigate } from "react-router-dom";
 import {
   BODY_TYPES,
@@ -21,6 +23,7 @@ import { useGarageData } from "../hooks/useGarageData";
 import { useUnits } from "../hooks/useUnits";
 import type { VehicleRead } from "../types";
 import { VehicleOutline } from "./VehicleOutline";
+import { StarButton } from "./StarButton";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -78,11 +81,12 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
     (Object.keys(groups) as ZoneId[]).find((z) => groups[z].some((s) => s.serviceTypeId === serviceTypeId)) ?? "other";
 
   return (
-    <article className="flex flex-col rounded-xl border border-border bg-card p-5">
+    <article className="flex h-full flex-col rounded-xl border border-border bg-card p-5">
+      <div className="flex items-start gap-1">
       <button
         type="button"
         onClick={() => navigate(`/vehicles/${vehicle.id}`)}
-        className="-m-1 flex items-start gap-3 rounded-md p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="-m-1 flex min-w-0 flex-1 items-start gap-3 rounded-md p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-lg font-semibold text-foreground">
@@ -97,6 +101,8 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
           <p className="text-xs text-muted-foreground">{units.unit}</p>
         </div>
       </button>
+      <StarButton vehicle={vehicle} className="-mr-1.5 -mt-1" />
+      </div>
 
       <VehicleOutline className="my-2" bodyType={bodyType} zones={groups} onZone={(zone) => onParts({ vehicle, zone })} />
 
@@ -176,10 +182,13 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
         </>
       )}
 
-      <Button className="mt-4 h-9 gap-1.5 text-xs font-medium" onClick={() => navigate(`/vehicles/${vehicle.id}/add-log`)}>
-        <Plus className="h-3.5 w-3.5" />
-        Add visit
-      </Button>
+      {/* Pinned to the bottom: cards side by side line up whatever is above it */}
+      <div className="mt-auto pt-4">
+        <Button className="h-9 w-full gap-1.5 text-xs font-medium" onClick={() => navigate(`/vehicles/${vehicle.id}/add-log`)}>
+          <Plus className="h-3.5 w-3.5" />
+          Add visit
+        </Button>
+      </div>
     </article>
   );
 }
@@ -234,7 +243,7 @@ export function ArrangeSheet({ garage, open, onClose }: { garage: Garage<Vehicle
           {list.map((v, i) => {
             const name = `${v.make} ${v.model}`;
             return (
-              <li key={v.id} className="flex min-h-12 items-center gap-1 pl-3 pr-1.5">
+              <motion.li key={v.id} layout="position" transition={rowMotion.transition} className="flex min-h-12 items-center gap-1 pl-3 pr-1.5">
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{name}</span>
                 <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Move ${name} earlier`} disabled={i === 0} onClick={() => move(v.id, -1)}>
                   <ArrowUp className="h-4 w-4" />
@@ -242,7 +251,7 @@ export function ArrangeSheet({ garage, open, onClose }: { garage: Garage<Vehicle
                 <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Move ${name} later`} disabled={i === list.length - 1} onClick={() => move(v.id, 1)}>
                   <ArrowDown className="h-4 w-4" />
                 </Button>
-              </li>
+              </motion.li>
             );
           })}
         </ul>

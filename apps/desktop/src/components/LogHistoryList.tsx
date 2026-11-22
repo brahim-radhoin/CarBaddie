@@ -278,7 +278,7 @@ export function LogHistoryList({
                 )}
               </div>
               <CardTitle className="mt-4 text-xl text-muted-foreground">
-                {searchTerm || externalDateFilter ? "No logs match the filters" : "No logs yet"}
+                {searchTerm || externalDateFilter ? "No visits match the filters" : "No visits yet"}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -286,8 +286,8 @@ export function LogHistoryList({
                 {searchTerm
                   ? "Try a different search or clear the filters"
                   : externalDateFilter
-                  ? "No logs found for the selected date."
-                  : "No maintenance logs recorded for this vehicle."}
+                  ? "No visits on the selected date"
+                  : "Add a visit to start this vehicle's history"}
               </CardDescription>
               {!searchTerm &&
                 vehicleId && ( // Show "Add first visit" only if not searching and vehicleId is present

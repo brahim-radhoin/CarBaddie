@@ -4,20 +4,16 @@ import {
   disconnectGoogleDrive,
   signInWithGoogle,
   setAutoSyncEnabled,
-  uploadBackupToGoogleDrive,
-  downloadBackupFromGoogleDrive,
   GoogleDriveStatus,
 } from "../services/googleDrive";
 import { getLastSyncProblem, getLastSyncTime, resetSyncProgress, syncNow, SYNC_FAILED_EVENT, SYNCED_EVENT } from "../services/sync";
 import type { SyncProblem } from "@carbaddie/core";
-import { useAnalyzeBackup, useRestoreBackup } from "../api";
-import { getRepository } from "../db";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Cloud, RotateCw, LogOut, ChevronDown, ChevronUp, Upload, Download } from "lucide-react";
+import { Cloud, RotateCw, LogOut, ChevronDown, ChevronUp } from "lucide-react";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message) || fallback;
 
@@ -27,12 +23,10 @@ export function GoogleDriveSyncSection() {
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [problem, setProblem] = useState<SyncProblem | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
-  const [busy, setBusy] = useState<"sync" | "upload" | "download" | null>(null);
+  const [busy, setBusy] = useState<"sync" | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [customClientId, setCustomClientId] = useState("");
 
-  const { mutateAsync: analyzeBackup } = useAnalyzeBackup();
-  const { mutateAsync: executeRestore } = useRestoreBackup();
 
   const refreshStatus = useCallback(async () => {
     setStatus(await getGoogleDriveStatus());
@@ -57,9 +51,9 @@ export function GoogleDriveSyncSection() {
       setBusy("sync");
       const result = await syncNow();
       if (result.applied > 0) await queryClient.invalidateQueries();
-      const blocked = result.blocked.length > 0 ? await getLastSyncProblem() : null;
-      if (blocked) {
-        toast.warning(blocked.text);
+      const problem = result.blocked.length > 0 || result.waiting.length > 0 ? await getLastSyncProblem() : null;
+      if (problem) {
+        toast.warning(problem.text);
       } else if (!quiet) {
         toast.success(
           result.applied > 0
@@ -105,50 +99,6 @@ export function GoogleDriveSyncSection() {
     setAutoSyncEnabled(enabled);
     setStatus((p) => ({ ...p, autoSyncEnabled: enabled }));
     toast.info(enabled ? "Automatic sync on" : "Automatic sync paused");
-  };
-
-  /** Writes the visible backup file (readable by the mobile app and older versions). */
-  const handleUploadBackupFile = async () => {
-    try {
-      setBusy("upload");
-      const backup = await (await getRepository()).exportBackup({ include_maintenance_logs: true });
-      await uploadBackupToGoogleDrive(backup);
-      await refreshStatus();
-      toast.success("Backup saved to Google Drive");
-    } catch (e) {
-      toast.error(errorText(e, "Backup upload failed"));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  /** Adds vehicles from the backup file that aren't here yet; vehicles already here are left as they are. */
-  const handleImportBackupFile = async () => {
-    try {
-      setBusy("download");
-      const { backupData } = await downloadBackupFromGoogleDrive();
-      const analysis = await analyzeBackup(backupData);
-      if (analysis.new_vehicles.length === 0) {
-        toast.info("The Drive backup file has no vehicles that aren't already here.");
-        return;
-      }
-      await executeRestore({
-        backup_data: backupData,
-        plan: {
-          vehicles_to_add: analysis.new_vehicles.map((v) => v.id_in_backup),
-          conflict_resolutions: analysis.conflicting_vehicles.map((c) => ({ vin: c.vin, action: "skip" })),
-        },
-      });
-      const skipped = analysis.conflicting_vehicles.length;
-      toast.success(
-        `Added ${analysis.new_vehicles.length} vehicle(s) from the Drive backup file` +
-          (skipped ? `; kept your copy of ${skipped} already here.` : "."),
-      );
-    } catch (e) {
-      toast.error(errorText(e, "Import failed"));
-    } finally {
-      setBusy(null);
-    }
   };
 
   return (
@@ -220,28 +170,6 @@ export function GoogleDriveSyncSection() {
             <Button size="sm" onClick={() => runSync()} disabled={busy !== null} className="h-8 text-xs font-medium gap-1.5">
               <RotateCw className={`h-3.5 w-3.5 ${busy === "sync" ? "animate-spin" : ""}`} />
               {busy === "sync" ? "Syncing" : "Sync now"}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleUploadBackupFile}
-              disabled={busy !== null}
-              className="h-8 text-xs gap-1.5"
-              title={`Writes carbaddie_backup.json to your Drive${status.lastBackupTime ? ` (last: ${new Date(status.lastBackupTime).toLocaleString()})` : ""}`}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              {busy === "upload" ? "Saving" : "Save backup file"}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleImportBackupFile}
-              disabled={busy !== null}
-              className="h-8 text-xs gap-1.5"
-              title="Adds vehicles from carbaddie_backup.json (e.g. written by the mobile app) that aren't here yet"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {busy === "download" ? "Importing" : "Import backup file"}
             </Button>
           </div>
         </div>

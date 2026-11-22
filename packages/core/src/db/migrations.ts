@@ -500,6 +500,33 @@ export const MIGRATIONS: readonly Migration[] = [
     checkForeignKeys: false,
     up: (db) => db.exec("ALTER TABLE service_types ADD COLUMN zone TEXT"),
   },
+  {
+    // Fill-ups (fuel/consumption.ts): volume in millilitres and cost in hundredths, so sums are
+    // exact; the odometer at the pump counts towards the current mileage. A new table: older apps
+    // skip its rows in sync files and back-ups, and after an update a device reads every remote
+    // file once more (db/open.ts), so rows it skipped while it was behind arrive then.
+    version: 10,
+    compat: "additive",
+    description: "fuel_entries",
+    checkForeignKeys: false,
+    up: (db) =>
+      db.exec(`
+        CREATE TABLE fuel_entries (
+          id TEXT PRIMARY KEY NOT NULL,
+          vehicle_id TEXT NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+          date TEXT NOT NULL,
+          mileage INTEGER NOT NULL,
+          volume_ml INTEGER NOT NULL,
+          cost_cents INTEGER NOT NULL DEFAULT 0,
+          full_tank INTEGER NOT NULL DEFAULT 1,
+          missed_previous INTEGER NOT NULL DEFAULT 0,
+          station TEXT,
+          notes TEXT,
+          ${SYNC_COLUMNS}
+        );
+        CREATE INDEX idx_fuel_entries_vehicle_id ON fuel_entries(vehicle_id);
+      `),
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

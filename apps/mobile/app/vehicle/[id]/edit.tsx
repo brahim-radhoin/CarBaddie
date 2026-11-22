@@ -1,4 +1,5 @@
-import { StyleSheet, TouchableOpacity, View, Alert, ActivityIndicator } from "react-native";
+import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
+import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { DateField } from "@/components/DateField";
 import { BodyTypePicker } from "@/components/BodyTypePicker";
@@ -157,7 +158,7 @@ export default function EditVehicleScreen() {
         max={todayISO()}
       />
 
-      <TouchableOpacity accessibilityRole="button"
+      <Tap accessibilityRole="button"
         style={[styles.saveBtn, { backgroundColor: colors.primary }]}
         onPress={handleSave}
         disabled={isSaving}
@@ -168,11 +169,11 @@ export default function EditVehicleScreen() {
         ) : (
           <Text style={styles.saveBtnText}>Save changes</Text>
         )}
-      </TouchableOpacity>
+      </Tap>
 
       <View style={[styles.dangerSection, { borderTopColor: colors.border }]}>
         <Text style={styles.dangerTitle}>Danger zone</Text>
-        <TouchableOpacity accessibilityRole="button"
+        <Tap accessibilityRole="button"
           style={styles.deleteBtn}
           onPress={handleDelete}
           disabled={isDeleting}
@@ -183,7 +184,7 @@ export default function EditVehicleScreen() {
           ) : (
             <Text style={styles.deleteBtnText}>Delete vehicle</Text>
           )}
-        </TouchableOpacity>
+        </Tap>
       </View>
     </KeyboardAwareScrollView>
   );

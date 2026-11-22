@@ -3,24 +3,15 @@ import Constants from "expo-constants";
 import { Icon } from "@/components/Controls";
 import { AppearanceCard } from "@/components/AppearanceCard";
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  View,
-  Alert,
-  Platform,
-  ActivityIndicator,
-  Switch,
-  Image,
-} from "react-native";
+import { StyleSheet, ScrollView, View, Alert, Platform, ActivityIndicator, Switch, Image } from "react-native";
+import { Tap } from "@/components/Tap";
 import { useTheme, type Palette } from "@/src/theme";
 import { Text } from "@/components/Themed";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
 import { exportBackupData, analyzeBackup, executeImport } from "@/src/db/backup";
-import { parseBackup, SYNC_BLOCKED_TEXT } from "@carbaddie/core";
+import { parseBackup, SYNC_BLOCKED_TEXT, SYNC_WAITING_TEXT, VOLUME_UNITS, VOLUME_UNIT_NAME } from "@carbaddie/core";
 import { useFocusEffect } from "expo-router";
 import { deleteAllVehicles } from "@/src/db/repository";
 import { restoreDefaultServiceTypes } from "@/src/db/seed";
@@ -119,6 +110,10 @@ export default function SettingsScreen() {
       await refreshDriveStatus();
       if (res.blocked.length > 0) {
         Alert.alert("Update needed", SYNC_BLOCKED_TEXT);
+        return;
+      }
+      if (res.waiting.length > 0) {
+        Alert.alert("Waiting for another device", SYNC_WAITING_TEXT);
         return;
       }
       Alert.alert(
@@ -421,7 +416,7 @@ export default function SettingsScreen() {
               </View>
 
               <View style={styles.cloudActionRow}>
-                <TouchableOpacity accessibilityRole="button"
+                <Tap accessibilityRole="button"
                   style={[styles.primaryActionBtn, { backgroundColor: colors.primary }]}
                   onPress={handleSyncNow}
                   disabled={isSyncing}
@@ -432,16 +427,16 @@ export default function SettingsScreen() {
                   ) : (
                     <Text style={styles.primaryActionText}>Sync now</Text>
                   )}
-                </TouchableOpacity>
+                </Tap>
 
-                <TouchableOpacity accessibilityRole="button" style={styles.ghostActionBtn} onPress={handleDisconnectDrive}>
+                <Tap accessibilityRole="button" style={styles.ghostActionBtn} onPress={handleDisconnectDrive}>
                   <Text style={styles.ghostActionText}>Sign out</Text>
-                </TouchableOpacity>
+                </Tap>
               </View>
             </View>
           ) : (
             <View style={{ marginTop: 8 }}>
-              <TouchableOpacity accessibilityRole="button"
+              <Tap accessibilityRole="button"
                 style={styles.googleSignInBtn}
                 onPress={handleGoogleSignIn}
                 disabled={isSigningIn}
@@ -457,7 +452,7 @@ export default function SettingsScreen() {
                     <Text style={styles.googleSignInText}>Sign in with Google</Text>
                   </View>
                 )}
-              </TouchableOpacity>
+              </Tap>
               <Text style={[styles.googleSignInHint, { color: colors.textMuted }]}>
                 Sign in to sync your garage between devices through your personal Google Drive.
               </Text>
@@ -498,22 +493,47 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <View style={[styles.pillSelector, { borderColor: colors.border, backgroundColor: colors.background }]}>
-              <TouchableOpacity accessibilityRole="button"
+              <Tap accessibilityRole="button"
                 style={[styles.pillOption, odometerUnit === "km" && { backgroundColor: colors.primary }]}
                 onPress={() => handleSetUnit("km")}
               >
                 <Text style={{ color: odometerUnit === "km" ? colors.onPrimary : colors.text, fontSize: 12, fontWeight: "600" }}>
                   km
                 </Text>
-              </TouchableOpacity>
-              <TouchableOpacity accessibilityRole="button"
+              </Tap>
+              <Tap accessibilityRole="button"
                 style={[styles.pillOption, odometerUnit === "mi" && { backgroundColor: colors.primary }]}
                 onPress={() => handleSetUnit("mi")}
               >
                 <Text style={{ color: odometerUnit === "mi" ? colors.onPrimary : colors.text, fontSize: 12, fontWeight: "600" }}>
                   miles
                 </Text>
-              </TouchableOpacity>
+              </Tap>
+            </View>
+          </View>
+
+          {/* Fuel volume (and with it, how consumption reads) */}
+          <View style={[styles.prefRow, { borderTopColor: colors.border, flexDirection: "column", alignItems: "stretch" }]}>
+            <Text style={[styles.prefLabel, { color: colors.text }]}>Fuel volume</Text>
+            <Text style={[styles.prefDesc, { color: colors.textMuted }]}>
+              Fill-ups and consumption: litres give L/100 km, gallons give mpg
+            </Text>
+            <View style={styles.currencyGrid} accessibilityRole="radiogroup">
+              {VOLUME_UNITS.map((v) => {
+                const active = units.volumeUnit === v;
+                return (
+                  <Tap
+                    key={v}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.currencyPill, { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primary : colors.background }]}
+                    onPress={() => setPreference({ key: "volume_unit", value: v })}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={{ color: active ? colors.onPrimary : colors.text, fontSize: 14, fontWeight: "600" }}>{VOLUME_UNIT_NAME[v]}</Text>
+                  </Tap>
+                );
+              })}
             </View>
           </View>
 
@@ -527,7 +547,7 @@ export default function SettingsScreen() {
               {currencies.map((code) => {
                 const active = units.currency === code;
                 return (
-                  <TouchableOpacity
+                  <Tap
                     key={code}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: active }}
@@ -537,7 +557,7 @@ export default function SettingsScreen() {
                     activeOpacity={0.7}
                   >
                     <Text style={{ color: active ? colors.onPrimary : colors.text, fontSize: 14, fontWeight: "600" }}>{code}</Text>
-                  </TouchableOpacity>
+                  </Tap>
                 );
               })}
             </View>
@@ -570,7 +590,7 @@ export default function SettingsScreen() {
       <View style={styles.sectionGroup}>
         <Text style={[styles.groupHeader, { color: colors.textSecondary }]}>Data and backup</Text>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, padding: 0 }]}>
-          <TouchableOpacity accessibilityRole="button"
+          <Tap accessibilityRole="button"
             style={[styles.menuRow, { borderBottomColor: colors.border }]}
             onPress={handleExport}
             disabled={isExporting}
@@ -579,7 +599,7 @@ export default function SettingsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={[styles.menuRowTitle, { color: colors.text }]}>Export backup (JSON)</Text>
               <Text style={[styles.menuRowDesc, { color: colors.textMuted }]}>
-                Download or share your entire fleet database file
+                Save or share all your vehicles and their history as a file
               </Text>
             </View>
             {isExporting ? (
@@ -587,9 +607,9 @@ export default function SettingsScreen() {
             ) : (
               <Icon name="chevron" color={colors.textMuted} size={16} />
             )}
-          </TouchableOpacity>
+          </Tap>
 
-          <TouchableOpacity accessibilityRole="button"
+          <Tap accessibilityRole="button"
             style={[styles.menuRow, { borderBottomColor: colors.border }]}
             onPress={handleImport}
             disabled={isImporting}
@@ -598,7 +618,7 @@ export default function SettingsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={[styles.menuRowTitle, { color: colors.text }]}>Import from backup file</Text>
               <Text style={[styles.menuRowDesc, { color: colors.textMuted }]}>
-                Restore records from a CarBaddie backup JSON
+                Restore vehicles, logs and service types from a CarBaddie backup; you see what it adds before anything changes
               </Text>
             </View>
             {isImporting ? (
@@ -606,9 +626,9 @@ export default function SettingsScreen() {
             ) : (
               <Icon name="chevron" color={colors.textMuted} size={16} />
             )}
-          </TouchableOpacity>
+          </Tap>
 
-          <TouchableOpacity accessibilityRole="button"
+          <Tap accessibilityRole="button"
             style={styles.menuRow}
             onPress={handleSeedDefaults}
             disabled={isSeeding}
@@ -625,7 +645,7 @@ export default function SettingsScreen() {
             ) : (
               <Icon name="chevron" color={colors.textMuted} size={16} />
             )}
-          </TouchableOpacity>
+          </Tap>
         </View>
       </View>
 
@@ -640,7 +660,7 @@ export default function SettingsScreen() {
                 Permanently delete all vehicles, logs, and interval overrides on this device.
               </Text>
             </View>
-            <TouchableOpacity accessibilityRole="button"
+            <Tap accessibilityRole="button"
               style={[styles.wipeBtn, { backgroundColor: colors.dangerBg, borderColor: colors.border }]}
               onPress={handleWipeDatabase}
               disabled={isWiping}
@@ -651,7 +671,7 @@ export default function SettingsScreen() {
               ) : (
                 <Text style={styles.wipeBtnText}>Wipe all</Text>
               )}
-            </TouchableOpacity>
+            </Tap>
           </View>
         </View>
       </View>

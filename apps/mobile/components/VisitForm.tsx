@@ -1,6 +1,7 @@
 // The garage visit form (add and edit): a header (date, odometer, shop, notes) and one or more
 // service items, each saved as a maintenance log of the visit.
-import { StyleSheet, TouchableOpacity, View, Alert } from "react-native";
+import { StyleSheet, View, Alert } from "react-native";
+import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useTheme, type Palette } from "@/src/theme";
 import { useQueryClient } from "@tanstack/react-query";
@@ -177,12 +178,12 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
       <View style={[styles.dateHeaderRow, { marginTop: 0 }]}>
         <Text style={[styles.label, { color: colors.text, marginTop: 0 }]}>Date *</Text>
         <View style={styles.quickDateRow}>
-          <TouchableOpacity accessibilityRole="button" onPress={() => setDate(todayISO())} style={[styles.quickDatePill, { borderColor: colors.border }]}>
+          <Tap accessibilityRole="button" onPress={() => setDate(todayISO())} style={[styles.quickDatePill, { borderColor: colors.border }]}>
             <Text style={[styles.quickDateText, { color: colors.primary }]}>Today</Text>
-          </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" onPress={setYesterday} style={[styles.quickDatePill, { borderColor: colors.border }]}>
+          </Tap>
+          <Tap accessibilityRole="button" onPress={setYesterday} style={[styles.quickDatePill, { borderColor: colors.border }]}>
             <Text style={[styles.quickDateText, { color: colors.text }]}>Yesterday</Text>
-          </TouchableOpacity>
+          </Tap>
         </View>
       </View>
       <DateField label="Visit date" value={date} onChange={setDate} min={checks.minDate} max={checks.maxDate} />
@@ -225,10 +226,10 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
 
       {serviceTypes.length === 0 ? (
         <View style={[styles.emptyStBox, { borderColor: colors.border, backgroundColor: colors.card }]}>
-          <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 8 }}>No service types found.</Text>
-          <TouchableOpacity accessibilityRole="button" style={[styles.seedQuickBtn, { backgroundColor: colors.primary }]} onPress={handleSeedDefaults} disabled={isSeeding}>
+          <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 8 }}>No service types yet</Text>
+          <Tap accessibilityRole="button" style={[styles.seedQuickBtn, { backgroundColor: colors.primary }]} onPress={handleSeedDefaults} disabled={isSeeding}>
             <Text style={styles.seedQuickBtnText}>{isSeeding ? "Loading" : "Load default services"}</Text>
-          </TouchableOpacity>
+          </Tap>
         </View>
       ) : (
         items.map((item, index) => (
@@ -244,13 +245,13 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
           >
             {index === 0 && suggestedTypes.length > 0 && (
               <View style={[styles.sugBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                <Text style={[styles.sugTitle, { color: colors.primary }]}>Co-performed Services</Text>
-                <Text style={[styles.sugDesc, { color: colors.textSecondary }]}>Check to add them to this visit:</Text>
+                <Text style={[styles.sugTitle, { color: colors.primary }]}>Suggested with this service</Text>
+                <Text style={[styles.sugDesc, { color: colors.textSecondary }]}>Check to add them to this visit</Text>
                 <View style={styles.sugRow}>
                   {suggestedTypes.map((sug) => {
                     const isChecked = isSuggestionChecked(sug.id);
                     return (
-                      <TouchableOpacity accessibilityRole="button"
+                      <Tap accessibilityRole="button"
                         key={sug.id}
                         style={[
                           styles.sugChip,
@@ -267,7 +268,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
                         <Text style={[styles.sugChipText, { color: colors.text, fontWeight: isChecked ? "600" : "500" }]}>
                           {sug.name}
                         </Text>
-                      </TouchableOpacity>
+                      </Tap>
                     );
                   })}
                 </View>
@@ -278,23 +279,23 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
       )}
 
       {serviceTypes.length > 0 && (
-        <TouchableOpacity accessibilityRole="button"
+        <Tap accessibilityRole="button"
           style={[styles.addItemBtn, { borderColor: colors.border }]}
           onPress={() => setItems((prev) => [...prev, newItem()])}
           activeOpacity={0.7}
         >
           <Text style={[styles.addItemText, { color: colors.primary }]}>Add another service</Text>
-        </TouchableOpacity>
+        </Tap>
       )}
 
       {/* Action Buttons */}
-      <TouchableOpacity accessibilityRole="button" style={[styles.saveBtn, { backgroundColor: colors.primary }]} onPress={handleSave} disabled={isSaving} activeOpacity={0.8}>
+      <Tap accessibilityRole="button" style={[styles.saveBtn, { backgroundColor: colors.primary }]} onPress={handleSave} disabled={isSaving} activeOpacity={0.8}>
         <Text style={styles.saveBtnText}>{isSaving ? "Saving" : saveLabel}</Text>
-      </TouchableOpacity>
+      </Tap>
       {onDelete && (
-        <TouchableOpacity accessibilityRole="button" style={styles.deleteBtn} onPress={onDelete} disabled={isSaving} activeOpacity={0.8}>
+        <Tap accessibilityRole="button" style={styles.deleteBtn} onPress={onDelete} disabled={isSaving} activeOpacity={0.8}>
           <Text style={styles.deleteBtnText}>Delete visit</Text>
-        </TouchableOpacity>
+        </Tap>
       )}
     </KeyboardAwareScrollView>
   );
@@ -327,9 +328,9 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
       <View style={styles.itemHeader}>
         <Text style={[styles.itemTitle, { color: colors.text }]}>Service {index + 1}</Text>
         {canRemove && (
-          <TouchableOpacity accessibilityRole="button" onPress={onRemove} activeOpacity={0.7}>
+          <Tap accessibilityRole="button" onPress={onRemove} activeOpacity={0.7}>
             <Text style={styles.removeText}>Remove</Text>
-          </TouchableOpacity>
+          </Tap>
         )}
       </View>
 

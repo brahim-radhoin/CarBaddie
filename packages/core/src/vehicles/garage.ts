@@ -1,16 +1,14 @@
 // Which vehicles are on the garage deck and which are in the list above it, and in what order.
 //
-// `is_favorite` is NULL until the user chooses. NULL has to resolve the same on every device or
-// the phone and the desktop would show different decks, so it is derived only from the vehicles
-// themselves: unset vehicles fill the free deck places in creation order (ids are UUIDv7, so
-// ordering by id is ordering by creation).
+// The deck is the favourites: vehicles the user starred (`is_favorite` true). Unset (NULL) and
+// unstarred vehicles are in the list, so "unset" resolves the same on every device. The deck can
+// be empty: the apps then ask the user to star a vehicle (a vehicle added while nothing is starred
+// is starred for them, so a first vehicle lands on the deck).
 //
 // The order the user arranged is a synced preference (`garage_order`, a list of vehicle ids). It
 // only sorts the deck and the list; it never decides what is on the deck. Vehicles it doesn't
 // name (new ones, or every vehicle before the user arranges anything) follow in creation order,
 // and ids it names that are gone (deleted, merged) are skipped.
-
-export const DECK_SIZE = 3;
 
 export interface GarageVehicle {
   id: string;
@@ -18,7 +16,7 @@ export interface GarageVehicle {
 }
 
 export interface Garage<T> {
-  /** Shown as big cards. Never empty while there is a vehicle. */
+  /** The favourites, shown as big cards. Empty until a vehicle is starred. */
   deck: T[];
   /** Everything else, for the compact list. */
   others: T[];
@@ -26,20 +24,9 @@ export interface Garage<T> {
 
 const byIdAsc = (a: GarageVehicle, b: GarageVehicle) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-export function splitGarage<T extends GarageVehicle>(
-  vehicles: readonly T[],
-  order: readonly string[] = [],
-  deckSize = DECK_SIZE,
-): Garage<T> {
-  const byId = [...vehicles].sort(byIdAsc);
-  const chosen = byId.filter((v) => v.is_favorite === true);
-  const freePlaces = Math.max(0, deckSize - chosen.length);
-  const unset = byId.filter((v) => v.is_favorite == null).slice(0, freePlaces);
-  const onDeck = new Set([...chosen, ...unset].map((v) => v.id));
-  // Never empty while there is a vehicle: the oldest goes up, whatever the order says.
-  if (onDeck.size === 0 && byId.length > 0) onDeck.add(byId[0].id);
-  const arranged = arrange(byId, order);
-  return { deck: arranged.filter((v) => onDeck.has(v.id)), others: arranged.filter((v) => !onDeck.has(v.id)) };
+export function splitGarage<T extends GarageVehicle>(vehicles: readonly T[], order: readonly string[] = []): Garage<T> {
+  const arranged = arrange([...vehicles].sort(byIdAsc), order);
+  return { deck: arranged.filter((v) => v.is_favorite === true), others: arranged.filter((v) => v.is_favorite !== true) };
 }
 
 /** The ids it names first, in its order; the rest after them by id. */

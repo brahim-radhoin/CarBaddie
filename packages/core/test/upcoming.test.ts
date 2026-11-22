@@ -68,6 +68,7 @@ function vehicle(
     maintenance_logs: opts.logs ?? [],
     interval_overrides: opts.overrides ?? [],
     odometer_readings: opts.readings ?? [],
+    fuel_entries: [],
     current_mileage: null, // the engine works it out itself
   };
 }

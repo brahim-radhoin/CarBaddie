@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { Text } from "@/components/Themed";
+import { Tap } from "@/components/Tap";
 import { TOUCH, useTheme } from "@/src/theme";
 
 type IconName = "close" | "check" | "add" | "warning" | "chevron" | "chevronLeft" | "chevronDown" | "calendar" | "search" | "up" | "down" | "arrange";
@@ -43,21 +44,22 @@ export function IconButton({
 }) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => [styles.iconButton, pressed && { backgroundColor: colors.raised }, disabled && { opacity: 0.3 }, style]}
+      scale={0.9}
+      style={[styles.iconButton, disabled && { opacity: 0.3 }, style]}
     >
       <Icon name={name} color={color ?? colors.textSecondary} />
-    </Pressable>
+    </Tap>
   );
 }
 
-/** Pressable with a pressed state and role; replaces TouchableOpacity. */
+/** The app's button: shrinks under the finger and springs back (Tap). */
 export function Button({
   label,
   onPress,
@@ -78,21 +80,16 @@ export function Button({
   const fg = variant === "primary" ? colors.onPrimary : variant === "danger" ? colors.danger : colors.text;
   const border = variant === "primary" ? colors.primary : colors.border;
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled || !!loading, busy: !!loading }}
       disabled={disabled || loading}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: bg, borderColor: border, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
-        pressed && { transform: [{ scale: 0.98 }] },
-        style,
-      ]}
+      style={[styles.button, { backgroundColor: bg, borderColor: border }, disabled && { opacity: 0.5 }, style]}
     >
       <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 

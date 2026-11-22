@@ -4,7 +4,7 @@
 // Rules that keep every device converging on the same data:
 // - a row is replaced only by a copy with a newer `updated_at`
 // - two live vehicles with the same VIN are merged: the one with the smaller id stays, the
-//   other is tombstoned with `merged_into`, and its visits, logs, odometer readings and
+//   other is tombstoned with `merged_into`, and its visits, logs, odometer readings, fill-ups and
 //   overrides move to the survivor
 // - two live service types (or two active fields of one service type) with the same name:
 //   the one with the larger id is renamed "Name (2)"
@@ -58,6 +58,12 @@ export interface SyncResult {
    * skipped, everything else synced. Show "update the app" when this is not empty.
    */
   blocked: { deviceId: string; needs: number }[];
+  /**
+   * Devices whose next change file is missing from the transport (e.g. deleted by hand) with no
+   * snapshot covering it: their later files wait. That device writes a snapshot when it next syncs
+   * (it notices the hole in its own files), and then this one catches up.
+   */
+  waiting: { deviceId: string; missing: number }[];
 }
 
 export const SYNC_SETTING_KEYS = {
@@ -66,6 +72,7 @@ export const SYNC_SETTING_KEYS = {
   seen: "sync.seen",
   lastSuccess: "sync.last_success",
   blocked: "sync.blocked",
+  waiting: "sync.waiting",
   lastError: "sync.last_error",
 } as const;
 
@@ -93,8 +100,10 @@ async function recordOutcome(db: SqlDriver, sync: Promise<SyncResult>): Promise<
     await setSetting(db, SYNC_SETTING_KEYS.lastError, message).catch(() => undefined); // never hide the real error
     throw error;
   }
-  if (result.blocked.length > 0) await setSetting(db, SYNC_SETTING_KEYS.blocked, JSON.stringify(result.blocked));
-  else await db.run("DELETE FROM app_settings WHERE key = ?", [SYNC_SETTING_KEYS.blocked]);
+  for (const [key, list] of [[SYNC_SETTING_KEYS.blocked, result.blocked], [SYNC_SETTING_KEYS.waiting, result.waiting]] as const) {
+    if (list.length > 0) await setSetting(db, key, JSON.stringify(list));
+    else await db.run("DELETE FROM app_settings WHERE key = ?", [key]);
+  }
   await db.run("DELETE FROM app_settings WHERE key = ?", [SYNC_SETTING_KEYS.lastError]);
   return result;
 }
@@ -152,6 +161,7 @@ async function syncOnce(db: SqlDriver, w: WriteContext, transport: SyncTransport
   const readerVersion = options.readerVersion ?? LATEST_SCHEMA_VERSION;
   const seen: Record<string, number> = JSON.parse((await getSetting(db, SYNC_SETTING_KEYS.seen)) ?? "{}");
   const plan: { deviceId: string; files: { file: RemoteFile; seq: number }[] }[] = [];
+  const waiting: SyncResult["waiting"] = [];
   for (const [deviceId, files] of devices) {
     if (deviceId === w.deviceId) continue;
     let at = seen[deviceId] ?? 0;
@@ -161,6 +171,8 @@ async function syncOnce(db: SqlDriver, w: WriteContext, transport: SyncTransport
       at = files.snapshot.seq;
     }
     while (files.changes.has(at + 1)) list.push({ file: files.changes.get(++at)!, seq: at });
+    // Later files exist but the next one doesn't: a hole nothing here can fill.
+    if ([...files.changes.keys()].some((n) => n > at)) waiting.push({ deviceId, missing: at + 1 });
     plan.push({ deviceId, files: list });
   }
 
@@ -197,6 +209,10 @@ async function syncOnce(db: SqlDriver, w: WriteContext, transport: SyncTransport
   const own = devices.get(w.deviceId);
   const ownSeqs = [...(own?.changes.keys() ?? []), ...(own?.snapshot ? [own.snapshot.seq] : [])];
   let seq = Math.max(Number((await getSetting(db, SYNC_SETTING_KEYS.seq)) ?? 0), ...ownSeqs, 0);
+  // A change file of ours that no snapshot covers is gone (deleted by hand?): other devices stop
+  // at the hole, so write a snapshot now, which covers it.
+  let ownHole = false;
+  for (let n = (own?.snapshot?.seq ?? 0) + 1; n <= seq && !ownHole; n++) ownHole = !own?.changes.has(n);
   const cursor = (await getSetting(db, SYNC_SETTING_KEYS.cursor)) ?? "";
   const changes = await transaction(db, async () => {
     const rows = cursor
@@ -217,7 +233,7 @@ async function syncOnce(db: SqlDriver, w: WriteContext, transport: SyncTransport
 
   // ---- Compact: a snapshot of everything, then drop the change files it covers.
   let compacted = false;
-  if (seq > 0 && ownChangeFiles > (options.compactAfter ?? 50)) {
+  if (seq > 0 && (ownHole || ownChangeFiles > (options.compactAfter ?? 50))) {
     const everything = await transaction(db, () => readRows(db, "1 = 1", []));
     await transport.create(syncFileName({ kind: "snapshot", deviceId: w.deviceId, seq }), syncFile(w, "snapshot", seq, everything.tables, now()));
     for (const [n, file] of own?.changes ?? []) if (n <= seq) await transport.remove(file);
@@ -226,7 +242,7 @@ async function syncOnce(db: SqlDriver, w: WriteContext, transport: SyncTransport
   }
 
   await setSetting(db, SYNC_SETTING_KEYS.lastSuccess, now().toISOString());
-  return { downloaded: downloaded.length, applied, uploaded: changes.count, compacted, blocked };
+  return { downloaded: downloaded.length, applied, uploaded: changes.count, compacted, blocked, waiting };
 }
 
 function syncFile(w: WriteContext, kind: SyncFile["kind"], seq: number, tables: Record<string, SyncRow[]>, at: Date): SyncFile {
@@ -499,14 +515,16 @@ class MergeContext {
           changed++;
         }
       }
-      for (const reading of await db.all<{ id: string; vehicle_id: string }>(
-        `SELECT id, vehicle_id FROM odometer_readings WHERE deleted_at IS NULL AND ${inMerged}`,
-      )) {
-        const t = touch();
-        await db.run("UPDATE odometer_readings SET vehicle_id = ?, updated_at = ?, device_id = ? WHERE id = ?", [
-          survivor(reading.vehicle_id), t.stamp, t.device, reading.id,
-        ]);
-        changed++;
+      for (const table of ["odometer_readings", "fuel_entries"]) {
+        for (const reading of await db.all<{ id: string; vehicle_id: string }>(
+          `SELECT id, vehicle_id FROM ${table} WHERE deleted_at IS NULL AND ${inMerged}`,
+        )) {
+          const t = touch();
+          await db.run(`UPDATE ${table} SET vehicle_id = ?, updated_at = ?, device_id = ? WHERE id = ?`, [
+            survivor(reading.vehicle_id), t.stamp, t.device, reading.id,
+          ]);
+          changed++;
+        }
       }
       for (const ov of await db.all<Record<string, SqlValue>>(
         `SELECT * FROM vehicle_service_interval_overrides WHERE deleted_at IS NULL AND ${inMerged}`,
@@ -548,6 +566,7 @@ class MergeContext {
       ["maintenance_logs", `vehicle_id IN (${deadVehicle})
                             OR event_id IN (SELECT id FROM service_events WHERE deleted_at IS NOT NULL)`],
       ["odometer_readings", `vehicle_id IN (${deadVehicle})`],
+      ["fuel_entries", `vehicle_id IN (${deadVehicle})`],
       ["custom_field_values", `log_id IN (SELECT id FROM maintenance_logs WHERE deleted_at IS NOT NULL)
                                OR field_id IN (SELECT id FROM custom_fields WHERE deleted_at IS NOT NULL)`],
       ["vehicle_service_interval_overrides", `vehicle_id IN (${deadVehicle}) OR service_type_id IN (${deadType})`],

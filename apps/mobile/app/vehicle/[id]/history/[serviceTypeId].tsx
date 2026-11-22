@@ -1,4 +1,5 @@
-import { StyleSheet, FlatList, TouchableOpacity, View, Alert } from "react-native";
+import { StyleSheet, FlatList, View, Alert } from "react-native";
+import { Tap } from "@/components/Tap";
 import { formatISO } from "@/src/dates";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme } from "@/src/theme";
@@ -24,7 +25,7 @@ export default function ServiceHistoryScreen() {
   };
 
   const renderLog = ({ item }: { item: MaintenanceLogRead }) => (
-    <TouchableOpacity accessibilityRole="button" style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => router.push(`/vehicle/${vehicleId}/edit-log/${item.id}`)} onLongPress={() => handleDelete(item.id)} activeOpacity={0.7}>
+    <Tap accessibilityRole="button" style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => router.push(`/vehicle/${vehicleId}/edit-log/${item.id}`)} onLongPress={() => handleDelete(item.id)} activeOpacity={0.7}>
       <View style={styles.row}>
         <Text style={[styles.date, { color: colors.text }]}>{formatISO(item.date)}</Text>
         <Text style={[styles.cost, { color: colors.primary }]}>{units.money(item.cost_cents)}</Text>
@@ -40,14 +41,14 @@ export default function ServiceHistoryScreen() {
           ))}
         </View>
       )}
-    </TouchableOpacity>
+    </Tap>
   );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {serviceType && <Text style={[styles.header, { color: colors.primary }]}>{serviceType.name} History</Text>}
       <FlatList data={logs ?? []} keyExtractor={(item) => String(item.id)} renderItem={renderLog} contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={[styles.empty, { color: colors.textSecondary }]}>No logs for this service type</Text>}
+        ListEmptyComponent={<Text style={[styles.empty, { color: colors.textSecondary }]}>No logs for this service type yet</Text>}
       />
     </View>
   );

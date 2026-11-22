@@ -19,7 +19,8 @@ import { getRepository } from "@/src/db/schema";
 
 type State = { mode: ThemeMode; accent: AccentId; outline: OutlineColour; loopDeck: boolean };
 
-let state: State = { mode: "system", accent: DEFAULT_ACCENT, outline: "neutral", loopDeck: false };
+// The deck loops unless the user turned it off ("0"); "1" from builds where looping was opt-in still reads as on.
+let state: State = { mode: "system", accent: DEFAULT_ACCENT, outline: "neutral", loopDeck: true };
 const listeners = new Set<() => void>();
 
 function commit(next: State) {
@@ -50,7 +51,7 @@ export async function loadAppearance(): Promise<void> {
       mode: isThemeMode(mode) ? mode : "system",
       accent: isAccentId(accent) ? accent : DEFAULT_ACCENT,
       outline: isOutlineColour(outline) ? outline : "neutral",
-      loopDeck: loopDeck === "1",
+      loopDeck: loopDeck !== "0",
     };
     applyNative(next.mode);
     commit(next);
@@ -87,7 +88,7 @@ export function setOutline(outline: OutlineColour) {
 
 export function setLoopDeck(loopDeck: boolean) {
   commit({ ...state, loopDeck });
-  void save(APPEARANCE_SETTING_KEYS.loopDeck, "1", !loopDeck);
+  void save(APPEARANCE_SETTING_KEYS.loopDeck, "0", loopDeck);
 }
 
 export function useAppearance(): State {

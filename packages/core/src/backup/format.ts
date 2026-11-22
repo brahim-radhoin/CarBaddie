@@ -108,6 +108,20 @@ const backupOdometerReadingSchema = z.object({
   note: optionalString,
 });
 
+/** Added with schema v10; files from older versions have none. Volume in ml, cost in hundredths. */
+const backupFuelEntrySchema = z.object({
+  id: fileId.optional(),
+  vehicle_id: fileId.optional(),
+  date: z.string(),
+  mileage: lenientNumber.transform(Math.trunc),
+  volume_ml: lenientNumber.transform(Math.round),
+  cost_cents: lenientNumber.transform(Math.round),
+  full_tank: z.boolean().catch(true),
+  missed_previous: z.boolean().catch(false),
+  station: optionalString,
+  notes: optionalString,
+});
+
 const backupVehicleSchema = z.object({
   id: fileId,
   make: z.string(),
@@ -126,6 +140,7 @@ const backupVehicleSchema = z.object({
   maintenance_logs: z.array(backupLogSchema).default([]),
   interval_overrides: z.array(backupOverrideSchema).default([]),
   odometer_readings: z.array(backupOdometerReadingSchema).default([]),
+  fuel_entries: z.array(backupFuelEntrySchema).default([]),
   service_events: z.array(backupServiceEventSchema).optional(),
 });
 
@@ -264,6 +279,18 @@ export function encodeBackup({ serviceTypes, vehicles, serviceEvents = [], confi
         date: r.date,
         mileage: r.mileage,
         note: r.note ?? null,
+      })),
+      fuel_entries: v.fuel_entries.map((f) => ({
+        id: fileIdFor("fuel", f.id),
+        vehicle_id: vehicleFileId,
+        date: f.date,
+        mileage: f.mileage,
+        volume_ml: f.volume_ml,
+        cost_cents: f.cost_cents,
+        full_tank: f.full_tank,
+        missed_previous: f.missed_previous,
+        station: f.station ?? null,
+        notes: f.notes ?? null,
       })),
     };
   });

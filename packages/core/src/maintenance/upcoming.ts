@@ -34,6 +34,8 @@ interface EngineVehicle<TId> {
   maintenance_logs?: { mileage: number }[];
   /** Mileages noted between services. */
   odometer_readings?: { mileage: number }[];
+  /** The odometer at each fill-up. */
+  fuel_entries?: { mileage: number }[];
   interval_overrides?: {
     service_type_id: TId;
     override_interval_km?: number | null;
@@ -72,7 +74,7 @@ export interface ComputeUpcomingMaintenanceInput<TId extends string | number = I
  * - The interval is the vehicle's override if set, otherwise the service type's recommendation.
  * - A service counts as performed when it was logged itself or when a service type that
  *   `resets` it was logged; the most recent date and highest mileage win.
- * - Current mileage is the highest known: any log, any odometer reading or the vehicle's
+ * - Current mileage is the highest known: any log, odometer reading or fill-up, or the vehicle's
  *   initial mileage (0 if none is known).
  * - Never-performed services are measured from the acquisition date / initial mileage.
  */
@@ -92,6 +94,7 @@ export function computeUpcomingMaintenance<TId extends string | number = Id>({
     vehicle.initial_mileage ?? 0,
     ...(vehicle.maintenance_logs ?? []).map((l) => l.mileage),
     ...(vehicle.odometer_readings ?? []).map((r) => r.mileage),
+    ...(vehicle.fuel_entries ?? []).map((f) => f.mileage),
   );
   const vehicleIntervalOverrides = vehicle.interval_overrides ?? [];
 

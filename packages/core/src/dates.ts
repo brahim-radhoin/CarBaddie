@@ -49,3 +49,17 @@ export function daysBetweenISO(from: string, to: string): number | null {
   if (!a || !b) return null;
   return Math.round((Date.UTC(b.y, b.m, b.d) - Date.UTC(a.y, a.m, a.d)) / 86_400_000);
 }
+
+/** "March 2026" in the user's language: the heading of a month of activity. */
+export function formatMonthISO(iso: string): string {
+  const p = parseISO(iso);
+  if (!p) return iso;
+  return new Date(p.y, p.m, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+}
+
+/** "Today", "Yesterday", "12 days ago". */
+export function formatDaysAgo(days: number): string {
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return `${days} days ago`;
+}

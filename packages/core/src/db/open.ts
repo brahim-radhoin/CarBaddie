@@ -8,7 +8,7 @@ import { createRepository, type Repository, type RepositoryOptions } from "./rep
 import { seedBuiltinServiceTypes } from "./seed.ts";
 import { LEGACY_MERGE_SETTING, mergeLegacyServiceTypes } from "./legacy.ts";
 import { transaction } from "./transaction.ts";
-import { resetSyncState, runSync } from "../sync/engine.ts";
+import { resetSyncState, runSync, SYNC_SETTING_KEYS } from "../sync/engine.ts";
 import { adoptExtras } from "../sync/extras.ts";
 import { SYNCED_TABLES } from "../sync/tables.ts";
 import type { SqlDriver, WriteContext } from "./driver";
@@ -54,6 +54,11 @@ export async function openRepository(
 
   const migrated = await migrate(db, ctx); // leaves foreign key enforcement on
   await adoptExtras(db); // columns an update just added that earlier syncs delivered as unknown ones
+  // Files read while this app was behind had rows of tables it didn't know yet, which it skipped.
+  // Read every remote file once more; merging keeps the newer copy, so re-reading changes nothing else.
+  if (migrated.from > 0 && migrated.to > migrated.from) {
+    await db.run("DELETE FROM app_settings WHERE key = ?", [SYNC_SETTING_KEYS.seen]);
+  }
 
   // Never issue a timestamp older than one already stored (e.g. after the wall clock moved back).
   const latest = await db.all<{ latest: string | null }>(

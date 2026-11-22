@@ -1,4 +1,5 @@
-import { StyleSheet, TouchableOpacity, View, Alert, ActivityIndicator } from "react-native";
+import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
+import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { IconButton, Icon } from "@/components/Controls";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -236,7 +237,7 @@ export default function VehicleSettingsScreen() {
                 />
               </View>
 
-              <TouchableOpacity accessibilityRole="button"
+              <Tap accessibilityRole="button"
                 style={[
                   styles.saveRowBtn,
                   {
@@ -252,11 +253,11 @@ export default function VehicleSettingsScreen() {
                 ) : (
                   <Text style={styles.saveRowBtnText}>{wasJustSaved ? "Saved" : "Save"}</Text>
                 )}
-              </TouchableOpacity>
+              </Tap>
             </View>
 
             {hasActiveOverride && (
-              <TouchableOpacity accessibilityRole="button"
+              <Tap accessibilityRole="button"
                 style={styles.resetRowBtn}
                 onPress={() => handleReset(st.id)}
                 disabled={isDeletingThis}
@@ -265,7 +266,7 @@ export default function VehicleSettingsScreen() {
                 <Text style={styles.resetRowBtnText}>
                   {isDeletingThis ? "Resetting" : "Reset to global default"}
                 </Text>
-              </TouchableOpacity>
+              </Tap>
             )}
           </View>
         );
@@ -274,7 +275,7 @@ export default function VehicleSettingsScreen() {
       {/* Danger Zone */}
       <View style={[styles.dangerSection, { borderTopColor: colors.border }]}>
         <Text style={styles.dangerTitle}>Danger zone</Text>
-        <TouchableOpacity accessibilityRole="button"
+        <Tap accessibilityRole="button"
           style={styles.deleteVehicleBtn}
           onPress={handleDeleteVehicle}
           disabled={deleteVehicleMutation.isPending}
@@ -285,7 +286,7 @@ export default function VehicleSettingsScreen() {
           ) : (
             <Text style={styles.deleteVehicleBtnText}>Delete vehicle</Text>
           )}
-        </TouchableOpacity>
+        </Tap>
       </View>
     </KeyboardAwareScrollView>
   );

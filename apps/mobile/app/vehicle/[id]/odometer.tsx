@@ -1,8 +1,11 @@
-import { StyleSheet, TouchableOpacity, View, Alert, ActivityIndicator } from "react-native";
+import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
+import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { formatISO } from "@/src/dates";
 import { DateField } from "@/components/DateField";
 import { useLocalSearchParams } from "expo-router";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
+import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
 import { useTheme, type Palette } from "@/src/theme";
 import { ValidationError, parseWholeNumber, todayISO as localToday } from "@carbaddie/core";
 import { useVehicle, useAddOdometerReading, useDeleteOdometerReading } from "@/src/hooks/useDatabase";
@@ -80,7 +83,7 @@ export default function OdometerScreen() {
           {vehicle.current_mileage != null ? units.distance(vehicle.current_mileage) : "Unknown"}
         </Text>
         <Text style={[styles.currentHint, { color: muted }]}>
-          The highest of the starting odometer, service logs and readings.
+          The highest of the starting odometer, service logs, fill-ups and readings.
         </Text>
       </View>
 
@@ -104,23 +107,25 @@ export default function OdometerScreen() {
       <Text style={[styles.label, { color: colors.text }]}>Note</Text>
       <TextInput style={inputStyle} value={note} onChangeText={setNote} placeholder="Optional" placeholderTextColor={muted} />
 
-      <TouchableOpacity accessibilityRole="button"
+      <Tap accessibilityRole="button"
         style={[styles.saveBtn, { backgroundColor: colors.primary }]}
         onPress={handleSave}
         disabled={addMutation.isPending}
         activeOpacity={0.8}
       >
         {addMutation.isPending ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.saveBtnText}>Save reading</Text>}
-      </TouchableOpacity>
+      </Tap>
 
       <Text style={[styles.sectionTitle, { color: colors.text }]}>Readings ({vehicle.odometer_readings.length})</Text>
       {vehicle.odometer_readings.length === 0 ? (
         <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.emptyText, { color: muted }]}>No odometer readings yet.</Text>
+          <Text style={[styles.emptyText, { color: muted }]}>No odometer readings yet</Text>
         </View>
-      ) : (
+      ) : null}
+      <LayoutAnimationConfig skipEntering>
+      {vehicle.odometer_readings.length > 0 && (
         vehicle.odometer_readings.map((r) => (
-          <View key={r.id} style={[styles.readingCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Animated.View key={r.id} entering={ROW_ENTER} exiting={ROW_EXIT} layout={ROW_LAYOUT} style={[styles.readingCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={{ flex: 1 }}>
               <View style={styles.readingTop}>
                 <Text style={[styles.readingMileage, { color: colors.text }]}>{units.distance(r.mileage)}</Text>
@@ -132,16 +137,17 @@ export default function OdometerScreen() {
                 </Text>
               )}
             </View>
-            <TouchableOpacity accessibilityRole="button"
+            <Tap accessibilityRole="button"
               style={styles.deleteBtn}
               onPress={() => handleDelete(r.id, `${units.distance(r.mileage)} on ${formatISO(r.date)}`)}
               activeOpacity={0.7}
             >
               <Text style={styles.deleteBtnText}>Delete</Text>
-            </TouchableOpacity>
-          </View>
+            </Tap>
+          </Animated.View>
         ))
       )}
+      </LayoutAnimationConfig>
     </KeyboardAwareScrollView>
   );
 }

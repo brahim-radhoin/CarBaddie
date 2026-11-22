@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AppearanceSection } from "../components/AppearanceSection";
 import { useAppVersion } from "../hooks/useAppVersion";
 import { useVehicles, useServiceTypes, useExportBackup, useWipeDatabase, useSetPreference } from "../api";
-import { COMMON_CURRENCIES, getRemindersEnabled, setRemindersEnabled, todayISO } from "@carbaddie/core";
+import { COMMON_CURRENCIES, VOLUME_UNITS, VOLUME_UNIT_NAME, getRemindersEnabled, setRemindersEnabled, todayISO } from "@carbaddie/core";
 import { getRepository } from "../db";
 import { checkRemindersNow } from "../hooks/useReminders";
 import { Switch } from "@/components/ui/switch";
@@ -167,6 +167,23 @@ export function SettingsPage() {
           />
         </div>
 
+        {/* Fuel volume (and with it, how consumption reads) */}
+        <div className="flex items-center justify-between pt-4 border-t border-border/60">
+          <div>
+            <p className="text-sm font-medium text-foreground">
+              Fuel volume
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Fill-ups and consumption: litres give L/100 km, gallons give mpg
+            </p>
+          </div>
+          <PillSelector
+            options={VOLUME_UNITS.map((v) => ({ value: v, label: VOLUME_UNIT_NAME[v] }))}
+            selected={units.volumeUnit}
+            onSelect={(v) => setPreference({ key: "volume_unit", value: v })}
+          />
+        </div>
+
         {/* Currency */}
         <div className="flex items-center justify-between pt-4 border-t border-border/60">
           <div>
@@ -230,10 +247,10 @@ export function SettingsPage() {
           <Download className="h-4 w-4 text-muted-foreground flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-foreground">
-              Export Offline Backup (JSON)
+              Export backup (JSON)
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Download your entire fleet database as a file
+              Save all your vehicles and their history as a file
             </p>
           </div>
           {isExporting ? (
