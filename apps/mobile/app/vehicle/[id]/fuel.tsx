@@ -1,6 +1,7 @@
 // Fuel for one vehicle: consumption figures, a fill-up form, and the fill-ups (newest first).
 // The same words, numbers and order as the desktop's Fuel tab (apps/desktop/src/components/FuelSection.tsx).
-import { StyleSheet, Switch, View, Alert, ActivityIndicator } from "react-native";
+import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
+import { Toggle } from "@/components/Toggle";
 import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useLocalSearchParams } from "expo-router";
@@ -21,6 +22,8 @@ import {
   type FuelEntryRead,
 } from "@carbaddie/core";
 import { DateField } from "@/components/DateField";
+import { ScreenSkeleton } from "@/components/Skeleton";
+import { PlaceField } from "@/components/PlaceField";
 import { Text, TextInput } from "@/components/Themed";
 import { useTheme, figures, type Palette } from "@/src/theme";
 import { useVehicle, useAddFuelEntry, useDeleteFuelEntry, useFuelPrice, useSetFuelPrice, useUpdateFuelEntry } from "@/src/hooks/useDatabase";
@@ -72,11 +75,7 @@ export default function FuelScreen() {
   const inputStyle = [styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }];
 
   if (!vehicle) {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <Text style={{ color: colors.text, textAlign: "center", marginTop: 40 }}>Loading vehicle</Text>
-      </View>
-    );
+    return <ScreenSkeleton />;
   }
 
   const clearForm = () => {
@@ -263,15 +262,15 @@ export default function FuelScreen() {
 
       <View style={[styles.switchRow, { borderColor: colors.border }]}>
         <Text style={[styles.switchLabel, { color: colors.text }]}>Full tank</Text>
-        <Switch value={fullTank} onValueChange={setFullTank} accessibilityLabel="Full tank" trackColor={{ false: colors.textMuted, true: colors.accent }} thumbColor="#ffffff" />
+        <Toggle value={fullTank} onValueChange={setFullTank} accessibilityLabel="Full tank" />
       </View>
       <View style={[styles.switchRow, { borderColor: colors.border }]}>
         <Text style={[styles.switchLabel, { color: colors.text }]}>Missed a fill-up before this one</Text>
-        <Switch value={missed} onValueChange={setMissed} accessibilityLabel="Missed a fill-up before this one" trackColor={{ false: colors.textMuted, true: colors.accent }} thumbColor="#ffffff" />
+        <Toggle value={missed} onValueChange={setMissed} accessibilityLabel="Missed a fill-up before this one" />
       </View>
 
       <Text style={[styles.label, { color: colors.text }]}>Station</Text>
-      <TextInput style={inputStyle} value={station} onChangeText={setStation} placeholder="Optional" placeholderTextColor={muted} />
+      <PlaceField kind="station" value={station} onChange={setStation} placeholder="Optional" inputStyle={inputStyle} />
 
       <Tap
         accessibilityRole="button"

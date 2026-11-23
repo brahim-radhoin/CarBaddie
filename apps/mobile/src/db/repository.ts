@@ -37,6 +37,7 @@ export const getFuelEntries = call("getFuelEntries");
 export const addFuelEntry = call("addFuelEntry");
 export const updateFuelEntry = call("updateFuelEntry");
 export const getFuelPrice = call("getFuelPrice");
+export const getPlaces = call("getPlaces");
 export const setFuelPrice = call("setFuelPrice");
 export const deleteFuelEntry = call("deleteFuelEntry");
 export const getVisitsForVehicle = call("getVisitsForVehicle");

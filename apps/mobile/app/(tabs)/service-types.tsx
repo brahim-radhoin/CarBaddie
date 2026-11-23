@@ -5,7 +5,7 @@ import { IconButton, Icon } from "@/components/Controls";
 import { useRouter } from "expo-router";
 import { useTheme, type Palette } from "@/src/theme";
 import { useServiceTypes, useDeleteServiceType } from "@/src/hooks/useDatabase";
-import { restoreDefaultServiceTypes } from "@/src/db/seed";
+import { confirmRestoreDefaults, restoredMessage, restoreDefaultServiceTypes } from "@/src/db/seed";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
 import { Text, TextInput } from "@/components/Themed";
@@ -18,18 +18,19 @@ export default function ServiceTypesScreen() {
   const [search, setSearch] = useState("");
   const units = useUnits();
 
-  const handleSeedDefaults = async () => {
-    try {
-      setIsSeeding(true);
-      const count = await restoreDefaultServiceTypes();
-      queryClient.invalidateQueries();
-      Alert.alert("Success", `Loaded ${count} default service types.`);
-    } catch (e: any) {
-      Alert.alert("Error", e.message ?? "Failed to seed default service types.");
-    } finally {
-      setIsSeeding(false);
-    }
-  };
+  const handleSeedDefaults = () =>
+    confirmRestoreDefaults(async () => {
+      try {
+        setIsSeeding(true);
+        const count = await restoreDefaultServiceTypes();
+        queryClient.invalidateQueries();
+        Alert.alert("Default service types", restoredMessage(count));
+      } catch (e: any) {
+        Alert.alert("Error", e.message ?? "Failed to restore the default service types.");
+      } finally {
+        setIsSeeding(false);
+      }
+    });
 
   const { colors } = useTheme();
 
@@ -165,7 +166,7 @@ export default function ServiceTypesScreen() {
                   activeOpacity={0.8}
                 >
                   <Text style={styles.seedBtnText}>
-                    {isSeeding ? "Loading" : "Load 25 default services"}
+                    {isSeeding ? "Restoring" : "Restore default service types"}
                   </Text>
                 </Tap>
               )}

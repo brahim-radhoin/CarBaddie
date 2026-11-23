@@ -1114,6 +1114,27 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
         await run(`UPDATE fuel_entries SET ${del} WHERE deleted_at IS NULL AND id = ?`, [...delVals, id]);
       }),
 
+    // --- Saved places ---
+    /**
+     * Garages (from visits) or fuel stations (from fill-ups) used before, across every vehicle: the
+     * most used first, then the most recent. Names that differ only in case count as one, shown the
+     * way they were last written.
+     */
+    async getPlaces(kind: "garage" | "station"): Promise<string[]> {
+      const [table, column] = kind === "garage" ? ["service_events", "shop"] : ["fuel_entries", "station"];
+      const rows = await all<{ name: string }>(
+        `SELECT (SELECT t2.${column} FROM ${table} t2
+                 WHERE lower(t2.${column}) = lower(t.${column}) AND t2.deleted_at IS NULL
+                 ORDER BY t2.date DESC, t2.updated_at DESC LIMIT 1) AS name
+         FROM ${table} t
+         WHERE t.deleted_at IS NULL AND t.${column} IS NOT NULL AND trim(t.${column}) <> ''
+         GROUP BY lower(t.${column})
+         ORDER BY COUNT(*) DESC, MAX(t.date) DESC
+         LIMIT 100`,
+      );
+      return rows.map((r) => r.name);
+    },
+
     // --- Interval overrides ---
     getOverridesForVehicle: (vehicleId: Id): Promise<VehicleServiceIntervalOverrideRead[]> => listOverrides(vehicleId),
 

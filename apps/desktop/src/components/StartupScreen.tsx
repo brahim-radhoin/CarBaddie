@@ -18,14 +18,14 @@ export function StartupScreen({ backendLogs, progress = 0 }: StartupScreenProps)
         <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl border border-border bg-card overflow-hidden mx-auto shadow-sm">
           <img
             src="/carbaddie-logo.png"
-            alt="CarBaddie Logo"
+            alt="Car Buddy Logo"
             className="w-full h-full object-cover"
           />
         </div>
 
         <div>
           <h1 className="text-xl font-medium tracking-tight text-foreground">
-            CarBaddie
+            Car Buddy
           </h1>
           <p className="text-xs text-muted-foreground mt-1 font-mono">
             Opening your local data

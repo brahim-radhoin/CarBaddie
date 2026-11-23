@@ -363,10 +363,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",
-    backgroundColor: colors.dangerBg,
+    backgroundColor: colors.danger,
   },
   deleteBtnText: {
-    color: colors.danger,
+    color: colors.background,
     fontSize: 14,
     fontWeight: "600",
   },

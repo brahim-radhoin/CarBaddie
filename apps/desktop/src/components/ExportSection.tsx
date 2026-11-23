@@ -52,7 +52,7 @@ export function ExportSection({ allVehicles }: ExportSectionProps) {
       exportMutation.mutate(config, {
         onSuccess: async (blob) => {
           const timestamp = todayISO();
-          const defaultFilename = `carbaddie_backup_${timestamp}.json`;
+          const defaultFilename = `car-buddy-backup-${timestamp}.json`;
           const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
           if (isTauri) {
@@ -112,7 +112,7 @@ export function ExportSection({ allVehicles }: ExportSectionProps) {
           Export backup
         </h3>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Generate an offline JSON snapshot compatible with both CarBaddie desktop and mobile.
+          Generate an offline JSON snapshot compatible with both Car Buddy desktop and mobile.
         </p>
       </div>
 

@@ -27,7 +27,7 @@ fn wait_oauth_token(state: tauri::State<OAuthListener>) -> Result<String, String
     let listener = state.0.lock().unwrap().take()
         .ok_or_else(|| "OAuth listener was not initialized".to_string())?;
 
-    let redirect_html = r#"<!DOCTYPE html><html><head><meta charset="utf-8"><title>CarBaddie – Connected</title>
+    let redirect_html = r#"<!DOCTYPE html><html><head><meta charset="utf-8"><title>Car Buddy – Connected</title>
 <style>
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #0b0f17; color: #94a3b8; }
 .card { text-align: center; background: #131b2e; border: 1px solid #1e293b; border-radius: 16px; padding: 36px 48px; max-width: 420px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); }
@@ -35,7 +35,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .msg { font-size: 14px; color: #10b981; font-weight: 600; margin: 16px 0 8px; }
 .hint { font-size: 12px; color: #64748b; }
 </style></head>
-<body><div class="card"><div class="logo">CarBaddie</div><div class="msg">&#10003; Google responded</div><div class="hint">Return to CarBaddie to finish signing in. You may close this tab.</div></div>
+<body><div class="card"><div class="logo">Car Buddy</div><div class="msg">&#10003; Google responded</div><div class="hint">Return to Car Buddy to finish signing in. You may close this tab.</div></div>
 <script>setTimeout(function(){ window.close(); }, 1500);</script>
 </body></html>"#;
 

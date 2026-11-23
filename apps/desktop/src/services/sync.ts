@@ -7,10 +7,13 @@ import { getAccessToken } from "./googleDrive";
 export const SYNCED_EVENT = "carbaddie:synced";
 /** Fired on `window` after a sync that failed (the Sync settings show why). */
 export const SYNC_FAILED_EVENT = "carbaddie:sync-failed";
+/** Fired on `window` when a sync starts (the "Syncing" indicator). */
+export const SYNC_STARTED_EVENT = "carbaddie:sync-started";
 
 const transport = createDriveTransport({ getAccessToken });
 
 export async function syncNow(): Promise<SyncResult> {
+  window.dispatchEvent(new CustomEvent(SYNC_STARTED_EVENT));
   try {
     const result = await (await openDatabase()).sync(transport);
     window.dispatchEvent(new CustomEvent(SYNCED_EVENT, { detail: result }));

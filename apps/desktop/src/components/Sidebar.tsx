@@ -1,4 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
+import { SyncIndicator } from "./SyncIndicator";
 import {
   Settings,
   Wrench,
@@ -35,12 +36,13 @@ export function Sidebar() {
         <div className="flex items-center gap-2.5">
           <img
             src="/carbaddie-logo.png"
-            alt="CarBaddie"
+            alt="Car Buddy"
             className="w-7 h-7 rounded object-cover border border-border"
           />
           <span className="font-semibold text-sm tracking-tight text-sidebar-foreground">
-            CarBaddie
+            Car Buddy
           </span>
+          <SyncIndicator />
         </div>
         <ModeToggle />
       </div>
@@ -155,7 +157,7 @@ export function Sidebar() {
 
       {/* Footer Info */}
       <div className="px-4 py-3 border-t border-sidebar-border flex items-center justify-between text-xs text-muted-foreground">
-        <span className="font-mono text-xs">CarBaddie {version}</span>
+        <span className="font-mono text-xs">Car Buddy {version}</span>
       </div>
     </aside>
   );

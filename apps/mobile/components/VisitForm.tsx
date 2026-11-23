@@ -12,7 +12,8 @@ import { DateField } from "@/components/DateField";
 import { PickerField, serviceTypeOptions } from "@/components/PickerField";
 import { addDaysISO, todayISO } from "@/src/dates";
 import { useVehicle, useServiceTypes, useCustomFieldsForServiceType } from "@/src/hooks/useDatabase";
-import { restoreDefaultServiceTypes } from "@/src/db/seed";
+import { PlaceField } from "@/components/PlaceField";
+import { confirmRestoreDefaults, restoreDefaultServiceTypes } from "@/src/db/seed";
 import { useUnits } from "@/src/hooks/useUnits";
 import { useHistoryChecks } from "@/src/hooks/useHistoryChecks";
 import { CustomFieldInput } from "@/components/CustomFieldInput";
@@ -89,15 +90,16 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
       : [newItem(initialServiceTypeId ?? null)]
   );
 
-  const handleSeedDefaults = async () => {
-    try {
-      setIsSeeding(true);
-      await restoreDefaultServiceTypes();
-      queryClient.invalidateQueries();
-    } finally {
-      setIsSeeding(false);
-    }
-  };
+  const handleSeedDefaults = () =>
+    confirmRestoreDefaults(async () => {
+      try {
+        setIsSeeding(true);
+        await restoreDefaultServiceTypes();
+        queryClient.invalidateQueries();
+      } finally {
+        setIsSeeding(false);
+      }
+    });
 
   const updateItem = (key: string, patch: Partial<ItemDraft>) =>
     setItems((prev) => prev.map((item) => (item.key === key ? { ...item, ...patch } : item)));
@@ -202,7 +204,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
 
       {/* Shop */}
       <Text style={[styles.label, { color: colors.text }]}>Shop / Garage</Text>
-      <TextInput style={inputStyle} value={shop} onChangeText={setShop} placeholder="e.g. Main Street Auto" placeholderTextColor={colors.textMuted} />
+      <PlaceField kind="garage" value={shop} onChange={setShop} placeholder="e.g. Main Street Auto" inputStyle={inputStyle} />
 
       {/* Visit notes */}
       <Text style={[styles.label, { color: colors.text }]}>Visit notes</Text>
@@ -228,7 +230,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
         <View style={[styles.emptyStBox, { borderColor: colors.border, backgroundColor: colors.card }]}>
           <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 8 }}>No service types yet</Text>
           <Tap accessibilityRole="button" style={[styles.seedQuickBtn, { backgroundColor: colors.primary }]} onPress={handleSeedDefaults} disabled={isSeeding}>
-            <Text style={styles.seedQuickBtnText}>{isSeeding ? "Loading" : "Load default services"}</Text>
+            <Text style={styles.seedQuickBtnText}>{isSeeding ? "Restoring" : "Restore default service types"}</Text>
           </Tap>
         </View>
       ) : (

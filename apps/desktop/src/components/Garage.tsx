@@ -76,7 +76,7 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
   const { bodyType, items, groups, due } = useGarageData(vehicle);
   const { data: visits = [] } = useVisitsForVehicle(vehicle.id);
   const upNext = items.filter((i) => i.status === "OK" && i.message.startsWith("Next due"));
-  const label = BODY_TYPES.find((t) => t.id === bodyType)?.label ?? "Car";
+  const label = BODY_TYPES.find((t) => t.id === bodyType)?.label ?? "Vehicle";
   const zoneOfService = (serviceTypeId: string): ZoneId =>
     (Object.keys(groups) as ZoneId[]).find((z) => groups[z].some((s) => s.serviceTypeId === serviceTypeId)) ?? "other";
 
@@ -155,7 +155,7 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
       </div>
 
       {visits.length === 0 && due.length === 0 && upNext.length === 0 && (
-        <p className="mt-3 text-sm text-muted-foreground">Log a visit and CarBaddie works out what is due and when</p>
+        <p className="mt-3 text-sm text-muted-foreground">Log a visit and Car Buddy works out what is due and when</p>
       )}
       {visits.length > 0 && (
         <>

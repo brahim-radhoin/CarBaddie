@@ -4,10 +4,10 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { DateField } from "@/components/DateField";
 import { BodyTypePicker } from "@/components/BodyTypePicker";
 import { Switch } from "react-native";
-import { drawableBodyType, parseWholeNumber, splitGarage, todayISO, vehicleStartDate } from "@carbaddie/core";
+import { drawableBodyType, parseWholeNumber, todayISO, vehicleStartDate } from "@carbaddie/core";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme, type Palette } from "@/src/theme";
-import { useVehicle, useVehicles, useUpdateVehicle, useDeleteVehicle } from "@/src/hooks/useDatabase";
+import { useVehicle, useUpdateVehicle, useDeleteVehicle } from "@/src/hooks/useDatabase";
 import { Text, TextInput } from "@/components/Themed";
 import { useState, useEffect, useMemo } from "react";
 import { useUnits } from "@/src/hooks/useUnits";
@@ -30,10 +30,6 @@ export default function EditVehicleScreen() {
   const [acquisitionDate, setAcquisitionDate] = useState("");
   // Only what the user changes is sent, so a type this app can't draw (from a newer app) is kept.
   const [pickedType, setPickedType] = useState<string | null>(null);
-  const [pickedFavourite, setPickedFavourite] = useState<boolean | null>(null);
-  const { data: allVehicles = [] } = useVehicles();
-  const onDeck = splitGarage(allVehicles).deck.some((v) => v.id === id);
-  const favourite = pickedFavourite ?? onDeck;
   const bodyType = pickedType ?? (vehicle ? drawableBodyType(vehicle.body_type, vehicle.make) : "car");
 
   useEffect(() => {
@@ -75,7 +71,6 @@ export default function EditVehicleScreen() {
           initial_mileage: typedMileage != null ? units.fromDisplay(typedMileage, vehicle?.initial_mileage) : null,
           acquisition_date: acquisitionDate.trim() || null,
           ...(pickedType !== null ? { body_type: pickedType } : {}),
-          ...(pickedFavourite !== null ? { is_favorite: pickedFavourite } : {}),
         },
       },
       {
@@ -129,14 +124,6 @@ export default function EditVehicleScreen() {
 
       <Text style={[styles.label, { color: colors.text }]}>Type</Text>
       <BodyTypePicker value={bodyType} onChange={setPickedType} />
-
-      <View style={styles.favouriteRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.label, { color: colors.text, marginTop: 0, marginBottom: 2 }]}>Show on the garage deck</Text>
-          <Text style={{ color: colors.textMuted, fontSize: 12 }}>Favourites are the big cards on the home screen</Text>
-        </View>
-        <Switch value={favourite} onValueChange={setPickedFavourite} trackColor={{ false: colors.textMuted, true: colors.accent }} thumbColor="#ffffff" accessibilityLabel="Show on the garage deck" />
-      </View>
 
       <Text style={[styles.label, { color: colors.text }]}>Year</Text>
       <TextInput style={inputStyle} value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} placeholder="e.g. 2020" placeholderTextColor={colors.textMuted} />
@@ -199,11 +186,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   dateHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 14, marginBottom: 6 },
   quickDatePill: { minHeight: 40, justifyContent: "center", borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
   quickDateText: { fontSize: 12, fontWeight: "600" },
-  favouriteRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 18 },
   saveBtn: { marginTop: 28, borderRadius: 12, paddingVertical: 16, alignItems: "center" },
   saveBtnText: { color: colors.onPrimary, fontSize: 16, fontWeight: "600" },
   dangerSection: { marginTop: 32, paddingTop: 20, borderTopWidth: 1 },
   dangerTitle: { fontSize: 12, fontWeight: "600", color: colors.danger, marginBottom: 10 },
-  deleteBtn: { borderRadius: 12, paddingVertical: 14, alignItems: "center", backgroundColor: colors.dangerBg },
-  deleteBtnText: { color: colors.danger, fontSize: 14, fontWeight: "600" },
+  deleteBtn: { borderRadius: 12, paddingVertical: 14, alignItems: "center", backgroundColor: colors.danger },
+  deleteBtnText: { color: colors.background, fontSize: 14, fontWeight: "600" },
 });

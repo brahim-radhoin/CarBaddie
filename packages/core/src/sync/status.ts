@@ -13,7 +13,7 @@ export interface SyncProblem {
   text: string;
 }
 
-export const SYNC_BLOCKED_TEXT = "Update CarBaddie to get changes from a device on a newer version";
+export const SYNC_BLOCKED_TEXT = "Update Car Buddy to get changes from a device on a newer version";
 export const SYNC_WAITING_TEXT = "Some changes from another device are missing on Drive; they arrive once that device syncs again";
 
 /** Null when the last sync went through and every device's files could be read. */

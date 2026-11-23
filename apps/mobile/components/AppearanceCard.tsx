@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Toggle } from "@/components/Toggle";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { haptic } from "@/src/haptics";
 import { ACCENTS, accentColor, type OutlineColour, type ThemeMode } from "@carbaddie/core";
 import { Text } from "@/components/Themed";
@@ -17,30 +19,9 @@ const OUTLINES: { value: OutlineColour; label: string }[] = [
   { value: "accent", label: "Accent" },
 ];
 
-/** A row of mutually exclusive choices on one track. */
+/** A row of mutually exclusive choices: the same sliding pill as the vehicle tabs. */
 function Segments<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
-  const { colors } = useTheme();
-  return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.track, { backgroundColor: colors.raised, borderColor: colors.border }]}>
-      {options.map((o) => {
-        const selected = value === o.value;
-        return (
-          <Pressable
-            key={o.value}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            onPress={() => {
-              if (!selected) haptic.selection();
-              onChange(o.value);
-            }}
-            style={[styles.segment, selected && { backgroundColor: colors.primary }]}
-          >
-            <Text style={[styles.segmentText, { color: selected ? colors.onPrimary : colors.text }]}>{o.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+  return <SegmentedTabs role="radiogroup" label={label} options={options.map((o) => [o.value, o.label] as const)} value={value} onChange={onChange} />;
 }
 
 /** Mode, accent and outline colour (the same choices as the desktop Appearance settings), and the deck loop. */
@@ -98,14 +79,9 @@ export function AppearanceCard() {
           <Text style={[styles.label, { color: colors.text }]}>Loop the garage deck</Text>
           <Text style={[styles.desc, { color: colors.textMuted, marginBottom: 0 }]}>Swipe past the last card back to the first</Text>
         </View>
-        <Switch
+        <Toggle
           value={loopDeck}
-          onValueChange={(on) => {
-            haptic.selection();
-            setLoopDeck(on);
-          }}
-          trackColor={{ false: colors.textMuted, true: colors.accent }}
-          thumbColor="#ffffff"
+          onValueChange={setLoopDeck}
           accessibilityLabel="Loop the garage deck"
         />
       </View>

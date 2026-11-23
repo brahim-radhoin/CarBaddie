@@ -3,7 +3,9 @@ import Constants from "expo-constants";
 import { Icon } from "@/components/Controls";
 import { AppearanceCard } from "@/components/AppearanceCard";
 import React, { useState, useEffect, useCallback } from "react";
-import { StyleSheet, ScrollView, View, Alert, Platform, ActivityIndicator, Switch, Image } from "react-native";
+import { StyleSheet, ScrollView, View, Alert, Platform, ActivityIndicator, Image } from "react-native";
+import { Toggle } from "@/components/Toggle";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { Tap } from "@/components/Tap";
 import { useTheme, type Palette } from "@/src/theme";
 import { Text } from "@/components/Themed";
@@ -14,7 +16,7 @@ import { exportBackupData, analyzeBackup, executeImport } from "@/src/db/backup"
 import { parseBackup, SYNC_BLOCKED_TEXT, SYNC_WAITING_TEXT, VOLUME_UNITS, VOLUME_UNIT_NAME } from "@carbaddie/core";
 import { useFocusEffect } from "expo-router";
 import { deleteAllVehicles } from "@/src/db/repository";
-import { restoreDefaultServiceTypes } from "@/src/db/seed";
+import { confirmRestoreDefaults, restoredMessage, restoreDefaultServiceTypes } from "@/src/db/seed";
 import type { FullBackupData } from "@/src/types";
 import {
   useVehicles,
@@ -140,7 +142,7 @@ export default function SettingsScreen() {
     try {
       const granted = await setRemindersOn(value);
       if (value && !granted) {
-        Alert.alert("Notifications off", "Allow notifications for CarBaddie in Android settings to get maintenance reminders.");
+        Alert.alert("Notifications off", "Allow notifications for Car Buddy in Android settings to get maintenance reminders.");
       }
     } catch (e: any) {
       Alert.alert("Reminders", e.message || "Failed to update maintenance reminders.");
@@ -172,7 +174,7 @@ export default function SettingsScreen() {
       const backup = await exportBackupData({ include_maintenance_logs: true });
       const json = JSON.stringify(backup, null, 2);
       const timestamp = new Date().toISOString().slice(0, 10);
-      const fileName = `carbaddie_backup_${timestamp}.json`;
+      const fileName = `car-buddy-backup-${timestamp}.json`;
 
       if (Platform.OS === "web") {
         const blob = new Blob([json], { type: "application/json" });
@@ -192,7 +194,7 @@ export default function SettingsScreen() {
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(fileUri, {
             mimeType: "application/json",
-            dialogTitle: "Save CarBaddie backup",
+            dialogTitle: "Save Car Buddy backup",
           });
         }
         Alert.alert("Success", "Backup exported");
@@ -284,18 +286,19 @@ export default function SettingsScreen() {
     );
   };
 
-  const handleSeedDefaults = async () => {
-    try {
-      setIsSeeding(true);
-      const count = await restoreDefaultServiceTypes();
-      queryClient.invalidateQueries();
-      Alert.alert("Success", `Loaded ${count} factory automotive service types.`);
-    } catch (e: any) {
-      Alert.alert("Error", e.message ?? "Failed to load service types.");
-    } finally {
-      setIsSeeding(false);
-    }
-  };
+  const handleSeedDefaults = () =>
+    confirmRestoreDefaults(async () => {
+      try {
+        setIsSeeding(true);
+        const count = await restoreDefaultServiceTypes();
+        queryClient.invalidateQueries();
+        Alert.alert("Default service types", restoredMessage(count));
+      } catch (e: any) {
+        Alert.alert("Error", e.message ?? "Failed to restore the default service types.");
+      } finally {
+        setIsSeeding(false);
+      }
+    });
 
   const handleWipeDatabase = () => {
     Alert.alert(
@@ -336,7 +339,7 @@ export default function SettingsScreen() {
           style={styles.brandLogo}
         />
         <View style={styles.brandMeta}>
-          <Text style={[styles.brandTitle, { color: colors.text }]}>CarBaddie</Text>
+          <Text style={[styles.brandTitle, { color: colors.text }]}>Car Buddy</Text>
           <Text style={[styles.brandSubtitle, { color: colors.textSecondary }]}>
             Maintenance tracker for your vehicles
           </Text>
@@ -408,10 +411,10 @@ export default function SettingsScreen() {
                     Syncs changes automatically when you add logs or open the app.
                   </Text>
                 </View>
-                <Switch
+                <Toggle
                   value={driveStatus.autoSyncEnabled}
                   onValueChange={handleToggleAutoSync}
-                  trackColor={{ false: colors.textMuted, true: colors.accent }} thumbColor="#ffffff"
+                  accessibilityLabel="Automatic sync"
                 />
               </View>
 
@@ -492,24 +495,14 @@ export default function SettingsScreen() {
                 Stored in km; switching converts what you see
               </Text>
             </View>
-            <View style={[styles.pillSelector, { borderColor: colors.border, backgroundColor: colors.background }]}>
-              <Tap accessibilityRole="button"
-                style={[styles.pillOption, odometerUnit === "km" && { backgroundColor: colors.primary }]}
-                onPress={() => handleSetUnit("km")}
-              >
-                <Text style={{ color: odometerUnit === "km" ? colors.onPrimary : colors.text, fontSize: 12, fontWeight: "600" }}>
-                  km
-                </Text>
-              </Tap>
-              <Tap accessibilityRole="button"
-                style={[styles.pillOption, odometerUnit === "mi" && { backgroundColor: colors.primary }]}
-                onPress={() => handleSetUnit("mi")}
-              >
-                <Text style={{ color: odometerUnit === "mi" ? colors.onPrimary : colors.text, fontSize: 12, fontWeight: "600" }}>
-                  miles
-                </Text>
-              </Tap>
-            </View>
+            <SegmentedTabs
+              role="radiogroup"
+              label="Distance units"
+              options={[["km", "km"], ["mi", "miles"]] as const}
+              value={odometerUnit}
+              onChange={handleSetUnit}
+              style={styles.unitPicker}
+            />
           </View>
 
           {/* Fuel volume (and with it, how consumption reads) */}
@@ -518,23 +511,14 @@ export default function SettingsScreen() {
             <Text style={[styles.prefDesc, { color: colors.textMuted }]}>
               Fill-ups and consumption: litres give L/100 km, gallons give mpg
             </Text>
-            <View style={styles.currencyGrid} accessibilityRole="radiogroup">
-              {VOLUME_UNITS.map((v) => {
-                const active = units.volumeUnit === v;
-                return (
-                  <Tap
-                    key={v}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: active }}
-                    style={[styles.currencyPill, { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primary : colors.background }]}
-                    onPress={() => setPreference({ key: "volume_unit", value: v })}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={{ color: active ? colors.onPrimary : colors.text, fontSize: 14, fontWeight: "600" }}>{VOLUME_UNIT_NAME[v]}</Text>
-                  </Tap>
-                );
-              })}
-            </View>
+            <SegmentedTabs
+              role="radiogroup"
+              label="Fuel volume"
+              options={VOLUME_UNITS.map((v) => [v, VOLUME_UNIT_NAME[v]] as const)}
+              value={units.volumeUnit}
+              onChange={(v) => setPreference({ key: "volume_unit", value: v })}
+              style={{ marginTop: 10 }}
+            />
           </View>
 
           {/* Currency */}
@@ -571,10 +555,10 @@ export default function SettingsScreen() {
                 A notification when a service is due soon or overdue
               </Text>
             </View>
-            <Switch
+            <Toggle
               value={remindersOn}
               onValueChange={handleToggleReminders}
-              trackColor={{ false: colors.textMuted, true: colors.accent }} thumbColor="#ffffff"
+              accessibilityLabel="Maintenance reminders"
             />
           </View>
         </View>
@@ -618,7 +602,7 @@ export default function SettingsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={[styles.menuRowTitle, { color: colors.text }]}>Import from backup file</Text>
               <Text style={[styles.menuRowDesc, { color: colors.textMuted }]}>
-                Restore vehicles, logs and service types from a CarBaddie backup; you see what it adds before anything changes
+                Restore vehicles, logs and service types from a Car Buddy backup; you see what it adds before anything changes
               </Text>
             </View>
             {isImporting ? (
@@ -635,9 +619,9 @@ export default function SettingsScreen() {
             activeOpacity={0.7}
           >
             <View style={{ flex: 1 }}>
-              <Text style={[styles.menuRowTitle, { color: colors.text }]}>Reset built-in service types</Text>
+              <Text style={[styles.menuRowTitle, { color: colors.text }]}>Restore default service types</Text>
               <Text style={[styles.menuRowDesc, { color: colors.textMuted }]}>
-                Load 25 standard automotive service schedules & suggestions
+                Brings back built-in service types you deleted; yours stay as they are
               </Text>
             </View>
             {isSeeding ? (
@@ -661,7 +645,7 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Tap accessibilityRole="button"
-              style={[styles.wipeBtn, { backgroundColor: colors.dangerBg, borderColor: colors.border }]}
+              style={[styles.wipeBtn, { backgroundColor: colors.danger, borderColor: colors.danger }]}
               onPress={handleWipeDatabase}
               disabled={isWiping}
               activeOpacity={0.8}
@@ -679,7 +663,7 @@ export default function SettingsScreen() {
       {/* Footer Info */}
       <View style={styles.footerInfo}>
         <Text style={[styles.footerText, { color: colors.textMuted }]}>
-          CarBaddie {Constants.expoConfig?.version ?? ""}
+          Car Buddy {Constants.expoConfig?.version ?? ""}
         </Text>
       </View>
     </ScrollView>
@@ -910,6 +894,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   },
   currencyGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
   currencyPill: { minWidth: 64, minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
+  unitPicker: { width: 150 },
   pillSelector: {
     flexDirection: "row",
     borderWidth: 1,
@@ -962,7 +947,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingVertical: 8,
   },
   wipeBtnText: {
-    color: colors.danger,
+    color: colors.background,
     fontSize: 12,
     fontWeight: "600",
   },

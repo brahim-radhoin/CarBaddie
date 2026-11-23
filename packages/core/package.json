@@ -2,7 +2,7 @@
   "name": "@carbaddie/core",
   "version": "0.1.0",
   "private": true,
-  "description": "Domain types and logic shared by the CarBaddie desktop and mobile apps.",
+  "description": "Domain types and logic shared by the Car Buddy desktop and mobile apps.",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

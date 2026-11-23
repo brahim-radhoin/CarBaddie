@@ -133,6 +133,7 @@ export type { FuelFillUp, FuelStats } from "./fuel/consumption";
 
 export { toISO, parseISO, todayISO, addDaysISO, daysBetweenISO, formatISO, formatMonthISO, formatDaysAgo } from "./dates";
 export { summariseCosts, groupByMonth, visitMatches } from "./maintenance/costs";
+export { matchPlaces } from "./places";
 export type { CostSummary } from "./maintenance/costs";
 
 export { PALETTES, ACCENTS, DEFAULT_ACCENT, APPEARANCE_SETTING_KEYS, isAccentId, isThemeMode, isOutlineColour, accentColor } from "./theme";

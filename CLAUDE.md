@@ -1,4 +1,9 @@
-# CarBaddie — project context
+# Car Buddy — project context
+
+The app is called **Car Buddy** (renamed from CarBaddie). Only what people see says Car Buddy; identifiers
+keep `carbaddie` on purpose and must not be renamed: desktop `com.carbaddie.app` (data folder, keychain),
+Android `com.carbaddie.mobile` (a new package is a new app with no data), the Expo slug, `@carbaddie/*`
+packages, sync file names on Drive (`carbaddie-chg-…`, `carbaddie-sync`), storage keys and events.
 
 Personal vehicle-maintenance tracker: one user, offline-first, desktop + phone, data in the
 user's own Google Drive. Core value is the "what's due and when" engine.
@@ -98,17 +103,25 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   moves under reduce motion. Mobile: `src/motion.ts` (springs, durations, row animations), `components/Tap.tsx`
   (use it, not TouchableOpacity; 50 ms press delay like iOS scroll views), `components/BottomSheet.tsx` (every
   sheet: backdrop fades, sheet springs up, drag the handle/title down or flick to dismiss), `SegmentedTabs`
-  (sliding pill), Reanimated layout animations in `<LayoutAnimationConfig skipEntering>`. Haptics (`src/haptics.ts`,
+  (tabs and small pickers: a pill whose leading edge springs ahead of the trailing one), `Toggle` (every on/off
+  switch: spring thumb that stretches while held; never React Native's Switch), `Skeleton`/`ScreenSkeleton` while a
+  screen loads, `SyncIndicator` ("Syncing" beside the app name while syncing or refetching, after 300 ms), Reanimated layout animations in `<LayoutAnimationConfig skipEntering>`. Haptics (`src/haptics.ts`,
   expo-haptics, a no-op on builds without it): selection when something settles or is picked, success on a
   save, warning on a delete; mutation hooks in `useDatabase.ts` own the save/delete ones. Desktop: motion curves
   and pop-up/sheet timing in `index.css` (`--motion-*`, not Tailwind's `--ease-*`), buttons press to 0.97,
-  `lib/motion.ts` `rowMotion` for list rows, `MotionConfig reducedMotion="user"` in main.tsx.
+  `lib/motion.ts` `rowMotion` for list rows, `MotionConfig reducedMotion="user"` in main.tsx; the switch springs
+  and stretches (`ui/switch.tsx`), settings pickers slide (`PillSelector`, motion `layoutId`), `SyncIndicator` in
+  the sidebar.
+- Garages and fuel stations: type a new one or pick one used before (`PlaceField` on both apps, chips from core
+  `getPlaces` + `matchPlaces`, most used first).
 - Garage deck (mobile home): the starred vehicles (`is_favorite` true, and only those) are big swipeable cards, the
   rest sit behind one row above them, Add visit is a bar at the bottom for the card in view. A star (`StarButton`,
   both apps; `useSetFavorite` updates the list before the write) stars or unstars from the deck card, the other
   vehicles list and, when nothing is starred, the "Star a vehicle" card (mobile `StarPrompt`, desktop a hint). A
   vehicle created while nothing is starred is starred by core `createVehicle`. The deck loops by default
-  (`appearance.loop_deck` "0" = off). Desktop deck cards pin Add visit to the bottom so side-by-side cards align. `vehicles.body_type` (a string; unknown kinds pass through) picks the
+  (`appearance.loop_deck` "0" = off); with several cards the one in view is centred and a swipe that comes to
+  rest between cards glides to the nearest one (`settle` in the garage screen). There is no deck switch in the
+  vehicle forms (the star replaced it). Desktop deck cards pin Add visit to the bottom so side-by-side cards align. `vehicles.body_type` (a string; unknown kinds pass through) picks the
   outline from `packages/core/src/vehicles/silhouettes.ts` (data both apps can render); `is_favorite` NULL means
   unset: not on the deck, identically on every device (`vehicles/garage.ts`). Service types sit in a part of the vehicle
   (`maintenance/zones.ts`): `service_types.zone` (v9, a string, NULL = unset → built-in slug's part, else "other";

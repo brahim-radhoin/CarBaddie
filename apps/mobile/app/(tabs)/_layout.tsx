@@ -4,6 +4,7 @@ import { View, Image } from "react-native";
 import { Text } from "@/components/Themed";
 import { font, useTheme } from "@/src/theme";
 import { IconButton } from "@/components/Controls";
+import { SyncIndicator } from "@/components/SyncIndicator";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useVehicles } from "@/src/hooks/useDatabase";
 
@@ -49,7 +50,8 @@ export default function TabLayout() {
                 style={{ width: 24, height: 24, borderRadius: 6 }}
                 accessibilityIgnoresInvertColors
               />
-              <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>CarBaddie</Text>
+              <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>Car Buddy</Text>
+              <SyncIndicator />
             </View>
           ),
           tabBarIcon: ({ color }) => (

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { Tap } from "@/components/Tap";
+import { Skeleton } from "@/components/Skeleton";
 import { haptic } from "@/src/haptics";
 import { useRouter } from "expo-router";
 import { splitGarage } from "@carbaddie/core";
@@ -52,8 +53,8 @@ export default function GarageScreen() {
   const animate = several && !reduceMotion;
   const cardWidth = several ? Math.round(width * 0.86) : width - SIDE * 2;
   const interval = cardWidth + GAP;
-  // Looping cards sit in the middle, so the neighbours peek in on both sides.
-  const sidePad = loop ? Math.round((width - cardWidth) / 2) : SIDE;
+  // With several cards the one in view sits in the middle, its neighbours peeking in on both sides.
+  const sidePad = several ? Math.round((width - cardWidth) / 2) : SIDE;
   const cardHeight = Math.max(0, areaHeight - (several ? 28 : 12) - 8);
   const start = loop ? n * Math.floor(LOOP_ROUNDS / 2) : 0;
 
@@ -61,6 +62,21 @@ export default function GarageScreen() {
   const [position, setPosition] = useState(start);
   const positionRef = useRef(start);
   const scrollX = useRef(new Animated.Value(start * interval)).current;
+  // Animated.FlatList's instance: only scrollToOffset is used.
+  const listRef = useRef<{ scrollToOffset: (o: { offset: number; animated?: boolean }) => void } | null>(null);
+  const contentWidth = useRef(0);
+
+  /**
+   * Snapping is the platform's job, but a fling can still end between two cards (two halves on
+   * screen). When a swipe comes to rest off a card, glide to the nearest one. The very end of a
+   * deck that isn't looping (the Add vehicle card) is left where it is.
+   */
+  const settle = (x: number) => {
+    const end = contentWidth.current - width;
+    if (!loop && end > 0 && x >= end - 2) return;
+    const target = Math.round(x / interval) * interval;
+    if (Math.abs(target - x) > 1) listRef.current?.scrollToOffset({ offset: target, animated: !reduceMotion });
+  };
 
   const index = loop ? ((position % n) + n) % n : Math.min(position, Math.max(0, n - 1));
   const current = deck[index];
@@ -104,6 +120,16 @@ export default function GarageScreen() {
   // The dots follow the scroll too: the deck's position within one round of it.
   const round = useMemo(() => (loop ? Animated.modulo(scrollX, n * interval) : null), [loop, scrollX, n, interval]);
 
+  // First load (from the phone's own database, so short): a card-shaped placeholder, not a blank.
+  if (isLoading) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background, padding: SIDE }]} accessibilityLabel="Loading" accessibilityRole="progressbar">
+        <Skeleton height={48} radius={14} />
+        <Skeleton height={420} radius={24} style={{ marginTop: 12 }} />
+      </View>
+    );
+  }
+
   if (!isLoading && vehicles.length === 0) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -135,7 +161,14 @@ export default function GarageScreen() {
         </Tap>
       );
     }
-    const card = <GarageCard vehicle={item.vehicle} width={cardWidth} height={cardHeight} onSheet={setSheet} />;
+    // Each card's slot is exactly one interval wide (the card, then the space after it), so where the
+    // list thinks a card is and where it is drawn are the same: snapping and centring line up. (A flex
+    // `gap` is also added after the list's spacer for cards scrolled away, which shifted every card.)
+    const card = (
+      <View style={{ width: interval }}>
+        <GarageCard vehicle={item.vehicle} width={cardWidth} height={cardHeight} onSheet={setSheet} />
+      </View>
+    );
     if (!animate) return card;
     const inputRange = [(i - 1) * interval, i * interval, (i + 1) * interval];
     const scale = scrollX.interpolate({ inputRange, outputRange: [0.93, 1, 0.93], extrapolate: "clamp" });
@@ -188,6 +221,15 @@ export default function GarageScreen() {
             disableIntervalMomentum
             onScroll={onScroll}
             scrollEventThrottle={16}
+            ref={listRef as never}
+            onContentSizeChange={(w) => {
+              contentWidth.current = w;
+            }}
+            onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.x)}
+            onScrollEndDrag={(e) => {
+              // Let go without a fling: no momentum follows, so settle now.
+              if (Math.abs(e.nativeEvent.velocity?.x ?? 0) < 0.05) settle(e.nativeEvent.contentOffset.x);
+            }}
             {...(loop
               ? {
                   getItemLayout: (_: unknown, i: number) => ({ length: interval, offset: interval * i, index: i }),
@@ -197,7 +239,8 @@ export default function GarageScreen() {
                   windowSize: 5,
                 }
               : {})}
-            contentContainerStyle={{ paddingHorizontal: sidePad, paddingTop: 6, gap: GAP }}
+            // The trailing space of the last slot replaces the right padding's first GAP.
+            contentContainerStyle={{ paddingLeft: sidePad, paddingRight: Math.max(0, sidePad - GAP), paddingTop: 6 }}
             renderItem={({ item, index: i }) => renderCard(item, i)}
           />
         )}

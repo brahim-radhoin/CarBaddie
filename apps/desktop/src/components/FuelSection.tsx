@@ -37,6 +37,7 @@ import {
 import { Pencil, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { rowMotion } from "@/lib/motion";
+import { PlaceField } from "./PlaceField";
 
 
 export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
@@ -280,10 +281,11 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="fuel_station" className="text-xs font-medium text-muted-foreground">Station (optional)</Label>
-            <Input
+            <PlaceField
               id="fuel_station"
+              kind="station"
               value={station}
-              onChange={(e) => setStation(e.target.value)}
+              onChange={setStation}
               className={cn("h-8 text-xs bg-background", fieldError("station") && "border-destructive")}
             />
             {fieldError("station") && <p className="text-xs text-destructive">{fieldError("station")}</p>}

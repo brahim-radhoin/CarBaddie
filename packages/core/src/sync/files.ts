@@ -51,7 +51,7 @@ export type SyncFile = z.output<typeof syncFileSchema>;
  */
 export function checkSyncFile(json: unknown, readerVersion: number): { readable: true } | { readable: false; needs: number } {
   const o = json && typeof json === "object" ? (json as Record<string, unknown>) : null;
-  if (!o || o.format !== SYNC_FILE_FORMAT) throw new Error("Invalid sync file: not a CarBaddie sync file");
+  if (!o || o.format !== SYNC_FILE_FORMAT) throw new Error("Invalid sync file: not a Car Buddy sync file");
   if (typeof o.version === "number" && o.version > SYNC_FILE_VERSION) return { readable: false, needs: Number.MAX_SAFE_INTEGER };
   const needs = typeof o.min_reader === "number" ? o.min_reader : typeof o.schema_version === "number" ? o.schema_version : 0;
   return needs > readerVersion ? { readable: false, needs } : { readable: true };

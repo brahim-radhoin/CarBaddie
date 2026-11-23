@@ -71,7 +71,9 @@ export const ACCENTS = [
   { id: "amber", label: "Amber", light: "#b45309", dark: "#f59e0b" },
   { id: "blue", label: "Blue", light: "#1d4ed8", dark: "#60a5fa" },
   { id: "green", label: "Green", light: "#047857", dark: "#34d399" },
-  { id: "rose", label: "Rose", light: "#be123c", dark: "#fb7185" },
+  // A pink, not a red: next to the danger colour a red accent made delete buttons look ordinary.
+  // The id stays "rose" (stored per device).
+  { id: "rose", label: "Pink", light: "#be185d", dark: "#f472b6" },
   { id: "violet", label: "Violet", light: "#6d28d9", dark: "#a78bfa" },
   { id: "graphite", label: "Graphite", light: "#171717", dark: "#f4f4f5" },
 ] as const;

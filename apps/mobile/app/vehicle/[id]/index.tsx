@@ -20,6 +20,7 @@ import { useTheme, figures, type Palette } from "@/src/theme";
 import { Button, Icon, StatusDot } from "@/components/Controls";
 import { useVehicle, useServiceTypeSummaries, useServiceTypes, useDeleteVehicle, useVisitsForVehicle } from "@/src/hooks/useDatabase";
 import { useUpcomingMaintenance } from "@/src/hooks/useUpcomingMaintenance";
+import { ScreenSkeleton } from "@/components/Skeleton";
 import { Text, TextInput } from "@/components/Themed";
 import { useState, useMemo } from "react";
 import { useUnits } from "@/src/hooks/useUnits";
@@ -50,11 +51,7 @@ export default function VehicleDetailScreen() {
   });
 
   if (!vehicle) {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <Text style={{ color: colors.text, textAlign: "center", marginTop: 40 }}>Loading vehicle</Text>
-      </View>
-    );
+    return <ScreenSkeleton />;
   }
 
   const currentMileage = vehicle.current_mileage ?? 0;
@@ -462,6 +459,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   barRow: { marginTop: 10, gap: 4 },
   barTrack: { height: 6, borderRadius: 3, overflow: "hidden" },
   barFill: { height: 6, borderRadius: 3 },
-  deleteBtn: { marginTop: 10, minHeight: 48, borderRadius: 12, justifyContent: "center", alignItems: "center", backgroundColor: "transparent", borderWidth: 1, borderColor: colors.border },
-  deleteBtnText: { color: colors.danger, fontSize: 14, fontWeight: "600" },
+  deleteBtn: { marginTop: 10, minHeight: 48, borderRadius: 12, justifyContent: "center", alignItems: "center", backgroundColor: colors.danger },
+  deleteBtnText: { color: colors.background, fontSize: 14, fontWeight: "600" },
 });

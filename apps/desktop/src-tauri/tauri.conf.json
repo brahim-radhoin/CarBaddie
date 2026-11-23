@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "CarBaddie",
+  "productName": "Car Buddy",
   "version": "0.3.0",
   "identifier": "com.carbaddie.app",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "CarBaddie",
+        "title": "Car Buddy",
         "label": "main",
         "width": 1400,
         "height": 900,

@@ -101,7 +101,7 @@ export async function signInWithGoogle(): Promise<{ success: boolean; email?: st
       const added = await GoogleSignin.addScopes({ scopes: [DRIVE_APPDATA_SCOPE] });
       if (!added || !isSuccessResponse(added) || !added.data.scopes.includes(DRIVE_APPDATA_SCOPE)) {
         await GoogleSignin.signOut();
-        return { success: false, error: "Sync needs permission to store CarBaddie's data in your Google Drive. Please allow it." };
+        return { success: false, error: "Sync needs permission to store Car Buddy's data in your Google Drive. Please allow it." };
       }
     }
 
@@ -149,11 +149,29 @@ export function addSyncListener(listener: (result: SyncResult) => void): () => v
   return () => void syncListeners.delete(listener);
 }
 
+// Whether a sync is running, for the "Syncing" indicator (components/SyncIndicator.tsx).
+let syncing = 0;
+const syncingListeners = new Set<() => void>();
+export const getSyncing = () => syncing > 0;
+export function subscribeSyncing(listener: () => void): () => void {
+  syncingListeners.add(listener);
+  return () => void syncingListeners.delete(listener);
+}
+const setSyncing = (delta: number) => {
+  syncing += delta;
+  syncingListeners.forEach((l) => l());
+};
+
 export async function syncNow(): Promise<SyncResult> {
-  const result = await (await getDatabase()).sync(transport);
-  if (result.applied > 0) onRemoteChanges?.();
-  syncListeners.forEach((listener) => listener(result));
-  return result;
+  setSyncing(1);
+  try {
+    const result = await (await getDatabase()).sync(transport);
+    if (result.applied > 0) onRemoteChanges?.();
+    syncListeners.forEach((listener) => listener(result));
+    return result;
+  } finally {
+    setSyncing(-1);
+  }
 }
 
 /** Background sync if connected and automatic sync is on. Never throws. */

@@ -3,7 +3,7 @@
 // Each check notifies new overdue / due-soon services at once, and schedules one notification
 // at 09:00 on the due date of each due-soon service with a date interval, so the phone tells
 // you on the day even if the app isn't opened. Only notifications whose identifier starts with
-// ID_PREFIX are CarBaddie's; every check cancels and reschedules exactly those.
+// ID_PREFIX are Car Buddy's; every check cancels and reschedules exactly those.
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import {

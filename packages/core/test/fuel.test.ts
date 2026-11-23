@@ -4,6 +4,7 @@ import { computeFuelStats, type FuelFillUp } from "../src/fuel/consumption.ts";
 import { openRepository } from "../src/db/open.ts";
 import { parseBackup } from "../src/backup/format.ts";
 import { computeUpcomingMaintenance } from "../src/maintenance/upcoming.ts";
+import { matchPlaces } from "../src/places.ts";
 import { odometerRecords, ValidationError } from "../src/validation.ts";
 import {
   formatConsumption,
@@ -299,4 +300,22 @@ test("an amount paid at a fixed price gives the litres, and the price is remembe
   await repo.setFuelPrice(null);
   assert.equal(await repo.getFuelPrice(), null);
   assert.deepEqual(await repo.getPreferences(), { currency: "USD", distance_unit: "km", volume_unit: "l" }, "a row the other preferences don't see");
+});
+
+test("garages and stations used before are offered, most used first, one entry per name", async () => {
+  const { repo } = await freshRepo();
+  const v = await repo.createVehicle({ make: "Kia", model: "Rio", year: 2019 });
+  const fill = (date: string, mileage: number, station: string | null) =>
+    repo.addFuelEntry(v.id, { date, mileage, volume_ml: 30000, cost_cents: 5000, full_tank: true, station });
+  await fill("2026-01-01", 1000, "Total Lac");
+  await fill("2026-02-01", 1500, "Shell");
+  await fill("2026-03-01", 2000, "total lac");
+  await fill("2026-04-01", 2500, null);
+  assert.deepEqual(await repo.getPlaces("station"), ["total lac", "Shell"], "two uses beat one; written as last time");
+  await repo.createServiceEvent(v.id, { date: "2026-03-05", mileage: 2100, shop: "Main Street Auto", items: [{ service_type_id: null, cost_cents: 1000 }] });
+  assert.deepEqual(await repo.getPlaces("garage"), ["Main Street Auto"]);
+
+  assert.deepEqual(matchPlaces(["total lac", "Shell", "Total Marsa"], "tot"), ["total lac", "Total Marsa"]);
+  assert.deepEqual(matchPlaces(["total lac", "Shell"], "SHELL"), [], "an exact match needs no suggestion");
+  assert.deepEqual(matchPlaces(["a", "b", "c"], "", 2), ["a", "b"]);
 });

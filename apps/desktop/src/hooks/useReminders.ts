@@ -24,7 +24,7 @@ export function checkRemindersNow(): Promise<void> {
     if (!(await getRemindersEnabled(repo))) return;
     await checkReminders(repo, {
       notify: async (reminders) => {
-        if (!(await notificationsAllowed())) throw new Error("Notifications are not allowed for CarBaddie.");
+        if (!(await notificationsAllowed())) throw new Error("Notifications are not allowed for Car Buddy.");
         for (const notification of reminderNotifications(reminders)) sendNotification(notification);
       },
     });

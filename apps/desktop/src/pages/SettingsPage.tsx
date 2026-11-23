@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { AppearanceSection } from "../components/AppearanceSection";
 import { useAppVersion } from "../hooks/useAppVersion";
 import { useVehicles, useServiceTypes, useExportBackup, useWipeDatabase, useSetPreference } from "../api";
+import { motion } from "motion/react";
 import { COMMON_CURRENCIES, VOLUME_UNITS, VOLUME_UNIT_NAME, getRemindersEnabled, setRemindersEnabled, todayISO } from "@carbaddie/core";
 import { getRepository } from "../db";
 import { checkRemindersNow } from "../hooks/useReminders";
@@ -69,7 +70,7 @@ export function SettingsPage() {
       const timestamp = todayISO();
       const a = document.createElement("a");
       a.href = url;
-      a.download = `carbaddie_backup_${timestamp}.json`;
+      a.download = `car-buddy-backup-${timestamp}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -282,10 +283,10 @@ export function SettingsPage() {
           </div>
           {!showWipeConfirm ? (
             <Button
-              variant="outline"
+              variant="destructive"
               size="sm"
               onClick={() => setShowWipeConfirm(true)}
-              className="h-8 text-xs px-3 text-destructive border-destructive/30 hover:bg-destructive/10 flex-shrink-0"
+              className="h-8 text-xs px-3 flex-shrink-0"
             >
               Wipe all
             </Button>
@@ -316,7 +317,7 @@ export function SettingsPage() {
       {/* Footer */}
       <div className="text-center pb-8 pt-2">
         <p className="text-xs text-muted-foreground/50">
-          CarBaddie {version}
+          Car Buddy {version}
         </p>
       </div>
     </div>
@@ -372,22 +373,34 @@ function PillSelector({
   selected: string;
   onSelect: (value: string) => void;
 }) {
+  const pillId = useId(); // one sliding pill per picker
   return (
-    <div className="flex rounded-lg border border-border bg-background p-0.5">
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          onClick={() => onSelect(opt.value)}
-          className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-            selected === opt.value
-              ? "bg-primary text-primary-foreground"
-              : "text-foreground hover:bg-secondary/60"
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
+    // The chosen option's background slides to it (shared layout), as the phone's pill does.
+    <div role="radiogroup" className="flex rounded-lg border border-border bg-background p-0.5">
+      {options.map((opt) => {
+        const active = selected === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onSelect(opt.value)}
+            className={`relative px-3 py-1 rounded-md text-xs font-semibold transition-colors duration-200 cursor-pointer ${
+              active ? "text-primary-foreground" : "text-foreground hover:bg-secondary/60"
+            }`}
+          >
+            {active && (
+              <motion.span
+                layoutId={pillId}
+                className="absolute inset-0 rounded-md bg-primary"
+                transition={{ type: "spring", stiffness: 520, damping: 34 }}
+              />
+            )}
+            <span className="relative">{opt.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -71,6 +71,14 @@ export function useSetPreference() {
 }
 
 /** The order the user arranged the garage in (synced; see core vehicles/garage.ts). */
+/** Garages or fuel stations used before (most used first), offered under those fields. */
+export function usePlaces(kind: "garage" | "station") {
+  return useQuery<string[]>({
+    queryKey: ["places", kind],
+    queryFn: () => repo.getPlaces(kind),
+  });
+}
+
 /** The fuel price the fill-up form starts from, millionths of the currency per litre (synced). */
 export function useFuelPrice() {
   return useQuery<number | null>({

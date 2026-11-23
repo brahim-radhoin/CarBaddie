@@ -181,7 +181,7 @@ export async function signInWithGoogle(customClientId?: string): Promise<{ succe
 
     const tokens = await tokenRequest({ grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri });
     if (!tokens.scope?.split(" ").includes(DRIVE_APPDATA_SCOPE)) {
-      return { success: false, error: "Sync needs permission to store CarBaddie's data in your Google Drive. Please allow it." };
+      return { success: false, error: "Sync needs permission to store Car Buddy's data in your Google Drive. Please allow it." };
     }
     if (!tokens.refresh_token) {
       return { success: false, error: "Google didn't return a refresh token. Please try signing in again." };

@@ -5,9 +5,9 @@
 // Adding a kind later needs art and an entry below, no schema change.
 
 // Ids are stored and synced: never rename one. Labels can change. "car" is the default and is
-// drawn as a hatchback; it keeps the plain label so a vehicle nobody has typed yet reads "Car".
+// drawn as a hatchback, so that is what it is called.
 export const BODY_TYPES = [
-  { id: "car", label: "Car" },
+  { id: "car", label: "Hatchback" },
   { id: "sedan", label: "Sedan" },
   { id: "estate", label: "Estate" },
   { id: "coupe", label: "Coupé" },

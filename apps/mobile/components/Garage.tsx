@@ -57,7 +57,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
   const { bodyType, art, items, groups, due } = useGarageData(vehicle);
   const { data: visits = [] } = useVisitsForVehicle(vehicle.id);
   const upNext = items.filter((i) => i.status === "OK" && i.message.startsWith("Next due"));
-  const label = BODY_TYPES.find((t) => t.id === bodyType)?.label ?? "Car";
+  const label = BODY_TYPES.find((t) => t.id === bodyType)?.label ?? "Vehicle";
   const odometer = vehicle.current_mileage != null ? units.toDisplay(vehicle.current_mileage).toLocaleString() : "—";
   const open = () => router.push(`/vehicle/${vehicle.id}`);
   const wholeStatus = zoneStatus(groups.whole);
@@ -126,7 +126,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
           {groups.other.length > 0 && <Chip label={`Other · ${groups.other.length}`} onPress={() => onSheet({ vehicle, zone: "other" })} />}
         </View>
         {visits.length === 0 && due.length === 0 && upNext.length === 0 && (
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>Log a visit and CarBaddie works out what is due and when.</Text>
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>Log a visit and Car Buddy works out what is due and when.</Text>
         )}
         {visits.length > 0 && (
           <>

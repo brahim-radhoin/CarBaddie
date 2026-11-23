@@ -3,6 +3,7 @@
 //   /vehicles/:vehicleId/add-log            new visit (?service_type_id= preselects the first item)
 //   /vehicles/:vehicleId/visits/:visitId/edit
 //   /vehicles/:vehicleId/logs/:logId/edit   a standalone log; a visit's item opens its visit
+import { PlaceField } from "../components/PlaceField";
 import { useState, useEffect, FormEvent, useMemo, ReactNode } from "react";
 import { useParams, useNavigate, useSearchParams, Link, Navigate } from "react-router-dom";
 import {
@@ -296,13 +297,7 @@ export function AddMaintenanceLogPage() {
                 <Label htmlFor="shop" className="text-xs font-medium text-foreground">
                   Shop / Garage
                 </Label>
-                <Input
-                  id="shop"
-                  placeholder="e.g. Main Street Auto"
-                  value={shop}
-                  onChange={(e) => setShop(e.target.value)}
-                  className="h-8 text-xs bg-background"
-                />
+                <PlaceField id="shop" kind="garage" placeholder="e.g. Main Street Auto" value={shop} onChange={setShop} className="h-8 text-xs bg-background" />
               </div>
 
               <div className="space-y-1.5">

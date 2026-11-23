@@ -1,6 +1,7 @@
-# CarBaddie
+# Car Buddy
 
-Vehicle maintenance tracker for desktop and phone.
+Vehicle maintenance tracker for desktop and phone. (Formerly CarBaddie: the code, package names and
+app identifiers still say `carbaddie`, which keeps existing installs, data and sync working.)
 
 ```
 apps/

@@ -122,7 +122,7 @@ export function RestoreSection() {
           Import from backup file
         </h3>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Restore vehicles, logs and service types from a CarBaddie backup; you see what it adds before anything changes
+          Restore vehicles, logs and service types from a Car Buddy backup; you see what it adds before anything changes
         </p>
       </div>
 

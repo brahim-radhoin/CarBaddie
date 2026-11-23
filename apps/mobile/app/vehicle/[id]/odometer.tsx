@@ -9,6 +9,7 @@ import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
 import { useTheme, type Palette } from "@/src/theme";
 import { ValidationError, parseWholeNumber, todayISO as localToday } from "@carbaddie/core";
 import { useVehicle, useAddOdometerReading, useDeleteOdometerReading } from "@/src/hooks/useDatabase";
+import { ScreenSkeleton } from "@/components/Skeleton";
 import { Text, TextInput } from "@/components/Themed";
 import { useState, useMemo } from "react";
 import { useUnits } from "@/src/hooks/useUnits";
@@ -34,11 +35,7 @@ export default function OdometerScreen() {
   const muted = colors.textSecondary;
 
   if (!vehicle) {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <Text style={{ color: colors.text, textAlign: "center", marginTop: 40 }}>Loading vehicle</Text>
-      </View>
-    );
+    return <ScreenSkeleton />;
   }
 
   const handleSave = () => {

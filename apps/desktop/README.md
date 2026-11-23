@@ -1,6 +1,6 @@
-# CarBaddie 🚗
+# Car Buddy 🚗
 
-A comprehensive desktop vehicle maintenance tracking application built with Tauri, React, and SQLite. CarBaddie helps you manage your vehicle fleet, track maintenance schedules, and monitor service history with a beautiful, modern interface.
+A comprehensive desktop vehicle maintenance tracking application built with Tauri, React, and SQLite. Car Buddy helps you manage your vehicle fleet, track maintenance schedules, and monitor service history with a beautiful, modern interface.
 
 ![CarBaddie](https://img.shields.io/badge/version-0.1.0-blue)
 ![Tauri](https://img.shields.io/badge/Tauri-2.8.0-blue)
