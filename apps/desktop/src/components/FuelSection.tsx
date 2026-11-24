@@ -161,7 +161,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
   };
 
   const last = vehicle.fuel_entries[0];
-  const inputClass = "h-8 text-xs font-mono bg-background";
+  const inputClass = "h-8 text-base font-mono bg-background";
 
   return (
     <div className="space-y-6">
@@ -169,8 +169,8 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
         <div className="kpi-card">
           <span className="text-xs font-medium text-muted-foreground">Average consumption</span>
           <div className="mt-2">
-            <RollingNumber text={stats.average_l_per_100km != null ? units.consumption(stats.average_l_per_100km) : "Not yet"} className="font-mono text-xl font-medium text-foreground tracking-tight" />
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <RollingNumber text={stats.average_l_per_100km != null ? units.consumption(stats.average_l_per_100km) : "Not yet"} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+            <p className="text-sm text-foreground-secondary mt-0.5">
               {stats.average_l_per_100km != null ? `Over ${units.distance(stats.measured_km)}` : "Needs two full tanks"}
             </p>
           </div>
@@ -178,8 +178,8 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
         <div className="kpi-card">
           <span className="text-xs font-medium text-muted-foreground">Last consumption</span>
           <div className="mt-2">
-            <RollingNumber text={stats.last_l_per_100km != null ? units.consumption(stats.last_l_per_100km) : "Not yet"} className="font-mono text-xl font-medium text-foreground tracking-tight" />
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <RollingNumber text={stats.last_l_per_100km != null ? units.consumption(stats.last_l_per_100km) : "Not yet"} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+            <p className="text-sm text-foreground-secondary mt-0.5">
               {last ? `Last fill-up ${formatISO(last.date)}` : "No fill-ups yet"}
             </p>
           </div>
@@ -187,8 +187,8 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
         <div className="kpi-card">
           <span className="text-xs font-medium text-muted-foreground">Fuel spent</span>
           <div className="mt-2">
-            <RollingNumber text={units.money(stats.total_cost_cents)} className="font-mono text-xl font-medium text-foreground tracking-tight" />
-            <p className="text-xs text-muted-foreground mt-0.5 font-mono">
+            <RollingNumber text={units.money(stats.total_cost_cents)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+            <p className="text-sm text-foreground-secondary mt-0.5 font-mono">
               {units.volume(stats.total_volume_ml)} in {stats.fill_ups} {stats.fill_ups === 1 ? "fill-up" : "fill-ups"}
             </p>
           </div>
@@ -196,16 +196,16 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
         <div className="kpi-card">
           <span className="text-xs font-medium text-muted-foreground">Fuel cost per {units.unit}</span>
           <div className="mt-2">
-            <RollingNumber text={stats.cost_per_km_cents != null ? units.perDistance(stats.cost_per_km_cents) : "Not yet"} className="font-mono text-xl font-medium text-foreground tracking-tight" />
-            <p className="text-xs text-muted-foreground mt-0.5">From full tank to full tank</p>
+            <RollingNumber text={stats.cost_per_km_cents != null ? units.perDistance(stats.cost_per_km_cents) : "Not yet"} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+            <p className="text-sm text-foreground-secondary mt-0.5">From full tank to full tank</p>
           </div>
         </div>
       </div>
 
       <form ref={formRef} onSubmit={handleSubmit} className="rounded-lg border border-border bg-card p-4 space-y-4">
         <div>
-          <h2 className="text-sm font-medium text-foreground">{editing ? `Edit fill-up of ${formatISO(editing.date)}` : "Add fill-up"}</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <h2 className="text-lg font-semibold text-foreground">{editing ? `Edit fill-up of ${formatISO(editing.date)}` : "Add fill-up"}</h2>
+          <p className="text-sm text-foreground-secondary mt-0.5">
             Consumption is measured from one full tank to the next; partial fills count towards the next full tank.
           </p>
         </div>
@@ -221,7 +221,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
               max={checks.maxDate}
               className={cn(inputClass, fieldError("date") && "border-destructive")}
             />
-            {fieldError("date") && <p className="text-xs text-destructive">{fieldError("date")}</p>}
+            {fieldError("date") && <p className="text-sm text-destructive">{fieldError("date")}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="fuel_mileage" className="text-xs font-medium text-muted-foreground">Odometer ({units.unit})</Label>
@@ -234,11 +234,11 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
               className={cn(inputClass, fieldError("mileage") && "border-destructive")}
             />
             {fieldError("mileage") ? (
-              <p className="text-xs text-destructive">{fieldError("mileage")}</p>
+              <p className="text-sm text-destructive">{fieldError("mileage")}</p>
             ) : (
               (() => {
                 const warning = checks.odometerWarning(date, mileage);
-                return warning ? <p className="text-xs text-warn">{warning}</p> : null;
+                return warning ? <p className="text-sm text-warn">{warning}</p> : null;
               })()
             )}
           </div>
@@ -252,7 +252,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
               placeholder="e.g. 20"
               className={cn(inputClass, fieldError("cost_cents") && "border-destructive")}
             />
-            {fieldError("cost_cents") && <p className="text-xs text-destructive">{fieldError("cost_cents")}</p>}
+            {fieldError("cost_cents") && <p className="text-sm text-destructive">{fieldError("cost_cents")}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="fuel_price" className="text-xs font-medium text-muted-foreground">Price per {units.volumeLabel} · {fuelTypeLabel(fuelType)} ({units.currency})</Label>
@@ -267,7 +267,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
               placeholder="e.g. 2.525"
               className={cn(inputClass, fieldError("fuel_price") && "border-destructive")}
             />
-            {fieldError("fuel_price") && <p className="text-xs text-destructive">{fieldError("fuel_price")}</p>}
+            {fieldError("fuel_price") && <p className="text-sm text-destructive">{fieldError("fuel_price")}</p>}
           </div>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-3 items-start">
@@ -282,9 +282,9 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
               className={cn(inputClass, fieldError("volume_ml") && "border-destructive")}
             />
             {fieldError("volume_ml") ? (
-              <p className="text-xs text-destructive">{fieldError("volume_ml")}</p>
+              <p className="text-sm text-destructive">{fieldError("volume_ml")}</p>
             ) : (
-              <p className="text-xs text-muted-foreground">{volume.trim() ? "As typed" : workedOut != null ? "Worked out from the amount and price" : "Worked out, or type it"}</p>
+              <p className="text-sm text-foreground-secondary">{volume.trim() ? "As typed" : workedOut != null ? "Worked out from the amount and price" : "Worked out, or type it"}</p>
             )}
           </div>
           <div className="space-y-1.5">
@@ -294,16 +294,16 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
               kind="station"
               value={station}
               onChange={setStation}
-              className={cn("h-8 text-xs bg-background", fieldError("station") && "border-destructive")}
+              className={cn("h-8 text-base bg-background", fieldError("station") && "border-destructive")}
             />
-            {fieldError("station") && <p className="text-xs text-destructive">{fieldError("station")}</p>}
+            {fieldError("station") && <p className="text-sm text-destructive">{fieldError("station")}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-4 pb-1.5">
-            <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+            <label className="flex items-center gap-2 text-base text-foreground cursor-pointer">
               <Checkbox checked={fullTank} onCheckedChange={(v) => setFullTank(v === true)} />
               Full tank
             </label>
-            <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+            <label className="flex items-center gap-2 text-base text-foreground cursor-pointer">
               <Checkbox checked={missed} onCheckedChange={(v) => setMissed(v === true)} />
               Missed a fill-up before this one
             </label>
@@ -321,7 +321,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
 
       <div className="space-y-3">
         <div className="flex items-center justify-between pb-2 border-b border-border">
-          <h2 className="text-sm font-medium text-foreground">Fill-ups</h2>
+          <h2 className="text-lg font-semibold text-foreground">Fill-ups</h2>
           <span className="text-xs font-mono text-muted-foreground">{vehicle.fuel_entries.length} items</span>
         </div>
         {vehicle.fuel_entries.length === 0 ? (
@@ -369,7 +369,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
                     </AlertDialogTrigger>
                     <AlertDialogContent className="text-xs">
                       <AlertDialogHeader>
-                        <AlertDialogTitle className="text-sm font-semibold">Delete this fill-up?</AlertDialogTitle>
+                        <AlertDialogTitle className="text-base font-medium">Delete this fill-up?</AlertDialogTitle>
                         <AlertDialogDescription className="text-xs text-muted-foreground">
                           {units.volume(f.volume_ml)} on {formatISO(f.date)} will be removed on every synced device.
                         </AlertDialogDescription>

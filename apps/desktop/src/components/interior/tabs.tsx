@@ -257,7 +257,7 @@ export function Tabs({
               ref={(node) => {
                 tabRefs.current[index] = node;
               }}
-              className={`relative flex h-8 shrink-0 items-center justify-center rounded-t-[8px] px-3.5 text-[12.5px] outline-none transition-colors duration-150 after:pointer-events-none after:absolute after:inset-0 after:rounded-t-[8px] after:content-[''] focus-visible:after:shadow-[inset_0_0_0_1px_#4568FF] ${
+              className={`relative flex h-8 shrink-0 items-center justify-center rounded-t-[8px] px-3.5 text-xs outline-none transition-colors duration-150 after:pointer-events-none after:absolute after:inset-0 after:rounded-t-[8px] after:content-[''] focus-visible:after:shadow-[inset_0_0_0_1px_#4568FF] ${
                 item.disabled
                   ? "cursor-default text-neutral-400 dark:text-neutral-500"
                   : selected
@@ -288,7 +288,7 @@ export function Tabs({
           initial={reduced ? false : { opacity: 0, x: tabs.direction * 12 }}
           animate={{ opacity: 1, x: 0 }}
           transition={reduced ? { duration: 0 } : PANEL}
-          className={`rounded-[11px] text-[13.5px] leading-relaxed text-neutral-700 outline-none focus-visible:shadow-[inset_0_0_0_1px_#4568FF] dark:text-neutral-200 ${panelClassName}`}
+          className={`rounded-[11px] text-sm leading-relaxed text-neutral-700 outline-none focus-visible:shadow-[inset_0_0_0_1px_#4568FF] dark:text-neutral-200 ${panelClassName}`}
         >
           {renderPanel(tabs.value)}
         </motion.div>

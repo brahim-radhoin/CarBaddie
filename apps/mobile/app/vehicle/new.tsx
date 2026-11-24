@@ -7,7 +7,7 @@ import { BodyTypePicker } from "@/components/BodyTypePicker";
 import { DEFAULT_FUEL_TYPE, FUEL_TYPES, guessBodyType, parseWholeNumber, todayISO, vehicleStartDate } from "@carbaddie/core";
 import { PickerField } from "@/components/PickerField";
 import { useRouter } from "expo-router";
-import { useTheme, type Palette } from "@/src/theme";
+import { useTheme, type Palette, TEXT } from "@/src/theme";
 import { useAddVehicle } from "@/src/hooks/useDatabase";
 import { Text, TextInput } from "@/components/Themed";
 import { useState, useMemo, useRef } from "react";
@@ -76,7 +76,7 @@ export default function AddVehicleScreen() {
   const typedYear = parseWholeNumber(year);
 
   return (
-    <KeyboardAwareScrollView ref={scrollRef as never} {...form.scrollProps} bottomOffset={24} keyboardShouldPersistTaps="handled" style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView overScrollMode="never" ref={scrollRef as never} {...form.scrollProps} bottomOffset={24} keyboardShouldPersistTaps="handled" style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
       <Text style={[styles.label, { color: colors.text }]}>Make *</Text>
       <FieldError form={form} field="make">
         <TextInput style={inputStyle} value={make} onChangeText={(t) => { form.clear("make"); setMake(t); }} placeholder="e.g. Toyota" placeholderTextColor={colors.textMuted} />
@@ -141,11 +141,11 @@ export default function AddVehicleScreen() {
 const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 20, paddingBottom: 40 },
-  label: { fontSize: 13, fontWeight: "600", marginBottom: 6, marginTop: 14 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  label: { ...TEXT.label, marginBottom: 6, marginTop: 14 },
+  input: { ...TEXT.input, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, },
   dateHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 14, marginBottom: 6 },
   quickDatePill: { minHeight: 40, justifyContent: "center", borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  quickDateText: { fontSize: 12, fontWeight: "600" },
+  quickDateText: { ...TEXT.label },
   saveBtn: { marginTop: 28, borderRadius: 12, paddingVertical: 16, alignItems: "center" },
-  saveBtnText: { color: colors.onPrimary, fontSize: 16, fontWeight: "600" },
+  saveBtnText: { ...TEXT.button, color: colors.onPrimary, },
 });

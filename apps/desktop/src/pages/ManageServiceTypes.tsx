@@ -64,7 +64,7 @@ export function ManageServiceTypesPage() {
   if (isError) {
     return (
       <div className="max-w-4xl space-y-4">
-        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
           {(error as Error | null)?.message || "Could not load service types"}
         </div>
       </div>
@@ -85,10 +85,10 @@ export function ManageServiceTypesPage() {
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-medium tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
             Service types
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-sm text-foreground-secondary mt-0.5">
             Intervals, extra fields and what each service resets
           </p>
         </div>
@@ -126,7 +126,7 @@ export function ManageServiceTypesPage() {
                   onClick={() => toggle(group.zone)}
                   disabled={searching}
                   aria-expanded={!folded}
-                  className="flex w-full items-center gap-2 rounded px-1 py-1.5 text-left text-xs font-medium text-foreground hover:bg-accent/20 disabled:hover:bg-transparent"
+                  className="flex w-full items-center gap-2 rounded px-1 py-1.5 text-left text-xs font-medium text-muted-foreground hover:bg-accent/20 disabled:hover:bg-transparent"
                 >
                   {group.label}
                   <span className="font-normal text-muted-foreground tabular-nums">{group.types.length}</span>
@@ -148,11 +148,11 @@ export function ManageServiceTypesPage() {
                           <Link
                             to={`/service-types/${type.id}/edit`}
                             onClick={(e) => e.stopPropagation()}
-                            className="block truncate text-xs font-medium text-foreground focus-visible:outline-none focus-visible:underline"
+                            className="block truncate text-lg font-semibold text-foreground focus-visible:outline-none focus-visible:underline"
                           >
                             {type.name}
                           </Link>
-                          <p className="truncate text-xs text-muted-foreground font-mono">{serviceTypeSummary(type, units.distance)}</p>
+                          <p className="truncate text-sm text-foreground-secondary font-mono">{serviceTypeSummary(type, units.distance)}</p>
                         </div>
                         <div onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
@@ -180,7 +180,7 @@ export function ManageServiceTypesPage() {
                             </AlertDialogTrigger>
                             <AlertDialogContent className="text-xs">
                               <AlertDialogHeader>
-                                <AlertDialogTitle className="text-sm font-semibold">Delete "{type.name}"?</AlertDialogTitle>
+                                <AlertDialogTitle className="text-base font-medium">Delete "{type.name}"?</AlertDialogTitle>
                                 <AlertDialogDescription className="text-xs text-muted-foreground">
                                   This service type and its interval rules will be deleted. Logs that used it are kept
                                 </AlertDialogDescription>

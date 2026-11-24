@@ -115,7 +115,7 @@ function AccentPreview() {
         <div className="sidebar-nav-item">Service types</div>
       </div>
       <div className="flex-1">
-        <p className="mb-2 text-xs text-muted-foreground">Cost by month</p>
+        <p className="mb-2 text-sm text-foreground-secondary">Cost by month</p>
         <div className="flex h-16 items-end gap-2">
           {bars.map((h, i) => (
             <div
@@ -164,8 +164,8 @@ export function AppearanceSection() {
     <div className="space-y-5 rounded-lg border border-border bg-card p-5">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-foreground">Mode</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">Light, dark, or follow your computer</p>
+          <p className="text-base font-medium text-foreground">Mode</p>
+          <p className="mt-0.5 text-sm text-foreground-secondary">Light, dark, or follow your computer</p>
         </div>
         <ModeControl />
       </div>
@@ -173,8 +173,8 @@ export function AppearanceSection() {
       <div className="space-y-4 border-t border-border/60 pt-4">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-foreground">Accent</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className="text-base font-medium text-foreground">Accent</p>
+            <p className="mt-0.5 text-sm text-foreground-secondary">
               Focus ring, the main chart series and the active menu item. Currently {accentLabel?.toLowerCase()}
             </p>
           </div>
@@ -185,8 +185,8 @@ export function AppearanceSection() {
 
       <div className="flex items-center justify-between gap-4 border-t border-border/60 pt-4">
         <div>
-          <p className="text-sm font-medium text-foreground">Vehicle outline</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">Draw the garage outlines in the text colour or the accent</p>
+          <p className="text-base font-medium text-foreground">Vehicle outline</p>
+          <p className="mt-0.5 text-sm text-foreground-secondary">Draw the garage outlines in the text colour or the accent</p>
         </div>
         <SegmentedControl
           label="Vehicle outline colour"
@@ -197,8 +197,8 @@ export function AppearanceSection() {
       </div>
 
       <div className="border-t border-border/60 pt-4">
-        <p className="text-sm font-medium text-foreground">Background image</p>
-        <p className="mb-3 mt-0.5 text-xs text-muted-foreground">
+        <p className="text-base font-medium text-foreground">Background image</p>
+        <p className="mb-3 mt-0.5 text-sm text-foreground-secondary">
           Optional. Paste an embedded image (a data:image address); web links are not loaded
         </p>
         <div className="flex gap-2">
@@ -207,7 +207,7 @@ export function AppearanceSection() {
             placeholder="data:image/png;base64,..."
             value={imageUrl}
             onChange={(e) => setImageUrl(e.target.value)}
-            className="h-8 flex-1 bg-background font-mono text-xs"
+            className="h-8 flex-1 bg-background font-mono text-base"
           />
           <Button size="sm" onClick={applyImage} className="h-8 px-3 text-xs">
             Apply

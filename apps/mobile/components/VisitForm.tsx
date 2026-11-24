@@ -4,7 +4,7 @@ import { FieldError, useFieldErrors, type FieldErrorState } from "@/components/F
 import { StyleSheet, View, Alert } from "react-native";
 import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { useTheme, type Palette } from "@/src/theme";
+import { useTheme, type Palette, TEXT } from "@/src/theme";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode, useMemo, useRef } from "react";
 import { Text, TextInput } from "@/components/Themed";
@@ -173,7 +173,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
   const total = items.reduce((sum, item) => sum + (parseMoney(item.cost) ?? 0), 0);
 
   return (
-    <KeyboardAwareScrollView ref={scrollRef as never} {...form.scrollProps} bottomOffset={24}
+    <KeyboardAwareScrollView overScrollMode="never" ref={scrollRef as never} {...form.scrollProps} bottomOffset={24}
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -231,14 +231,14 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
       {/* Services */}
       <View style={styles.servicesHeader}>
         <Text style={[styles.sectionHeader, { color: colors.primary, marginTop: 0, marginBottom: 0 }]}>Services</Text>
-        <Text style={[styles.servicesTotal, { color: colors.textSecondary }]}>
+        <Text style={[styles.servicesTotal, { color: colors.textMuted }]}>
           {items.length} item{items.length !== 1 ? "s" : ""} · {units.money(total)}
         </Text>
       </View>
 
       {serviceTypes.length === 0 ? (
         <View style={[styles.emptyStBox, { borderColor: colors.border, backgroundColor: colors.card }]}>
-          <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 8 }}>No service types yet</Text>
+          <Text style={{ ...TEXT.caption, color: colors.textSecondary, marginBottom: 8 }}>No service types yet</Text>
           <Tap accessibilityRole="button" style={[styles.seedQuickBtn, { backgroundColor: colors.primary }]} onPress={handleSeedDefaults} disabled={isSeeding}>
             <Text style={styles.seedQuickBtnText}>{isSeeding ? "Restoring" : "Restore default service types"}</Text>
           </Tap>
@@ -410,38 +410,38 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
 const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 20, paddingBottom: 50 },
-  label: { fontSize: 13, fontWeight: "600", marginBottom: 6, marginTop: 16 },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
+  label: { ...TEXT.label, marginBottom: 6, marginTop: 16 },
+  input: { ...TEXT.input, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, },
   textArea: { minHeight: 70, textAlignVertical: "top" },
   pickerField: { marginTop: 4, marginBottom: 4 },
   chipScroll: { flexDirection: "row", marginTop: 4, marginBottom: 4 },
   chip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, marginRight: 8 },
   emptyStBox: { borderWidth: 1, borderRadius: 12, padding: 14, alignItems: "center" },
   seedQuickBtn: { minHeight: 48, justifyContent: "center", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
-  seedQuickBtnText: { color: colors.onPrimary, fontWeight: "600", fontSize: 13 },
+  seedQuickBtnText: { ...TEXT.label, color: colors.onPrimary, },
   servicesHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 24, marginBottom: 10 },
-  servicesTotal: { fontSize: 12, fontWeight: "600" },
+  servicesTotal: { ...TEXT.label },
   itemCard: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 12 },
   itemHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
-  itemTitle: { fontSize: 13, fontWeight: "600" },
-  removeText: { color: colors.danger, fontSize: 12, fontWeight: "600" },
+  itemTitle: { ...TEXT.label },
+  removeText: { ...TEXT.label, color: colors.danger, },
   sugBox: { borderWidth: 1, borderRadius: 12, padding: 12, marginTop: 10 },
-  sugTitle: { fontSize: 13, fontWeight: "600", marginBottom: 4 },
-  sugDesc: { fontSize: 12, lineHeight: 16, marginBottom: 10 },
+  sugTitle: { ...TEXT.label, marginBottom: 4 },
+  sugDesc: { ...TEXT.caption, marginBottom: 10 },
   sugRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   sugChip: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
-  sugChipText: { fontSize: 12 },
-  resetNoticeTitle: { fontSize: 12, marginTop: 6 },
+  sugChipText: { ...TEXT.label },
+  resetNoticeTitle: { ...TEXT.caption, marginTop: 6 },
   dateHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16, marginBottom: 6 },
   quickDateRow: { flexDirection: "row", gap: 6 },
   quickDatePill: { minHeight: 40, justifyContent: "center", borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
-  quickDateText: { fontSize: 12, fontWeight: "600" },
-  warning: { fontSize: 12, marginTop: 6 },
-  sectionHeader: { fontSize: 15, fontWeight: "600", marginTop: 12, marginBottom: 4 },
+  quickDateText: { ...TEXT.label },
+  warning: { ...TEXT.caption, marginTop: 6 },
+  sectionHeader: { ...TEXT.heading, marginTop: 12, marginBottom: 4 },
   addItemBtn: { borderWidth: 1, borderStyle: "dashed", borderRadius: 12, paddingVertical: 12, alignItems: "center" },
-  addItemText: { fontSize: 14, fontWeight: "600" },
+  addItemText: { ...TEXT.button },
   saveBtn: { marginTop: 28, borderRadius: 12, paddingVertical: 16, alignItems: "center" },
-  saveBtnText: { color: colors.onPrimary, fontSize: 16, fontWeight: "600" },
+  saveBtnText: { ...TEXT.button, color: colors.onPrimary, },
   deleteBtn: { marginTop: 12, borderRadius: 12, paddingVertical: 14, alignItems: "center", backgroundColor: colors.dangerBg, borderWidth: 1, borderColor: colors.border },
-  deleteBtnText: { color: colors.danger, fontSize: 14, fontWeight: "600" },
+  deleteBtnText: { ...TEXT.button, color: colors.danger, },
 });

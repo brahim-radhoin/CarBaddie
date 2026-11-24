@@ -10,5 +10,6 @@ export const rowMotion = {
   initial: { opacity: 0 },
   animate: { opacity: 1 },
   exit: { opacity: 0, transition: { duration: 0.12, ease: IN_CURVE } },
-  transition: { type: "spring", stiffness: 420, damping: 38, opacity: { duration: 0.18, ease: OUT_CURVE } },
+  // Apple's smooth spring (duration and bounce, no overshoot), as on the phone (appleSpring there).
+  transition: { type: "spring", visualDuration: 0.4, bounce: 0, opacity: { duration: 0.18, ease: OUT_CURVE } },
 } as const;

@@ -8,7 +8,7 @@ import { Toggle } from "@/components/Toggle";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { FuelPrices } from "@/components/FuelPrices";
 import { Tap } from "@/components/Tap";
-import { useTheme, type Palette } from "@/src/theme";
+import { useTheme, type Palette, TEXT } from "@/src/theme";
 import { Text } from "@/components/Themed";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -328,7 +328,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView
+    <ScrollView overScrollMode="never"
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
@@ -349,7 +349,7 @@ export default function SettingsScreen() {
 
       {/* SECTION 1: CLOUD SYNC */}
       <View style={styles.sectionGroup}>
-        <Text style={[styles.groupHeader, { color: colors.textSecondary }]}>Sync</Text>
+        <Text style={[styles.groupHeader, { color: colors.textMuted }]}>Sync</Text>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.cardHeaderRow}>
             <View style={{ flex: 1 }}>
@@ -408,7 +408,7 @@ export default function SettingsScreen() {
               <View style={[styles.switchRow, { borderTopColor: colors.border }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.switchTitle, { color: colors.text }]}>Automatic sync</Text>
-                  <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                  <Text style={[styles.switchDesc, { color: colors.textSecondary }]}>
                     Syncs changes automatically when you add logs or open the app.
                   </Text>
                 </View>
@@ -457,7 +457,7 @@ export default function SettingsScreen() {
                   </View>
                 )}
               </Tap>
-              <Text style={[styles.googleSignInHint, { color: colors.textMuted }]}>
+              <Text style={[styles.googleSignInHint, { color: colors.textSecondary }]}>
                 Sign in to sync your garage between devices through your personal Google Drive.
               </Text>
 
@@ -468,23 +468,23 @@ export default function SettingsScreen() {
 
       {/* SECTION 2: GARAGE TELEMETRY & PREFERENCES */}
       <View style={styles.sectionGroup}>
-        <Text style={[styles.groupHeader, { color: colors.textSecondary }]}>Preferences</Text>
+        <Text style={[styles.groupHeader, { color: colors.textMuted }]}>Preferences</Text>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {/* Stats Bar */}
           <View style={styles.kpiContainer}>
             <View style={styles.kpiItem}>
-              <Text style={[styles.kpiVal, { color: colors.text }]}>{vehicles.length}</Text>
               <Text style={[styles.kpiLbl, { color: colors.textMuted }]}>Vehicles</Text>
+              <Text style={[styles.kpiVal, { color: colors.text }]}>{vehicles.length}</Text>
             </View>
             <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
             <View style={styles.kpiItem}>
-              <Text style={[styles.kpiVal, { color: colors.text }]}>{totalLogsCount}</Text>
               <Text style={[styles.kpiLbl, { color: colors.textMuted }]}>Service logs</Text>
+              <Text style={[styles.kpiVal, { color: colors.text }]}>{totalLogsCount}</Text>
             </View>
             <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
             <View style={styles.kpiItem}>
-              <Text style={[styles.kpiVal, { color: colors.text }]}>{serviceTypes.length}</Text>
               <Text style={[styles.kpiLbl, { color: colors.textMuted }]}>Service types</Text>
+              <Text style={[styles.kpiVal, { color: colors.text }]}>{serviceTypes.length}</Text>
             </View>
           </View>
 
@@ -492,7 +492,7 @@ export default function SettingsScreen() {
           <View style={[styles.prefRow, { borderTopColor: colors.border }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.prefLabel, { color: colors.text }]}>Distance units</Text>
-              <Text style={[styles.prefDesc, { color: colors.textMuted }]}>
+              <Text style={[styles.prefDesc, { color: colors.textSecondary }]}>
                 Stored in km; switching converts what you see
               </Text>
             </View>
@@ -509,7 +509,7 @@ export default function SettingsScreen() {
           {/* Fuel volume (and with it, how consumption reads) */}
           <View style={[styles.prefRow, { borderTopColor: colors.border, flexDirection: "column", alignItems: "stretch" }]}>
             <Text style={[styles.prefLabel, { color: colors.text }]}>Fuel volume</Text>
-            <Text style={[styles.prefDesc, { color: colors.textMuted }]}>
+            <Text style={[styles.prefDesc, { color: colors.textSecondary }]}>
               Fill-ups and consumption: litres give L/100 km, gallons give mpg
             </Text>
             <SegmentedTabs
@@ -525,7 +525,7 @@ export default function SettingsScreen() {
           {/* Fuel prices: one per fuel type, shared by every vehicle on it */}
           <View style={[styles.prefRow, { borderTopColor: colors.border, flexDirection: "column", alignItems: "stretch" }]}>
             <Text style={[styles.prefLabel, { color: colors.text }]}>Fuel prices</Text>
-            <Text style={[styles.prefDesc, { color: colors.textMuted, marginBottom: 6 }]}>
+            <Text style={[styles.prefDesc, { color: colors.textSecondary, marginBottom: 6 }]}>
               Fill-ups start from the price of the vehicle's fuel type; changing it there updates it here
             </Text>
             <FuelPrices />
@@ -534,7 +534,7 @@ export default function SettingsScreen() {
           {/* Currency */}
           <View style={[styles.prefRow, { borderTopColor: colors.border, flexDirection: "column", alignItems: "stretch" }]}>
             <Text style={[styles.prefLabel, { color: colors.text }]}>Currency</Text>
-            <Text style={[styles.prefDesc, { color: colors.textMuted }]}>
+            <Text style={[styles.prefDesc, { color: colors.textSecondary }]}>
               All costs are shown in it; changing it doesn't convert amounts
             </Text>
             <View style={styles.currencyGrid} accessibilityRole="radiogroup">
@@ -550,7 +550,7 @@ export default function SettingsScreen() {
                     onPress={() => setPreference({ key: "currency", value: code })}
                     activeOpacity={0.7}
                   >
-                    <Text style={{ color: active ? colors.onPrimary : colors.text, fontSize: 14, fontWeight: "600" }}>{code}</Text>
+                    <Text style={{ ...TEXT.button, color: active ? colors.onPrimary : colors.text, }}>{code}</Text>
                   </Tap>
                 );
               })}
@@ -561,7 +561,7 @@ export default function SettingsScreen() {
           <View style={[styles.prefRow, { borderTopColor: colors.border }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.prefLabel, { color: colors.text }]}>Maintenance reminders</Text>
-              <Text style={[styles.prefDesc, { color: colors.textMuted }]}>
+              <Text style={[styles.prefDesc, { color: colors.textSecondary }]}>
                 A notification when a service is due soon or overdue
               </Text>
             </View>
@@ -576,13 +576,13 @@ export default function SettingsScreen() {
 
       {/* SECTION: APPEARANCE */}
       <View style={styles.sectionGroup}>
-        <Text style={[styles.groupHeader, { color: colors.textSecondary }]} accessibilityRole="header">Appearance</Text>
+        <Text style={[styles.groupHeader, { color: colors.textMuted }]} accessibilityRole="header">Appearance</Text>
         <AppearanceCard />
       </View>
 
       {/* SECTION 3: DATA MANAGEMENT */}
       <View style={styles.sectionGroup}>
-        <Text style={[styles.groupHeader, { color: colors.textSecondary }]}>Data and backup</Text>
+        <Text style={[styles.groupHeader, { color: colors.textMuted }]}>Data and backup</Text>
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, padding: 0 }]}>
           <Tap accessibilityRole="button"
             style={[styles.menuRow, { borderBottomColor: colors.border }]}
@@ -592,7 +592,7 @@ export default function SettingsScreen() {
           >
             <View style={{ flex: 1 }}>
               <Text style={[styles.menuRowTitle, { color: colors.text }]}>Export backup (JSON)</Text>
-              <Text style={[styles.menuRowDesc, { color: colors.textMuted }]}>
+              <Text style={[styles.menuRowDesc, { color: colors.textSecondary }]}>
                 Save or share all your vehicles and their history as a file
               </Text>
             </View>
@@ -611,7 +611,7 @@ export default function SettingsScreen() {
           >
             <View style={{ flex: 1 }}>
               <Text style={[styles.menuRowTitle, { color: colors.text }]}>Import from backup file</Text>
-              <Text style={[styles.menuRowDesc, { color: colors.textMuted }]}>
+              <Text style={[styles.menuRowDesc, { color: colors.textSecondary }]}>
                 Restore vehicles, logs and service types from a Car Buddy backup; you see what it adds before anything changes
               </Text>
             </View>
@@ -630,7 +630,7 @@ export default function SettingsScreen() {
           >
             <View style={{ flex: 1 }}>
               <Text style={[styles.menuRowTitle, { color: colors.text }]}>Restore default service types</Text>
-              <Text style={[styles.menuRowDesc, { color: colors.textMuted }]}>
+              <Text style={[styles.menuRowDesc, { color: colors.textSecondary }]}>
                 Brings back built-in service types you deleted; yours stay as they are
               </Text>
             </View>
@@ -650,7 +650,7 @@ export default function SettingsScreen() {
           <View style={styles.wipeRow}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.wipeTitle, { color: colors.danger }]}>Wipe garage database</Text>
-              <Text style={[styles.wipeDesc, { color: colors.textMuted }]}>
+              <Text style={[styles.wipeDesc, { color: colors.textSecondary }]}>
                 Permanently delete all vehicles, logs, and interval overrides on this device.
               </Text>
             </View>
@@ -697,21 +697,16 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   },
   brandMeta: { flex: 1 },
   brandTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    letterSpacing: -0.3,
+    ...TEXT.title, letterSpacing: -0.3,
   },
   brandSubtitle: {
-    fontSize: 12,
-    marginTop: 2,
+    ...TEXT.caption, marginTop: 2,
   },
   sectionGroup: {
     marginBottom: 20,
   },
   groupHeader: {
-    fontSize: 12,
-    fontWeight: "600",
-    marginBottom: 8,
+    ...TEXT.label, marginBottom: 8,
     paddingHorizontal: 4,
   },
   card: {
@@ -726,24 +721,16 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     marginBottom: 6,
   },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 3,
+    ...TEXT.heading, marginBottom: 3,
   },
-  cardDesc: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
+  cardDesc: { ...TEXT.caption },
   statusBadge: {
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
     marginLeft: 8,
   },
-  statusBadgeText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
+  statusBadgeText: { ...TEXT.label },
   connectedBox: {
     marginTop: 8,
   },
@@ -762,17 +749,11 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     justifyContent: "center",
   },
   googleG: {
-    color: "#ffffff",
-    fontWeight: "600",
-    fontSize: 14,
-  },
-  accountEmail: {
-    fontSize: 14,
-    fontWeight: "600",
-  },
+    ...TEXT.button, color: "#ffffff",
+    },
+  accountEmail: { ...TEXT.body },
   accountMeta: {
-    fontSize: 12,
-    marginTop: 2,
+    ...TEXT.label, marginTop: 2,
   },
   problemRow: {
     flexDirection: "row",
@@ -790,23 +771,17 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     marginTop: 5,
   },
   problemText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
-  },
+    ...TEXT.caption, flex: 1,
+    },
   switchRow: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  switchTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
+  switchTitle: { ...TEXT.body },
   switchDesc: {
-    fontSize: 12,
-    marginTop: 2,
+    ...TEXT.caption, marginTop: 2,
     maxWidth: 240,
   },
   cloudActionRow: {
@@ -823,19 +798,15 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     justifyContent: "center",
   },
   primaryActionText: {
-    color: colors.onPrimary,
-    fontSize: 13,
-    fontWeight: "600",
-  },
+    ...TEXT.button, color: colors.onPrimary,
+    },
   ghostActionBtn: {
     paddingVertical: 10,
     paddingHorizontal: 12,
   },
   ghostActionText: {
-    color: colors.danger,
-    fontSize: 13,
-    fontWeight: "600",
-  },
+    ...TEXT.button, color: colors.danger,
+    },
   googleSignInBtn: {
     backgroundColor: "#ffffff",
     borderWidth: 1,
@@ -854,16 +825,12 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     gap: 10,
   },
   googleSignInText: {
-    color: "#1f2937",
-    fontSize: 14,
-    fontWeight: "600",
-  },
+    ...TEXT.button, color: "#1f2937",
+    },
   googleSignInHint: {
-    fontSize: 12,
-    marginTop: 8,
+    ...TEXT.caption, marginTop: 8,
     textAlign: "center",
-    lineHeight: 15,
-  },
+    },
   kpiContainer: {
     flexDirection: "row",
     justifyContent: "space-around",
@@ -874,15 +841,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     alignItems: "center",
     flex: 1,
   },
-  kpiVal: {
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  kpiLbl: {
-    fontSize: 12,
-    marginTop: 2,
-    fontWeight: "600",
-  },
+  kpiVal: { ...TEXT.title },
+  kpiLbl: { ...TEXT.label, marginBottom: 2 },
   kpiDivider: {
     width: StyleSheet.hairlineWidth,
     height: 28,
@@ -894,13 +854,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     marginTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  prefLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
+  prefLabel: { ...TEXT.body },
   prefDesc: {
-    fontSize: 12,
-    marginTop: 2,
+    ...TEXT.caption, marginTop: 2,
   },
   currencyGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
   currencyPill: { minWidth: 64, minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
@@ -924,32 +880,22 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingHorizontal: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  menuRowTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
+  menuRowTitle: { ...TEXT.body },
   menuRowDesc: {
-    fontSize: 12,
-    marginTop: 2,
+    ...TEXT.caption, marginTop: 2,
   },
   menuRowArrow: {
-    fontSize: 20,
-    marginLeft: 8,
+    ...TEXT.title, fontWeight: "400", marginLeft: 8,
   },
   wipeRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-  wipeTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
+  wipeTitle: { ...TEXT.body },
   wipeDesc: {
-    fontSize: 12,
-    marginTop: 2,
-    lineHeight: 15,
-  },
+    ...TEXT.caption, marginTop: 2,
+    },
   wipeBtn: {
     borderRadius: 8,
     borderWidth: 1,
@@ -957,15 +903,11 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingVertical: 8,
   },
   wipeBtnText: {
-    color: colors.background,
-    fontSize: 12,
-    fontWeight: "600",
-  },
+    ...TEXT.label, color: colors.background,
+    },
   footerInfo: {
     marginTop: 16,
     alignItems: "center",
   },
-  footerText: {
-    fontSize: 12,
-  },
+  footerText: { ...TEXT.label },
 });

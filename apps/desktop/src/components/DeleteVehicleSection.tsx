@@ -37,13 +37,13 @@ export function DeleteVehicleSection({ vehicleId, vehicleName }: DeleteVehicleSe
         <h3 className="text-sm font-medium text-destructive">
           Delete vehicle
         </h3>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <p className="text-sm text-foreground-secondary mt-0.5">
           Remove {vehicleName} and everything logged for it: visits, interval overrides and odometer readings. This cannot be undone.
         </p>
       </div>
 
       {isError && (
-        <div className="rounded border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+        <div className="rounded border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {(error as Error | null)?.message || "An error occurred during deletion."}
         </div>
       )}
@@ -58,7 +58,7 @@ export function DeleteVehicleSection({ vehicleId, vehicleName }: DeleteVehicleSe
           </AlertDialogTrigger>
           <AlertDialogContent className="text-xs">
             <AlertDialogHeader>
-              <AlertDialogTitle className="text-sm font-semibold">Delete {vehicleName}?</AlertDialogTitle>
+              <AlertDialogTitle className="text-base font-medium">Delete {vehicleName}?</AlertDialogTitle>
               <AlertDialogDescription className="text-xs text-muted-foreground">
                 This action is irreversible. All maintenance history, custom field entries, and interval schedules will be destroyed.
               </AlertDialogDescription>

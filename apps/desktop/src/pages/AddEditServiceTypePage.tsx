@@ -42,7 +42,7 @@ function ServiceTypeCheckboxList({
   return (
     <div className="space-y-1.5 border border-border rounded p-3 bg-background max-h-48 overflow-y-auto">
       {filtered.length === 0 && (
-        <p className="text-xs text-muted-foreground">No other service types yet</p>
+        <p className="text-sm text-foreground-secondary">No other service types yet</p>
       )}
       {filtered.map((st) => (
         <label key={st.id} className="flex items-center gap-2 cursor-pointer text-xs">
@@ -196,7 +196,7 @@ export function AddEditServiceTypePage() {
   if (isQueryError) {
     return (
       <div className="max-w-3xl space-y-4">
-        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
           {(queryError as Error | null)?.message || "Could not load the service type."}
         </div>
       </div>
@@ -216,16 +216,16 @@ export function AddEditServiceTypePage() {
       </div>
 
       <div>
-        <h1 className="text-xl font-medium tracking-tight text-foreground">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
           {isEditMode ? `Edit ${name}` : "Create service type"}
         </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <p className="text-sm text-foreground-secondary mt-0.5">
           Default intervals, the part of the vehicle, co-service suggestions, resets and custom fields
         </p>
       </div>
 
       {mutationError && (
-        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
           {(mutationError as Error | null)?.message || "An error occurred."}
         </div>
       )}
@@ -234,7 +234,7 @@ export function AddEditServiceTypePage() {
         <div className="rounded-lg border border-border bg-card p-5 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="name" className="text-xs font-medium text-foreground">
+              <Label htmlFor="name" className="text-base font-medium text-foreground">
                 Name <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -244,17 +244,17 @@ export function AddEditServiceTypePage() {
                 onChange={(e) => setName(e.target.value)}
                 required
                 maxLength={80}
-                className="h-8 text-xs bg-background"
+                className="h-8 text-base bg-background"
               />
             </div>
 
             {/* Where it sits on the vehicle: its group in lists and its spot on the garage outline */}
             <div className="space-y-1.5">
-              <Label htmlFor="zone" className="text-xs font-medium text-foreground">
+              <Label htmlFor="zone" className="text-base font-medium text-foreground">
                 Part of the vehicle
               </Label>
               <Select value={zone} onValueChange={setPickedZone}>
-                <SelectTrigger id="zone" className="h-8 text-xs bg-background">
+                <SelectTrigger id="zone" className="h-8 text-base bg-background">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -265,14 +265,14 @@ export function AddEditServiceTypePage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Groups it in lists and marks that part on the garage outline</p>
+              <p className="text-sm text-foreground-secondary">Groups it in lists and marks that part on the garage outline</p>
             </div>
           </div>
 
           {/* Recommended Intervals */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="recommendedIntervalKm" className="text-xs font-medium text-foreground">
+              <Label htmlFor="recommendedIntervalKm" className="text-base font-medium text-foreground">
                 Default Interval ({units.unit})
               </Label>
               <Input
@@ -282,12 +282,12 @@ export function AddEditServiceTypePage() {
                 value={recommendedIntervalKm}
                 onChange={(e) => setRecommendedIntervalKm(e.target.value)}
                 min="0"
-                className="h-8 text-xs font-mono bg-background"
+                className="h-8 text-base font-mono bg-background"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="recommendedIntervalDays" className="text-xs font-medium text-foreground">
+              <Label htmlFor="recommendedIntervalDays" className="text-base font-medium text-foreground">
                 Default Interval (days)
               </Label>
               <Input
@@ -297,7 +297,7 @@ export function AddEditServiceTypePage() {
                 value={recommendedIntervalDays}
                 onChange={(e) => setRecommendedIntervalDays(e.target.value)}
                 min="0"
-                className="h-8 text-xs font-mono bg-background"
+                className="h-8 text-base font-mono bg-background"
               />
             </div>
           </div>
@@ -305,10 +305,10 @@ export function AddEditServiceTypePage() {
           {/* Inter-Service Relationships */}
           <div className="pt-3 border-t border-border space-y-4">
             <div>
-              <Label className="text-xs font-medium text-foreground">
+              <Label className="text-base font-medium text-foreground">
                 Resets these too
               </Label>
-              <p className="text-xs text-muted-foreground mt-0.5 mb-2">
+              <p className="text-sm text-foreground-secondary mt-0.5 mb-2">
                 Logging this service also restarts the countdown for these service types
               </p>
               <ServiceTypeCheckboxList
@@ -320,10 +320,10 @@ export function AddEditServiceTypePage() {
             </div>
 
             <div>
-              <Label className="text-xs font-medium text-foreground">
+              <Label className="text-base font-medium text-foreground">
                 Suggested with this service
               </Label>
-              <p className="text-xs text-muted-foreground mt-0.5 mb-2">
+              <p className="text-sm text-foreground-secondary mt-0.5 mb-2">
                 Offered as extra items of the visit when this service is logged
               </p>
               <ServiceTypeCheckboxList
@@ -339,8 +339,8 @@ export function AddEditServiceTypePage() {
           <div className="pt-3 border-t border-border space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <Label className="text-xs font-medium text-foreground">Custom fields</Label>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <Label className="text-base font-medium text-foreground">Custom fields</Label>
+                <p className="text-sm text-foreground-secondary mt-0.5">
                   Extra parameters recorded during service (viscosity, brand, tire pressure, etc.)
                 </p>
               </div>

@@ -110,10 +110,10 @@ export function SettingsPage() {
 
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-medium tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
             Settings
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-sm text-foreground-secondary mt-0.5">
             Sync, preferences, appearance and backup
           </p>
         </div>
@@ -132,10 +132,10 @@ export function SettingsPage() {
       <div className="rounded-lg border border-border bg-card p-5 space-y-5">
         {/* KPI Stats */}
         <div>
-          <h3 className="text-sm font-medium text-foreground mb-1">
+          <h3 className="text-lg font-semibold text-foreground mb-1">
             Totals
           </h3>
-          <p className="text-xs text-muted-foreground mb-4">
+          <p className="text-sm text-foreground-secondary mb-4">
             Stored on this computer
           </p>
           <div className="grid grid-cols-3 gap-4 text-center">
@@ -152,10 +152,10 @@ export function SettingsPage() {
         {/* Distance Units */}
         <div className="flex items-center justify-between pt-4 border-t border-border/60">
           <div>
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-base font-medium text-foreground">
               Distance units
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-foreground-secondary mt-0.5">
               Odometer and intervals; stored in km, so switching converts what you see
             </p>
           </div>
@@ -172,10 +172,10 @@ export function SettingsPage() {
         {/* Fuel volume (and with it, how consumption reads) */}
         <div className="flex items-center justify-between pt-4 border-t border-border/60">
           <div>
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-base font-medium text-foreground">
               Fuel volume
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-foreground-secondary mt-0.5">
               Fill-ups and consumption: litres give L/100 km, gallons give mpg
             </p>
           </div>
@@ -188,8 +188,8 @@ export function SettingsPage() {
 
         {/* Fuel prices: one per fuel type, shared by every vehicle on it */}
         <div className="pt-4 border-t border-border/60">
-          <p className="text-sm font-medium text-foreground">Fuel prices</p>
-          <p className="text-xs text-muted-foreground mt-0.5 mb-1">
+          <p className="text-base font-medium text-foreground">Fuel prices</p>
+          <p className="text-sm text-foreground-secondary mt-0.5 mb-1">
             Fill-ups start from the price of the vehicle's fuel type; changing it there updates it here
           </p>
           <FuelPrices />
@@ -198,10 +198,10 @@ export function SettingsPage() {
         {/* Currency */}
         <div className="flex items-center justify-between pt-4 border-t border-border/60">
           <div>
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-base font-medium text-foreground">
               Currency
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-foreground-secondary mt-0.5">
               All costs are shown in it; changing it doesn't convert amounts
             </p>
           </div>
@@ -222,10 +222,10 @@ export function SettingsPage() {
         {/* Maintenance reminders (this device only) */}
         <div className="flex items-center justify-between pt-4 border-t border-border/60">
           <div>
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-base font-medium text-foreground">
               Maintenance reminders
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-foreground-secondary mt-0.5">
               A notification on this computer when a service is due soon or overdue
             </p>
           </div>
@@ -257,10 +257,10 @@ export function SettingsPage() {
         >
           <Download className="h-4 w-4 text-muted-foreground flex-shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-base font-medium text-foreground">
               Export backup (JSON)
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-foreground-secondary mt-0.5">
               Save all your vehicles and their history as a file
             </p>
           </div>
@@ -286,7 +286,7 @@ export function SettingsPage() {
             <p className="text-sm font-medium text-destructive">
               Wipe garage database
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-foreground-secondary mt-0.5">
               Permanently delete all vehicles, maintenance logs, and interval
               overrides. This cannot be undone.
             </p>
@@ -347,7 +347,7 @@ function SectionHeader({
 }) {
   return (
     <p
-      className={`text-xs font-semibold px-1 ${
+      className={`text-xs font-medium px-1 ${
         variant === "destructive" ? "text-destructive" : "text-primary"
       }`}
     >
@@ -369,7 +369,7 @@ function KpiCard({
     <div className="p-3 rounded-md bg-secondary/40 border border-border/60">
       <Icon className="h-4 w-4 mx-auto mb-1 text-muted-foreground" />
       <p className="text-lg font-semibold text-foreground font-mono">{value}</p>
-      <p className="text-xs text-muted-foreground font-medium">{label}</p>
+      <p className="text-sm text-foreground-secondary font-medium">{label}</p>
     </div>
   );
 }
@@ -396,7 +396,7 @@ function PillSelector({
             role="radio"
             aria-checked={active}
             onClick={() => onSelect(opt.value)}
-            className={`relative px-3 py-1 rounded-md text-xs font-semibold transition-colors duration-200 cursor-pointer ${
+            className={`relative px-3 py-1 rounded-md text-xs font-medium transition-colors duration-200 cursor-pointer ${
               active ? "text-primary-foreground" : "text-foreground hover:bg-secondary/60"
             }`}
           >

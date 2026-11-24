@@ -49,7 +49,7 @@ function Chip({ label, onClick }: { label: string; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="h-8 rounded-md border border-border bg-secondary/60 px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="h-8 rounded-md border border-border bg-secondary/60 px-3 text-base font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {label}
     </button>
@@ -93,13 +93,13 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
           <h3 className="truncate text-lg font-semibold text-foreground">
             {vehicle.make} {vehicle.model}
           </h3>
-          <p className="text-xs text-muted-foreground">{[vehicle.year, label].filter(Boolean).join(" · ")}</p>
+          <p className="text-sm text-foreground-secondary">{[vehicle.year, label].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="text-right">
-          <p className="text-base font-semibold tabular-nums text-foreground">
+          <p className="text-base font-medium tabular-nums text-foreground">
             {vehicle.current_mileage != null ? units.toDisplay(vehicle.current_mileage).toLocaleString() : "—"}
           </p>
-          <p className="text-xs text-muted-foreground">{units.unit}</p>
+          <p className="text-sm text-foreground-secondary">{units.unit}</p>
         </div>
       </button>
       <StarButton vehicle={vehicle} className="-mr-1.5 -mt-1" />
@@ -109,7 +109,7 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
 
       <div className="flex items-center gap-2 py-1">
         <StatusDot status={dueDot(due)} />
-        <span className="text-sm font-medium text-foreground-secondary">{summariseStatuses(items)}</span>
+        <span className="text-base font-medium text-foreground-secondary">{summariseStatuses(items)}</span>
       </div>
 
       <ul>
@@ -121,7 +121,7 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
               className="flex min-h-10 w-full items-center gap-2.5 rounded-md text-left hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <StatusDot status={item.status === "Overdue" ? "overdue" : "soon"} />
-              <span className="truncate text-sm font-medium text-foreground">{item.serviceTypeName}</span>
+              <span className="truncate text-base font-medium text-foreground">{item.serviceTypeName}</span>
               <span className="ml-auto shrink-0 text-xs text-muted-foreground">{item.message}</span>
             </button>
           </li>
@@ -129,12 +129,12 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
       </ul>
       {due.length < 3 && upNext.length > 0 && (
         <>
-          <p className="mt-2 text-xs font-semibold text-muted-foreground">Coming up</p>
+          <p className="mt-2 text-sm font-medium text-foreground-secondary">Coming up</p>
           <ul>
             {upNext.slice(0, 3 - due.length).map((item) => (
               <li key={item.serviceTypeId} className="flex min-h-10 items-center gap-2.5">
                 <StatusDot status="ok" />
-                <span className="truncate text-sm font-medium text-foreground">{item.serviceTypeName}</span>
+                <span className="truncate text-base font-medium text-foreground">{item.serviceTypeName}</span>
                 <span className="ml-auto shrink-0 text-xs text-muted-foreground">{item.message.replace(/^Next due /, "")}</span>
               </li>
             ))}
@@ -145,7 +145,7 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
         <button
           type="button"
           onClick={() => onParts({ vehicle, zone: "due" })}
-          className="min-h-10 self-start pl-4 text-xs font-semibold text-brand-accent hover:underline"
+          className="min-h-10 self-start pl-4 text-xs font-medium text-brand-accent hover:underline"
         >
           All {due.length} due
         </button>
@@ -156,11 +156,11 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
       </div>
 
       {visits.length === 0 && due.length === 0 && upNext.length === 0 && (
-        <p className="mt-3 text-sm text-muted-foreground">Log a visit and Car Buddy works out what is due and when</p>
+        <p className="mt-3 text-sm text-foreground-secondary">Log a visit and Car Buddy works out what is due and when</p>
       )}
       {visits.length > 0 && (
         <>
-          <p className="mt-3 text-xs font-semibold text-muted-foreground">Recent visits</p>
+          <p className="mt-3 text-sm font-medium text-foreground-secondary">Recent visits</p>
           <ul>
             {visits.slice(0, 2).map((visit) => (
               <li key={visit.id}>
@@ -172,7 +172,7 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
                   className="flex min-h-10 w-full items-center gap-2.5 rounded-md text-left hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">{formatISO(visit.date)}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                  <span className="min-w-0 flex-1 truncate text-base font-medium text-foreground">
                     {visit.items.map((i) => i.service_type?.name ?? "Service").join(" + ") || "Service"}
                   </span>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{units.money(visit.total_cost_cents)}</span>
@@ -201,7 +201,7 @@ export function EmptyGarage({ onAdd }: { onAdd: () => void }) {
     <div className="mx-auto max-w-md rounded-xl border border-border bg-card p-6 text-center">
       <VehicleOutline bodyType="car" zones={none} dashed />
       <h3 className="mt-3 text-lg font-semibold text-foreground">Add your first vehicle</h3>
-      <p className="mt-1 text-sm text-muted-foreground">Pick its type and your garage gets a matching outline that shows what is due</p>
+      <p className="mt-1 text-sm text-foreground-secondary">Pick its type and your garage gets a matching outline that shows what is due</p>
       <Button className="mt-4 h-9 gap-1.5 text-xs font-medium" onClick={onAdd}>
         <Plus className="h-3.5 w-3.5" />
         Add vehicle
@@ -321,7 +321,7 @@ function ReorderRow({
       >
         <GripVertical className="h-4 w-4" />
       </button>
-      <span className="min-w-0 flex-1 truncate text-sm text-foreground">{name}</span>
+      <span className="min-w-0 flex-1 truncate text-base text-foreground">{name}</span>
       <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Move ${name} earlier`} disabled={first} onClick={() => onMove(vehicle.id, -1)}>
         <ArrowUp className="h-4 w-4" />
       </Button>
@@ -388,15 +388,15 @@ function PartsSheetBody({ target, onClose }: { target: PartsTarget; onClose: () 
 
   const serviceRows = (list: Pick<ZoneService, "serviceTypeId" | "name" | "status" | "message">[]) =>
     list.length === 0 ? (
-      <p className="py-6 text-center text-sm text-muted-foreground">No service types here yet</p>
+      <p className="py-6 text-center text-sm text-foreground-secondary">No service types here yet</p>
     ) : (
       <ul className="divide-y divide-border">
         {list.map((s) => (
           <li key={s.serviceTypeId} className="flex min-h-14 items-center gap-3 py-2">
             <StatusDot status={serviceDot(s.status)} />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-foreground">{s.name}</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-base font-medium text-foreground">{s.name}</p>
+              <p className="text-sm text-foreground-secondary">
                 {s.status === "NeverDone" || s.status === "NoInterval" ? STATUS_LABEL[s.status] : `${STATUS_LABEL[s.status]} · ${s.message}`}
               </p>
             </div>
@@ -419,12 +419,12 @@ function PartsSheetBody({ target, onClose }: { target: PartsTarget; onClose: () 
           <li key={z} className="py-2.5">
             <div className="flex items-center gap-3">
               <StatusDot status={zoneStatus(groups[z])} />
-              <span className="text-sm font-medium text-foreground">
+              <span className="text-base font-medium text-foreground">
                 {((art.labels as Record<string, string>)[z] ?? ZONE_LABEL[z]) + ` (${groups[z].length})`}
               </span>
             </div>
             {groups[z].map((s) => (
-              <p key={s.serviceTypeId} className="py-1 pl-5 text-xs text-muted-foreground">
+              <p key={s.serviceTypeId} className="py-1 pl-5 text-sm text-foreground-secondary">
                 {s.name} · {STATUS_LABEL[s.status]}
               </p>
             ))}

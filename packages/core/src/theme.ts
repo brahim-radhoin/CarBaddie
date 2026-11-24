@@ -115,3 +115,31 @@ export function accentColor(id: AccentId, scheme: ColorScheme): string {
   const found = ACCENTS.find((a) => a.id === id) ?? ACCENTS[0];
   return found[scheme];
 }
+
+// Type: five styles and nothing else, on both apps (Apple's HIG: hierarchy from size, weight and colour,
+// with few styles). Semi-bold (600) only where the eye should land first: titles, a row's name, big
+// figures. Three ink levels: `text` for what is read first, `textSecondary` for the explanation under it
+// (caption), `textMuted` for labels and metadata. Mobile reads this (apps/mobile/src/theme.ts `type`);
+// desktop maps it onto Tailwind's sizes in index.css, and test/type.test.ts keeps both apps on the scale.
+export type TypeRole = "title" | "heading" | "body" | "caption" | "label";
+
+export interface TypeStyle {
+  size: number;
+  weight: 400 | 500 | 600;
+  lineHeight: number;
+}
+
+export const TYPE: Record<TypeRole, TypeStyle> = {
+  /** Screen and card titles, big figures. */
+  title: { size: 20, weight: 600, lineHeight: 26 },
+  /** Section headings and the name of a row. */
+  heading: { size: 17, weight: 600, lineHeight: 22 },
+  /** What you read: values, list text, inputs, buttons (buttons at 500). */
+  body: { size: 15, weight: 400, lineHeight: 21 },
+  /** The explanation under something, in textSecondary. */
+  caption: { size: 13, weight: 400, lineHeight: 18 },
+  /** Field labels, units and metadata, in textMuted. */
+  label: { size: 12, weight: 500, lineHeight: 16 },
+};
+
+export const TYPE_SIZES: readonly number[] = [...new Set(Object.values(TYPE).map((t) => t.size))].sort((a, b) => a - b);

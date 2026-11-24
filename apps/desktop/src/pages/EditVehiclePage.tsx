@@ -51,7 +51,7 @@ export function EditVehiclePage() {
   if (isError || !vehicle) {
     return (
       <div className="max-w-2xl space-y-4">
-        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
           Error loading vehicle: {(queryError as any)?.message || "Vehicle not found"}
         </div>
       </div>
@@ -77,16 +77,16 @@ export function EditVehiclePage() {
       </div>
 
       <div>
-        <h1 className="text-xl font-medium tracking-tight text-foreground">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
           Edit vehicle
         </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <p className="text-sm text-foreground-secondary mt-0.5">
           Make, model, year, type and starting odometer
         </p>
       </div>
 
       {mutationError && !Object.keys(backendErrors).length && (
-        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
           {(mutationError as any).response?.data?.detail || (mutationError as any).message}
         </div>
       )}

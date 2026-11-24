@@ -78,7 +78,8 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   Status colours (`danger`, `warn`, `ok`) carry meaning only.
 - Vehicle views: both apps have Overview, Costs and Activity (desktop tabs Overview, Costs, Fuel, Activity; mobile
   tabs Overview, Activity, Costs, Fuel a screen). Overview is one list of what is due and every service type that
-  matters to the vehicle (core `overviewRows`, `maintenance/overview.ts`): filters All, Due, Done before, Never done
+  matters to the vehicle (core `overviewRows`, `maintenance/overview.ts`): filter chips (`FilterChips`, both apps;
+  lighter than the tabs above) All, Due, Done before (the default), Never done
   and a sort Due soonest, Name, Last done, Most spent; due rows offer "Log this service". Costs opens with the year
   in review (core `summariseYear` / `changeFromLastYear`, `maintenance/year.ts`; a year switcher, Total spent and Fuel
   spent against the year before, visits, distance, maintenance per 1,000, average consumption, most spent on).
@@ -101,8 +102,18 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   `data-outline` → `--outline`), mobile in app_settings (`appearance.*`, `APPEARANCE_SETTING_KEYS`). "Loop the
   garage deck" is phone-only (the desktop deck is a grid). Syncing the accent between devices would mean a new
   synced preference (core types, backup schema, sync upgrade).
-- Type: weights 400 to 600, nothing under 12px, tabular figures for numbers. Touch targets 48dp on mobile.
-- Motion (same feel on both apps): pressed things give under the finger (shrink fast to 0.95, spring back) and
+- Type: five styles and nothing else (core `TYPE`, `theme.ts`): title 20/600 (screen and card titles, big figures),
+  heading 17/600 (section headings, a row's name), body 15/400 (values, list text, inputs; buttons, tabs and chips at
+  500), caption 13/400 in textSecondary (the explanation under something), label 12/500 in textMuted (field labels,
+  units, metadata, quiet group headers). Semi-bold only where the eye should land first. Labels sit above their
+  values; a row reads name, then what it means, then its details on one line. Mobile spreads `TEXT.<style>`
+  (`src/theme.ts`); desktop's Tailwind sizes are the styles (`index.css` @theme: xs label, sm caption, base body,
+  lg heading, xl/2xl title; captions `text-foreground-secondary`). `test/type.test.ts` fails on a size off the scale.
+  Tabular figures for numbers. Touch targets 48dp on mobile.
+- Motion (same feel on both apps): springs are described as Apple does (WWDC23: duration and bounce; mobile
+  `appleSpring` in `src/motion.ts`, desktop motion `visualDuration`/`bounce`); list rows glide on the smooth spring
+  (bounce 0). Every mobile scroll view and list sets `overScrollMode="never"` (RN 0.88's Android fling clamps an
+  overshoot at the bottom but not the top, leaving the content a few pixels low until the next touch). Pressed things give under the finger (shrink fast to 0.95, spring back) and
   everything is interruptible; things arrive on a decelerating curve and leave faster on an accelerating one;
   pop-ups grow from their trigger; list rows fade in/out while the others glide; tab content fades in; nothing
   moves under reduce motion. Mobile: `src/motion.ts` (springs, durations, row animations), `components/Tap.tsx`
@@ -113,7 +124,9 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   screen loads, `SyncIndicator` ("Syncing" beside the app name while syncing or refetching, after 300 ms), Reanimated layout animations in `<LayoutAnimationConfig skipEntering>`. Haptics (`src/haptics.ts`,
   expo-haptics, a no-op on builds without it): selection when something settles or is picked, success on a
   save, warning on a delete; mutation hooks in `useDatabase.ts` own the save/delete ones. Figures roll digit by
-  digit (`RollingNumber`, both apps, 100 ms apart from the right). A wrong entry shakes its field once with the
+  digit (`RollingNumber`, both apps): only the digits that change, the rightmost first and 100 ms apart (core
+  `rollDelays`), plain text at rest, and only once the figure is in view (mobile: its screen focused, 400 ms after
+  it returns; desktop: in the viewport). A wrong entry shakes its field once with the
   reason under it and a warning tick, never a pop-up (mobile `components/FieldError.tsx` `useFieldErrors`, which also
   scrolls to the first wrong field and maps core ValidationErrors by field name, falling back to an Alert for a field
   without a slot; desktop `lib/shake.ts` on `aria-invalid`/destructive fields). A saved visit or fill-up draws a

@@ -16,10 +16,10 @@ export function ErrorScreen({ errorMessage, backendLogs, onRetry }: ErrorScreenP
             <AlertTriangle className="h-4 w-4" />
           </div>
           <div>
-            <h1 className="text-base font-medium text-foreground">
+            <h1 className="text-xl font-semibold text-foreground">
               Database error
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-foreground-secondary">
               The local database could not be opened or upgraded. Your data was not changed.
             </p>
           </div>
@@ -27,14 +27,14 @@ export function ErrorScreen({ errorMessage, backendLogs, onRetry }: ErrorScreenP
 
         {/* Error Details */}
         <div className="rounded border border-destructive/30 bg-destructive/5 p-3">
-          <pre className="text-xs font-mono text-destructive whitespace-pre-wrap leading-relaxed">
+          <pre className="text-sm font-mono text-destructive whitespace-pre-wrap leading-relaxed">
             {errorMessage}
           </pre>
         </div>
 
         {/* Console Logs */}
         <div className="space-y-1.5">
-          <span className="text-xs font-medium text-foreground">
+          <span className="text-base font-medium text-foreground">
             Startup log ({backendLogs.length} entries)
           </span>
           <div className="bg-card border border-border p-3 rounded text-xs font-mono max-h-56 overflow-y-auto space-y-1">

@@ -54,7 +54,7 @@ export function ServiceTypePicker({
           aria-expanded={open}
           aria-invalid={invalid}
           className={cn(
-            "flex h-8 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-xs",
+            "flex h-8 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-base",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             !current && "text-muted-foreground",
             invalid && "border-destructive",
@@ -82,10 +82,10 @@ export function ServiceTypePicker({
           />
         </div>
         <div ref={listRef} role="listbox" className="max-h-72 overflow-y-auto p-1">
-          {groups.length === 0 && <p className="px-2 py-6 text-center text-xs text-muted-foreground">Nothing matches</p>}
+          {groups.length === 0 && <p className="px-2 py-6 text-center text-sm text-foreground-secondary">Nothing matches</p>}
           {groups.map((g) => (
             <div key={g.zone} role="group" aria-label={g.label}>
-              <p className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">{g.label}</p>
+              <p className="px-2 pb-1 pt-2 text-sm font-medium text-foreground-secondary">{g.label}</p>
               {g.types.map((t) => {
                 index++;
                 const i = index;
@@ -99,7 +99,7 @@ export function ServiceTypePicker({
                     onMouseEnter={() => setActive(i)}
                     onClick={() => choose(t.id)}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-foreground",
+                      "flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-base text-foreground",
                       i === active && "bg-accent",
                     )}
                   >

@@ -39,7 +39,7 @@ export function Sidebar() {
             alt="Car Buddy"
             className="w-7 h-7 rounded object-cover border border-border"
           />
-          <span className="font-semibold text-sm tracking-tight text-sidebar-foreground">
+          <span className="font-medium text-base tracking-tight text-sidebar-foreground">
             Car Buddy
           </span>
           <SyncIndicator />
@@ -131,7 +131,7 @@ export function Sidebar() {
 
         {/* Global Settings & Configuration */}
         <div className="space-y-1">
-          <p className="px-2 py-1 text-xs font-medium text-muted-foreground">
+          <p className="px-2 py-1 text-sm font-medium text-foreground-secondary">
             Configuration
           </p>
           <NavLink

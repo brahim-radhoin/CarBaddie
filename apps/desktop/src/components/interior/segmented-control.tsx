@@ -11,7 +11,7 @@ import {
 
 const CELL = { type: "spring", stiffness: 520, damping: 34, mass: 0.45 } as const;
 
-const SEG_BASE = "text-center text-[13px] font-medium leading-[18px] whitespace-nowrap";
+const SEG_BASE = "text-center text-sm font-medium leading-[18px] whitespace-nowrap";
 const SEG_PAD = { default: "px-3 py-[7px]", compact: "px-2 py-[5px]" } as const;
 
 export type SegmentedOption = {

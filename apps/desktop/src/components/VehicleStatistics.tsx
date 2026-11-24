@@ -26,8 +26,8 @@ export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) 
             <Gauge className="h-3.5 w-3.5 opacity-60" />
           </div>
           <div className="mt-2">
-            <RollingNumber text={units.distance(vehicle.current_mileage ?? 0)} className="font-mono text-xl font-medium text-foreground tracking-tight" />
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <RollingNumber text={units.distance(vehicle.current_mileage ?? 0)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+            <p className="text-sm text-foreground-secondary mt-0.5">
               {summary.distance_km != null ? `${units.distance(summary.distance_km)} since you got it` : "Starting odometer not set"}
             </p>
           </div>
@@ -39,8 +39,8 @@ export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) 
             <DollarSign className="h-3.5 w-3.5 opacity-60" />
           </div>
           <div className="mt-2">
-            <RollingNumber text={units.money(summary.total_cents)} className="font-mono text-xl font-medium text-foreground tracking-tight" />
-            <p className="text-xs text-muted-foreground mt-0.5 font-mono">
+            <RollingNumber text={units.money(summary.total_cents)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+            <p className="text-sm text-foreground-secondary mt-0.5 font-mono">
               {summary.cost_per_km_cents != null ? units.perThousand(summary.cost_per_km_cents) : `${units.money(summary.this_year_cents)} this year`}
             </p>
           </div>
@@ -52,8 +52,8 @@ export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) 
             <Activity className="h-3.5 w-3.5 opacity-60" />
           </div>
           <div className="mt-2">
-            <div className="font-mono text-xl font-medium text-foreground tracking-tight">{summary.log_count}</div>
-            <p className="text-xs text-muted-foreground mt-0.5 font-mono">{units.money(summary.average_cents)} on average</p>
+            <div className="font-mono text-xl font-semibold text-foreground tracking-tight">{summary.log_count}</div>
+            <p className="text-sm text-foreground-secondary mt-0.5 font-mono">{units.money(summary.average_cents)} on average</p>
           </div>
         </div>
 
@@ -66,7 +66,7 @@ export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) 
             <div className="font-mono text-base font-medium text-foreground truncate mt-1">
               {summary.days_since_last_service != null ? formatDaysAgo(summary.days_since_last_service) : "No services yet"}
             </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-foreground-secondary mt-0.5">
               {summary.last_service_date ? formatISO(summary.last_service_date) : "No service logs yet"}
             </p>
           </div>
@@ -116,7 +116,7 @@ export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) 
               <span className="font-mono text-muted-foreground text-xs">Top {summary.top_service_types.length}</span>
             </div>
             {summary.top_service_types.length === 0 ? (
-              <p className="mt-4 text-xs text-muted-foreground">No costs recorded yet</p>
+              <p className="mt-4 text-sm text-foreground-secondary">No costs recorded yet</p>
             ) : (
               <ul className="mt-4 space-y-3 text-xs">
                 {summary.top_service_types.map((t) => (

@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, type SharedValue } from "react-native-reanimated";
 import { Text } from "@/components/Themed";
-import { useTheme } from "@/src/theme";
+import { useTheme, TEXT } from "@/src/theme";
 import { haptic } from "@/src/haptics";
 
 const PAD = 3;
@@ -110,5 +110,5 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", borderRadius: 10, borderWidth: 1, padding: PAD },
   pill: { position: "absolute", top: PAD, bottom: PAD, left: PAD, borderRadius: 8 },
   item: { flex: 1, minHeight: 44, justifyContent: "center", alignItems: "center", paddingVertical: 8 },
-  text: { fontSize: 12, fontWeight: "600", textAlign: "center" },
+  text: { ...TEXT.button, textAlign: "center" },
 });

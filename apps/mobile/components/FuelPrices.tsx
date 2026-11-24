@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { FUEL_TYPES } from "@carbaddie/core";
 import { Text, TextInput } from "@/components/Themed";
-import { useTheme } from "@/src/theme";
+import { useTheme, TEXT } from "@/src/theme";
 import { useUnits } from "@/src/hooks/useUnits";
 import { useFuelPrices, useSetFuelPrice } from "@/src/hooks/useDatabase";
 
@@ -71,7 +71,7 @@ function PriceRow({
 
 const styles = StyleSheet.create({
   row: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  label: { flex: 1, fontSize: 14 },
-  input: { width: 96, minHeight: 40, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, fontSize: 14, textAlign: "right" },
-  unit: { width: 58, fontSize: 12 },
+  label: { ...TEXT.body, flex: 1, },
+  input: { ...TEXT.input, width: 96, minHeight: 40, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, textAlign: "right" },
+  unit: { ...TEXT.label, width: 58, },
 });

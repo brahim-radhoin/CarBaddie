@@ -65,10 +65,10 @@ export function VehicleSettingsPage() {
       </div>
 
       <div>
-        <h1 className="text-xl font-medium tracking-tight text-foreground">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
           Vehicle Settings & Overrides
         </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <p className="text-sm text-foreground-secondary mt-0.5">
           Manage interval calibrations, backup exports, and vehicle records.
         </p>
       </div>

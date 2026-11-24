@@ -3,7 +3,7 @@ import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { IconButton, Icon } from "@/components/Controls";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useTheme, type Palette } from "@/src/theme";
+import { useTheme, type Palette, TEXT } from "@/src/theme";
 import { useVehicle, useServiceTypes, useUpsertIntervalOverride, useDeleteIntervalOverride, useDeleteVehicle } from "@/src/hooks/useDatabase";
 import { Text, TextInput } from "@/components/Themed";
 import { useState, useEffect, useMemo } from "react";
@@ -137,7 +137,7 @@ export default function VehicleSettingsScreen() {
   );
 
   return (
-    <KeyboardAwareScrollView bottomOffset={24}
+    <KeyboardAwareScrollView overScrollMode="never" bottomOffset={24}
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -204,14 +204,14 @@ export default function VehicleSettingsScreen() {
               </View>
             </View>
 
-            <Text style={[styles.stDefault, { color: colors.textMuted }]}>
+            <Text style={[styles.stDefault, { color: colors.textSecondary }]}>
               Global: {st.recommended_interval_km ? units.distance(st.recommended_interval_km) : `No ${units.unit}`} /{" "}
               {st.recommended_interval_days ? `${st.recommended_interval_days} days` : "No days"}
             </Text>
 
             <View style={styles.inputRow}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Target {units.unit}</Text>
+                <Text style={[styles.inputLabel, { color: colors.textMuted }]}>Target {units.unit}</Text>
                 <TextInput
                   style={inputStyle}
                   value={ov.km}
@@ -224,7 +224,7 @@ export default function VehicleSettingsScreen() {
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>Target days</Text>
+                <Text style={[styles.inputLabel, { color: colors.textMuted }]}>Target days</Text>
                 <TextInput
                   style={inputStyle}
                   value={ov.days}
@@ -296,26 +296,26 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center" },
   content: { padding: 16, paddingBottom: 50 },
-  title: { fontSize: 20, fontWeight: "600", marginBottom: 6, letterSpacing: -0.2 },
-  desc: { fontSize: 13, marginBottom: 16, lineHeight: 18 },
+  title: { ...TEXT.title, marginBottom: 6, letterSpacing: -0.2 },
+  desc: { ...TEXT.caption, marginBottom: 16, },
   searchContainer: { marginBottom: 14, position: "relative" },
-  searchInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13 },
+  searchInput: { ...TEXT.input, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, },
   clearSearchBtn: { position: "absolute", right: 16, top: 14 },
   card: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 12 },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  stName: { fontSize: 15, fontWeight: "600", flex: 1 },
+  stName: { ...TEXT.heading, flex: 1 },
   statusBadge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginLeft: 8 },
-  statusBadgeText: { fontSize: 12, fontWeight: "600" },
-  stDefault: { fontSize: 12, marginTop: 4, marginBottom: 12 },
+  statusBadgeText: { ...TEXT.label },
+  stDefault: { ...TEXT.caption, marginTop: 4, marginBottom: 12 },
   inputRow: { flexDirection: "row", gap: 8, alignItems: "flex-end" },
-  inputLabel: { fontSize: 12, marginBottom: 4, fontWeight: "600" },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
+  inputLabel: { ...TEXT.label, marginBottom: 4, },
+  input: { ...TEXT.input, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, },
   saveRowBtn: { minHeight: 48, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10, minWidth: 64, alignItems: "center", justifyContent: "center" },
-  saveRowBtnText: { color: colors.onPrimary, fontSize: 13, fontWeight: "600" },
+  saveRowBtnText: { ...TEXT.label, color: colors.onPrimary, },
   resetRowBtn: { minHeight: 48, justifyContent: "center", marginTop: 10, alignSelf: "flex-start", paddingVertical: 4 },
-  resetRowBtnText: { color: colors.danger, fontSize: 12, fontWeight: "600" },
+  resetRowBtnText: { ...TEXT.label, color: colors.danger, },
   dangerSection: { marginTop: 32, paddingTop: 20, borderTopWidth: 1 },
-  dangerTitle: { fontSize: 12, fontWeight: "600", color: colors.danger, marginBottom: 10 },
+  dangerTitle: { ...TEXT.label, color: colors.danger, marginBottom: 10 },
   deleteVehicleBtn: { borderRadius: 12, paddingVertical: 14, alignItems: "center", backgroundColor: colors.dangerBg },
-  deleteVehicleBtnText: { color: colors.danger, fontSize: 14, fontWeight: "600" },
+  deleteVehicleBtnText: { ...TEXT.button, color: colors.danger, },
 });

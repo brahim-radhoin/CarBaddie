@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Text } from "@/components/Themed";
 import { Button, Icon, IconButton } from "@/components/Controls";
-import { figures, TOUCH, useTheme } from "@/src/theme";
+import { figures, TOUCH, useTheme, TEXT } from "@/src/theme";
 import { formatISO, parseISO, toISO, todayISO } from "@/src/dates";
 
 const CELL = 44;
@@ -132,7 +132,7 @@ export function DateField({
             </View>
 
             {yearMode ? (
-              <ScrollView style={styles.yearScroll} contentContainerStyle={styles.yearGrid}>
+              <ScrollView overScrollMode="never" style={styles.yearScroll} contentContainerStyle={styles.yearGrid}>
                 {years.map((y) => (
                   <Pressable
                     key={y}
@@ -148,7 +148,7 @@ export function DateField({
                     }}
                     style={[styles.yearCell, y === view.y && { backgroundColor: colors.primary }]}
                   >
-                    <Text style={[figures, { fontSize: 15, color: y === view.y ? colors.onPrimary : colors.text }]}>{y}</Text>
+                    <Text style={[figures, { ...TEXT.body, color: y === view.y ? colors.onPrimary : colors.text }]}>{y}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
@@ -182,7 +182,7 @@ export function DateField({
                           !enabled && { opacity: 0.3 },
                         ]}
                       >
-                        <Text style={[figures, { fontSize: 15, fontWeight: isSelected ? "600" : "400", color: isSelected ? colors.onPrimary : colors.text }]}>
+                        <Text style={[figures, { ...TEXT.body, fontWeight: isSelected ? "600" : "400", color: isSelected ? colors.onPrimary : colors.text }]}>
                           {d}
                         </Text>
                       </Pressable>
@@ -218,15 +218,15 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-  fieldText: { fontSize: 15 },
+  fieldText: { ...TEXT.body },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: 16 },
   card: { width: "100%", maxWidth: 360, borderRadius: 16, borderWidth: 1, padding: 12 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   navSpacer: { width: TOUCH, height: TOUCH },
   titleBtn: { minHeight: TOUCH, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8 },
-  title: { fontSize: 16, fontWeight: "600" },
+  title: { ...TEXT.heading },
   week: { flexDirection: "row" },
-  weekday: { width: `${100 / 7}%`, textAlign: "center", fontSize: 12, paddingVertical: 4 },
+  weekday: { ...TEXT.label, width: `${100 / 7}%`, textAlign: "center", paddingVertical: 4 },
   grid: { flexDirection: "row", flexWrap: "wrap" },
   cell: { width: `${100 / 7}%`, height: CELL },
   day: { alignItems: "center", justifyContent: "center", borderRadius: CELL / 2 },

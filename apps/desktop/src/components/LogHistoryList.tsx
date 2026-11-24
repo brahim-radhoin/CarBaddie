@@ -225,13 +225,13 @@ export function LogHistoryList({
                   <span className="sr-only">About exporting data</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" align="end" className="max-w-xs text-sm">
-                <p className="font-semibold mb-1">About exporting data</p>
+              <TooltipContent side="bottom" align="end" className="max-w-xs text-base">
+                <p className="font-medium mb-1">About exporting data</p>
                 <p className="text-muted-foreground">
                   This will export the vehicle's entire maintenance history to a CSV file. The file will include standard log details and
                   any associated custom fields as separate columns.
                 </p>
-                <p className="mt-2 text-xs text-muted-foreground">
+                <p className="mt-2 text-sm text-foreground-secondary">
                   <strong>Limitation:</strong> Currently, this does not include file attachments (e.g., invoices).
                 </p>
               </TooltipContent>
@@ -255,7 +255,7 @@ export function LogHistoryList({
             placeholder="Search visits"
             value={searchTerm}
             onChange={handleSearchChange}
-            className="pl-9 text-sm h-9"
+            className="pl-9 text-base h-9"
           />
         </div>
       )}
@@ -312,7 +312,7 @@ export function LogHistoryList({
           <Button variant="outline" size="sm" onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))} disabled={currentPage === 1}>
             <ChevronLeft className="mr-1 h-4 w-4" /> Previous
           </Button>
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm text-foreground-secondary">
             Page {currentPage} of {totalPages}
           </span>
           <Button

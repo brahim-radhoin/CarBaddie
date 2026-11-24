@@ -4,7 +4,7 @@ import { searchServiceTypes, serviceTypeSummary } from "@carbaddie/core";
 import { haptic } from "@/src/haptics";
 import { IconButton, Icon } from "@/components/Controls";
 import { useRouter } from "expo-router";
-import { useTheme, type Palette } from "@/src/theme";
+import { useTheme, type Palette, TEXT } from "@/src/theme";
 import { useServiceTypes, useDeleteServiceType } from "@/src/hooks/useDatabase";
 import { confirmRestoreDefaults, restoredMessage, restoreDefaultServiceTypes } from "@/src/db/seed";
 import { useQueryClient } from "@tanstack/react-query";
@@ -110,7 +110,7 @@ export default function ServiceTypesScreen() {
         )}
       </View>
 
-      <SectionList
+      <SectionList overScrollMode="never"
         sections={sections}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderServiceType}
@@ -125,7 +125,7 @@ export default function ServiceTypesScreen() {
               accessibilityState={{ expanded: !folded }}
               accessibilityLabel={`${section.title}, ${section.count} service types`}
             >
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
+              <Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{section.title}</Text>
               <Text style={[styles.sectionCount, { color: colors.textMuted }]}>{section.count}</Text>
               {!searching && (
                 <View style={{ marginLeft: "auto", transform: [{ rotate: folded ? "-90deg" : "0deg" }] }}>
@@ -140,7 +140,7 @@ export default function ServiceTypesScreen() {
         ListHeaderComponent={
           searching && serviceTypes.length > 0 ? (
             <View style={styles.listHeader}>
-              <Text style={[styles.countText, { color: colors.textSecondary }]}>
+              <Text style={[styles.countText, { color: colors.textMuted }]}>
                 {shownCount} of {serviceTypes.length} service types
               </Text>
             </View>
@@ -187,19 +187,20 @@ export default function ServiceTypesScreen() {
 const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
   searchContainer: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6, position: "relative" },
-  searchInput: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 14 },
+  searchInput: { ...TEXT.input, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, },
   clearSearchBtn: { position: "absolute", right: 16, top: 14 },
   list: { padding: 16, paddingTop: 6, paddingBottom: 90 },
   listHeader: { marginBottom: 8, paddingHorizontal: 2 },
-  countText: { fontSize: 12, fontWeight: "600" },
+  countText: { ...TEXT.label },
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingTop: 6, paddingHorizontal: 2 },
-  sectionTitle: { fontSize: 14, fontWeight: "600" },
-  sectionCount: { fontSize: 12 },
+  // Quiet group headers (as in grouped lists on iOS), so the rows lead.
+  sectionTitle: { ...TEXT.label },
+  sectionCount: { ...TEXT.label },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: 14, paddingVertical: 8, borderLeftWidth: 1, borderRightWidth: 1 },
   rowFirst: { borderTopWidth: 1, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
   rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, marginBottom: 4 },
-  name: { fontSize: 15, fontWeight: "500" },
-  meta: { fontSize: 12, marginTop: 2 },
+  name: { ...TEXT.heading },
+  meta: { ...TEXT.label, marginTop: 2 },
   fab: {
     position: "absolute",
     right: 20,
@@ -215,8 +216,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     shadowRadius: 4,
   },
   empty: { alignItems: "center", justifyContent: "center", paddingTop: 80 },
-  emptyTitle: { fontSize: 18, fontWeight: "600", marginBottom: 6 },
-  emptySubtitle: { fontSize: 13, textAlign: "center", maxWidth: 280 },
+  emptyTitle: { ...TEXT.heading, marginBottom: 6 },
+  emptySubtitle: { ...TEXT.caption, textAlign: "center", maxWidth: 280 },
   seedBtn: { marginTop: 16, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 },
-  seedBtnText: { color: colors.onPrimary, fontWeight: "600", fontSize: 14 },
+  seedBtnText: { ...TEXT.button, color: colors.onPrimary, },
 });

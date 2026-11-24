@@ -4,7 +4,7 @@ import { StyleSheet, View, type StyleProp, type TextStyle } from "react-native";
 import { matchPlaces } from "@carbaddie/core";
 import { Text, TextInput } from "@/components/Themed";
 import { Tap } from "@/components/Tap";
-import { useTheme } from "@/src/theme";
+import { useTheme, TEXT } from "@/src/theme";
 import { usePlaces } from "@/src/hooks/useDatabase";
 import { haptic } from "@/src/haptics";
 
@@ -52,5 +52,5 @@ export function PlaceField({
 const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
   chip: { minHeight: 36, maxWidth: 220, justifyContent: "center", borderRadius: 18, borderWidth: 1, paddingHorizontal: 12 },
-  chipText: { fontSize: 13 },
+  chipText: { ...TEXT.label },
 });

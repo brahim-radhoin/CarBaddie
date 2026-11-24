@@ -9,7 +9,7 @@ import { splitGarage } from "@carbaddie/core";
 import { Text } from "@/components/Themed";
 import { Button, Icon } from "@/components/Controls";
 import { EmptyGarage, GarageCard, OthersSheet, ServicesSheet, type SheetTarget, StarPrompt } from "@/components/Garage";
-import { useTheme } from "@/src/theme";
+import { useTheme, TEXT } from "@/src/theme";
 import { useAppearance } from "@/src/appearance";
 import { useGarageOrder, useVehicles } from "@/src/hooks/useDatabase";
 import { usePullToSync } from "@/src/hooks/usePullToSync";
@@ -197,7 +197,7 @@ export default function GarageScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* Pull down to sync: the deck swipes sideways, so the pull is free */}
-      <ScrollView
+      <ScrollView overScrollMode="never"
         style={styles.screen}
         contentContainerStyle={styles.grow}
         showsVerticalScrollIndicator={false}
@@ -217,7 +217,7 @@ export default function GarageScreen() {
 
       <View style={styles.area} onLayout={(e) => setAreaHeight(e.nativeEvent.layout.height)}>
         {areaHeight > 0 && n > 0 && (
-          <Animated.FlatList
+          <Animated.FlatList overScrollMode="never"
             // A new list when looping starts or stops, or the deck size changes: it opens in the middle again.
             key={loop ? `loop-${n}-${interval}` : "deck"}
             horizontal
@@ -281,10 +281,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   grow: { flexGrow: 1 },
   others: { minHeight: 48, marginHorizontal: SIDE, marginTop: 10, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  othersText: { fontSize: 14, fontWeight: "500" },
+  othersText: { ...TEXT.button },
   area: { flex: 1, paddingTop: 6 },
   ghost: { borderRadius: 24, borderWidth: 1, borderStyle: "dashed", alignItems: "center", justifyContent: "center", gap: 6 },
-  ghostText: { fontSize: 14, fontWeight: "500" },
+  ghostText: { ...TEXT.button },
   dots: { height: 20, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   bar: { padding: 12, paddingHorizontal: SIDE, borderTopWidth: StyleSheet.hairlineWidth },

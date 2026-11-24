@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { BODY_TYPES } from "@carbaddie/core";
 import { Text } from "@/components/Themed";
-import { TOUCH, useTheme } from "@/src/theme";
+import { TOUCH, useTheme, TEXT } from "@/src/theme";
 
 /** Which kind of vehicle it is, which picks the outline the garage draws. */
 export function BodyTypePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
@@ -29,5 +29,5 @@ export function BodyTypePicker({ value, onChange }: { value: string; onChange: (
 const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   option: { minHeight: TOUCH, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
-  text: { fontSize: 14, fontWeight: "600" },
+  text: { ...TEXT.button },
 });

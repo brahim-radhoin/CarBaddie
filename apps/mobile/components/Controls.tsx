@@ -2,7 +2,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { Text } from "@/components/Themed";
 import { Tap } from "@/components/Tap";
-import { TOUCH, useTheme } from "@/src/theme";
+import { TOUCH, useTheme, TEXT } from "@/src/theme";
 
 type IconName = "close" | "check" | "add" | "warning" | "chevron" | "chevronLeft" | "chevronDown" | "calendar" | "search" | "up" | "down" | "arrange";
 
@@ -111,6 +111,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  buttonText: { fontSize: 15, fontWeight: "600" },
+  buttonText: { ...TEXT.button },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

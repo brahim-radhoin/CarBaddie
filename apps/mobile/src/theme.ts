@@ -15,6 +15,8 @@ import {
   type ColorScheme,
   type OutlineColour,
   type Palette as SharedPalette,
+  TYPE,
+  type TypeRole,
 } from "@carbaddie/core";
 import { useColorScheme } from "@/components/useColorScheme";
 import { useAppearance } from "@/src/appearance";
@@ -71,3 +73,24 @@ export const figures = { fontVariant: ["tabular-nums" as const] };
 
 /** Minimum touch target (dp) from Material and WCAG 2.2. */
 export const TOUCH = 48;
+
+type Weight = "400" | "500" | "600";
+const style = (role: TypeRole, weight?: Weight) => {
+  const t = TYPE[role];
+  return { fontSize: t.size, lineHeight: t.lineHeight, fontWeight: weight ?? (String(t.weight) as Weight) };
+};
+
+/**
+ * The five text styles (core TYPE), ready to spread into a style: `{ ...TEXT.body, color: colors.text }`.
+ * `button` is body at 500 and `input` is body's size alone (a line height in a TextInput shifts its text
+ * on Android). Ink: caption in textSecondary, label in textMuted, the rest in text.
+ */
+export const TEXT = {
+  title: style("title"),
+  heading: style("heading"),
+  body: style("body"),
+  button: style("body", "500"),
+  caption: style("caption"),
+  label: style("label"),
+  input: { fontSize: TYPE.body.size },
+} as const;

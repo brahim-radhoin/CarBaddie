@@ -33,7 +33,7 @@ export function PlaceField({
               type="button"
               onClick={() => onChange(name)}
               className={cn(
-                "max-w-48 truncate rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-xs text-foreground",
+                "max-w-48 truncate rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-base text-foreground",
                 "transition-[background-color,scale] duration-150 hover:bg-secondary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               )}
             >

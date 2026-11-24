@@ -5,7 +5,7 @@ import { haptic } from "@/src/haptics";
 import { ACCENTS, accentColor, type OutlineColour, type ThemeMode } from "@carbaddie/core";
 import { Text } from "@/components/Themed";
 import { Icon } from "@/components/Controls";
-import { TOUCH, useTheme } from "@/src/theme";
+import { TOUCH, useTheme, TEXT } from "@/src/theme";
 import { setAccent, setLoopDeck, setMode, setOutline, useAppearance } from "@/src/appearance";
 
 const MODES: { value: ThemeMode; label: string }[] = [
@@ -34,13 +34,13 @@ export function AppearanceCard() {
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Text style={[styles.label, { color: colors.text }]}>Mode</Text>
-      <Text style={[styles.desc, { color: colors.textMuted }]}>Light, dark, or follow your phone</Text>
+      <Text style={[styles.desc, { color: colors.textSecondary }]}>Light, dark, or follow your phone</Text>
       <Segments label="Colour mode" options={MODES} value={mode} onChange={setMode} />
 
       <View style={[styles.divider, { borderTopColor: colors.border }]} />
 
       <Text style={[styles.label, { color: colors.text }]}>Accent</Text>
-      <Text style={[styles.desc, { color: colors.textMuted }]}>
+      <Text style={[styles.desc, { color: colors.textSecondary }]}>
         Active tab, links and switches. Currently {accentLabel}
       </Text>
       <View accessibilityRole="radiogroup" accessibilityLabel="Accent colour" style={styles.swatches}>
@@ -69,7 +69,7 @@ export function AppearanceCard() {
       <View style={[styles.divider, { borderTopColor: colors.border }]} />
 
       <Text style={[styles.label, { color: colors.text }]}>Vehicle outline</Text>
-      <Text style={[styles.desc, { color: colors.textMuted }]}>Draw the garage outlines in the text colour or the accent</Text>
+      <Text style={[styles.desc, { color: colors.textSecondary }]}>Draw the garage outlines in the text colour or the accent</Text>
       <Segments label="Vehicle outline colour" options={OUTLINES} value={outline} onChange={setOutline} />
 
       <View style={[styles.divider, { borderTopColor: colors.border }]} />
@@ -77,7 +77,7 @@ export function AppearanceCard() {
       <View style={styles.switchRow}>
         <View style={styles.flex}>
           <Text style={[styles.label, { color: colors.text }]}>Loop the garage deck</Text>
-          <Text style={[styles.desc, { color: colors.textMuted, marginBottom: 0 }]}>Swipe past the last card back to the first</Text>
+          <Text style={[styles.desc, { color: colors.textSecondary, marginBottom: 0 }]}>Swipe past the last card back to the first</Text>
         </View>
         <Toggle
           value={loopDeck}
@@ -91,11 +91,11 @@ export function AppearanceCard() {
 
 const styles = StyleSheet.create({
   card: { borderRadius: 14, borderWidth: 1, padding: 16 },
-  label: { fontSize: 13, fontWeight: "600" },
-  desc: { fontSize: 12, marginTop: 2, marginBottom: 12 },
+  label: { ...TEXT.body },
+  desc: { ...TEXT.caption, marginTop: 2, marginBottom: 12 },
   track: { flexDirection: "row", borderRadius: 12, borderWidth: 1, padding: 3 },
   segment: { flex: 1, minHeight: 44, borderRadius: 9, alignItems: "center", justifyContent: "center" },
-  segmentText: { fontSize: 14, fontWeight: "600" },
+  segmentText: { ...TEXT.button },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, marginVertical: 16 },
   swatches: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   switchRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: TOUCH },

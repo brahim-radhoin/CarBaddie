@@ -1,15 +1,40 @@
-// A figure whose digits roll to their new value instead of jumping (each digit about 100 ms after the
-// one to its right), so a change reads as a change. Other characters (currency, separators, units)
-// just appear. Nothing moves on first show, or under reduce motion.
+// A figure whose digits roll to their new value instead of jumping (each changed digit 100 ms after the
+// changed one to its right), so a change reads as a change. Other characters (currency, separators, units)
+// just appear. Nothing moves on first show, or under reduce motion, and a figure rolls only once its
+// screen is in view.
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View, type StyleProp, type TextStyle } from "react-native";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import { rollDelays } from "@carbaddie/core";
+import { useIsFocused } from "expo-router";
 import { Text } from "@/components/Themed";
 
 const DIGITS = "0123456789";
 
-export function RollingNumber({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
+/** How long after its screen comes back a figure waits before rolling (the screen's arrival). */
+const ARRIVE_MS = 400;
+
+export function RollingNumber({ text: next, style }: { text: string; style?: StyleProp<TextStyle> }) {
   const reduce = useReducedMotion();
+  // A change made while the screen is out of sight (a fill-up saved on the screen above) waits: the old
+  // figure stays until the screen is back in view, then it rolls, so the user sees it happen.
+  const focused = useIsFocused();
+  const [seen, setSeen] = useState(next);
+  const waiting = useRef(false);
+  if (!focused && next !== seen) waiting.current = true;
+  const text = waiting.current ? seen : next;
+  useEffect(() => {
+    if (!waiting.current) {
+      if (seen !== next) setSeen(next);
+      return;
+    }
+    if (!focused) return;
+    const t = setTimeout(() => {
+      waiting.current = false;
+      setSeen(next);
+    }, ARRIVE_MS);
+    return () => clearTimeout(t);
+  }, [focused, next, seen]);
   // Margins and padding belong to the whole figure, not to each character: on a digit they would push
   // the rows of its strip apart and the roll would land between two digits.
   const {
@@ -26,18 +51,18 @@ export function RollingNumber({ text, style }: { text: string; style?: StyleProp
   useEffect(() => {
     first.current = false;
   }, []);
+  // Delays are worked out once per change of text (core rollDelays: only digits that change count).
+  const last = useRef({ text, delays: [] as number[] });
+  if (last.current.text !== text) last.current = { text, delays: rollDelays(last.current.text, text) };
+  const delays = last.current.delays;
   const chars = [...text];
-  const digitCount = chars.filter((c) => DIGITS.includes(c)).length;
-  let seen = 0;
   return (
     <View accessible accessibilityLabel={text} style={[styles.row, box]}>
       {chars.map((c, i) => {
         if (!DIGITS.includes(c)) {
           return <Text key={`s${i}`} style={[textStyle, { lineHeight, height: lineHeight }]}>{c}</Text>;
         }
-        // The rightmost digit moves first.
-        const fromRight = digitCount - 1 - seen++;
-        return <Digit key={`d${i}-${chars.length}`} digit={Number(c)} delay={fromRight * 100} still={reduce || first.current} lineHeight={lineHeight} style={textStyle} />;
+        return <Digit key={`d${i}-${chars.length}`} digit={Number(c)} delay={delays[i] ?? 0} still={reduce || first.current} lineHeight={lineHeight} style={textStyle} />;
       })}
     </View>
   );
@@ -48,7 +73,17 @@ function Digit({ digit, delay, still, lineHeight, style }: { digit: number; dela
   // At rest the digit is plain text, like the characters around it: a moved (transformed) strip is
   // snapped to whole pixels and would sit up to a pixel off their line. The strip shows only while rolling.
   const [rolling, setRolling] = useState(false);
+  // Switch to the strip in the same render as the change: set from an effect, one frame would show the
+  // new digit as text, then the old one on the strip, before the roll.
+  const [prev, setPrev] = useState(digit);
+  if (digit !== prev) {
+    setPrev(digit);
+    if (!still) setRolling(true);
+  }
   const shown = useRef(digit);
+  // Read when the digit changes; a later render can't restart a roll that is under way.
+  const wait = useRef(delay);
+  wait.current = delay;
   useEffect(() => {
     const to = -digit * lineHeight;
     if (still || shown.current === digit) {
@@ -57,11 +92,10 @@ function Digit({ digit, delay, still, lineHeight, style }: { digit: number; dela
       return;
     }
     shown.current = digit;
-    setRolling(true);
-    y.value = withDelay(delay, withTiming(to, { duration: 420, easing: Easing.out(Easing.cubic) }, (done) => {
+    y.value = withDelay(wait.current, withTiming(to, { duration: 420, easing: Easing.out(Easing.cubic) }, (done) => {
       if (done) runOnJS(setRolling)(false);
     }));
-  }, [digit, delay, still, lineHeight, y]);
+  }, [digit, still, lineHeight, y]);
   const strip = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   return (
     <View style={{ height: lineHeight, overflow: "hidden" }} importantForAccessibility="no-hide-descendants">

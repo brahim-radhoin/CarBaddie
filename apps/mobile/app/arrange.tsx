@@ -5,7 +5,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { ROW_LAYOUT } from "@/src/motion";
 import { Text } from "@/components/Themed";
 import { Icon, IconButton } from "@/components/Controls";
-import { TOUCH, useTheme } from "@/src/theme";
+import { TOUCH, useTheme, TEXT } from "@/src/theme";
 import { haptic } from "@/src/haptics";
 import { useGarageOrder, useSetGarageOrder, useVehicles } from "@/src/hooks/useDatabase";
 import type { VehicleRead } from "@/src/types";
@@ -44,7 +44,7 @@ export default function ArrangeScreen() {
   const group = (title: string, list: VehicleRead[]) =>
     list.length > 0 && (
       <View style={styles.group}>
-        <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>{title}</Text>
+        <Text style={[styles.groupTitle, { color: colors.textMuted }]}>{title}</Text>
         <DragList
           list={list}
           onMove={(id, step) => save(moveInGarage(garage, id, step))}
@@ -55,8 +55,8 @@ export default function ArrangeScreen() {
     );
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content} scrollEnabled={!dragging}>
-      <Text style={[styles.hint, { color: colors.textMuted }]}>
+    <ScrollView overScrollMode="never" style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content} scrollEnabled={!dragging}>
+      <Text style={[styles.hint, { color: colors.textSecondary }]}>
         The first card is the one the garage opens on. Drag a vehicle by its handle, or use the arrows. The order is the same on all your devices.
       </Text>
       {group("Garage deck", garage.deck)}
@@ -252,9 +252,9 @@ function DragRow({
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40, gap: 20 },
-  hint: { fontSize: 13 },
+  hint: { ...TEXT.caption },
   group: { gap: 8 },
-  groupTitle: { fontSize: 13, fontWeight: "600" },
+  groupTitle: { ...TEXT.label },
   card: { borderRadius: 14, borderWidth: 1, paddingRight: 4 },
   row: { height: ROW_H, flexDirection: "row", alignItems: "center" },
   handle: { width: TOUCH, height: ROW_H, alignItems: "center", justifyContent: "center" },
@@ -268,5 +268,5 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },
-  name: { flex: 1, fontSize: 15, fontWeight: "500" },
+  name: { ...TEXT.heading, flex: 1, },
 });

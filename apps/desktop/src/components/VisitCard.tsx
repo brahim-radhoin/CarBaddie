@@ -59,7 +59,7 @@ export function VisitCard({ visit, onDeleteLog, onDeleteVisit }: VisitCardProps)
     <div className="rounded-lg border border-border bg-card p-4 transition-colors hover:border-foreground/20">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h4 className="text-sm font-medium text-foreground leading-snug">
+          <h4 className="text-lg font-semibold text-foreground leading-snug">
             {visit.items.map((item) => item.service_type?.name ?? "General maintenance").join(" + ") || "Visit"}
           </h4>
           <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-muted-foreground">
@@ -133,13 +133,13 @@ export function VisitCard({ visit, onDeleteLog, onDeleteVisit }: VisitCardProps)
       </div>
 
       {visit.notes && (
-        <p className="mt-2.5 text-xs text-muted-foreground leading-relaxed pt-2 border-t border-border/40">{visit.notes}</p>
+        <p className="mt-2.5 text-sm text-foreground-secondary leading-relaxed pt-2 border-t border-border/40">{visit.notes}</p>
       )}
 
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent className="text-xs">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-sm font-semibold">Delete this visit?</AlertDialogTitle>
+            <AlertDialogTitle className="text-base font-medium">Delete this visit?</AlertDialogTitle>
             <AlertDialogDescription className="text-xs text-muted-foreground">
               This action cannot be undone. The visit and its {visit.items.length} service records will be removed from your logs.
             </AlertDialogDescription>

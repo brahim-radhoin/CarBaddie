@@ -6,7 +6,7 @@ import { Dimensions, StyleSheet, View, type NativeScrollEvent, type NativeSynthe
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { ValidationError } from "@carbaddie/core";
 import { Text } from "@/components/Themed";
-import { useTheme } from "@/src/theme";
+import { useTheme, TEXT } from "@/src/theme";
 import { haptic } from "@/src/haptics";
 
 export type FieldErrors = Record<string, string>;
@@ -116,5 +116,5 @@ export function FieldError({ form, field, children, style }: { form: FieldErrorS
 }
 
 const styles = StyleSheet.create({
-  text: { fontSize: 12, marginTop: 4 },
+  text: { ...TEXT.caption, marginTop: 4 },
 });

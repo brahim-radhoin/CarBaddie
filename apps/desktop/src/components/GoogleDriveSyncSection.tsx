@@ -107,15 +107,15 @@ export function GoogleDriveSyncSection() {
         <div>
           <div className="flex items-center gap-2">
             <Cloud className="h-4 w-4 text-primary" />
-            <h3 className="text-sm font-medium text-foreground">Google Drive</h3>
+            <h3 className="text-lg font-semibold text-foreground">Google Drive</h3>
             <span
-              className={`inline-flex items-center gap-1.5 text-xs font-medium ${status.isConnected ? "text-ok" : "text-muted-foreground"}`}
+              className={`inline-flex items-center gap-1.5 text-xs font-medium${status.isConnected ? "text-ok" : "text-muted-foreground"}`}
             >
               {status.isConnected && <span className="status-dot bg-ok" />}
               {status.isConnected ? "Active" : "Off"}
             </span>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-sm text-foreground-secondary mt-1">
             Keeps your devices in step through a private folder in your Google Drive. Changes made on each device are merged.
           </p>
         </div>
@@ -125,7 +125,7 @@ export function GoogleDriveSyncSection() {
             variant="ghost"
             size="sm"
             onClick={handleDisconnect}
-            className="h-7 text-xs text-destructive hover:bg-destructive/10"
+            className="h-7 text-sm text-destructive hover:bg-destructive/10"
           >
             <LogOut className="h-3 w-3 mr-1" />
             Sign out
@@ -137,7 +137,7 @@ export function GoogleDriveSyncSection() {
         <div className="pt-3 border-t border-border/60 space-y-4">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2.5">
-              <div className="w-5 h-5 rounded-full bg-[#4285F4] text-white flex items-center justify-center font-semibold text-xs">
+              <div className="w-5 h-5 rounded-full bg-[#4285F4] text-white flex items-center justify-center font-medium text-xs">
                 G
               </div>
               <span className="font-medium text-foreground">{status.email || "Connected Google account"}</span>
@@ -150,7 +150,7 @@ export function GoogleDriveSyncSection() {
           </div>
 
           {problem && (
-            <p role="status" className="flex items-start gap-2 text-xs text-foreground">
+            <p role="status" className="flex items-start gap-2 text-base text-foreground">
               <span className={`status-dot mt-1 shrink-0 ${problem.kind === "failed" ? "bg-destructive" : "bg-warn"}`} />
               <span>{problem.text}</span>
             </p>
@@ -159,7 +159,7 @@ export function GoogleDriveSyncSection() {
           <div className="flex items-center justify-between py-2 border-y border-border/40 text-xs">
             <div>
               <p className="font-medium text-foreground">Automatic sync</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-foreground-secondary">
                 Sync at start, every few minutes, when the window is focused and after each change.
               </p>
             </div>
@@ -180,12 +180,12 @@ export function GoogleDriveSyncSection() {
             disabled={isSigningIn}
             className="w-full sm:w-auto h-9 bg-white hover:bg-zinc-100 text-zinc-900 font-medium text-xs gap-2.5 shadow-sm border border-border"
           >
-            <div className="w-4 h-4 rounded-full bg-[#4285F4] text-white flex items-center justify-center font-semibold text-xs">
+            <div className="w-4 h-4 rounded-full bg-[#4285F4] text-white flex items-center justify-center font-medium text-xs">
               G
             </div>
             {isSigningIn ? "Connecting to Google" : "Sign in with Google"}
           </Button>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-foreground-secondary">
             Sign in to sync your garage between devices through your personal Google Drive.
           </p>
 
@@ -200,12 +200,12 @@ export function GoogleDriveSyncSection() {
 
           {showAdvanced && (
             <div className="p-3 rounded-lg border border-border/60 bg-background/50 space-y-1">
-              <label className="text-xs font-medium text-foreground">Custom Google Client ID (Optional)</label>
+              <label className="text-base font-medium text-foreground">Custom Google Client ID (Optional)</label>
               <Input
                 placeholder="Enter custom OAuth Client ID"
                 value={customClientId}
                 onChange={(e) => setCustomClientId(e.target.value)}
-                className="h-7 text-xs font-mono bg-background"
+                className="h-7 text-base font-mono bg-background"
               />
             </div>
           )}

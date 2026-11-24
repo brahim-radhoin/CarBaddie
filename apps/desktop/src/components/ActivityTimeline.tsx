@@ -41,7 +41,7 @@ export function ActivityTimeline({ visits, onSelectDate }: ActivityTimelineProps
             placeholder="Search by service type or notes"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-8 h-8 text-xs bg-background"
+            className="pl-8 h-8 text-base bg-background"
           />
         </div>
         <Button
@@ -65,7 +65,7 @@ export function ActivityTimeline({ visits, onSelectDate }: ActivityTimelineProps
           groupedLogs.map(({ month, items: monthLogs }) => (
             <div key={month} className="space-y-2.5">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-foreground tracking-tight">{month}</span>
+                <span className="text-base font-medium text-foreground tracking-tight">{month}</span>
                 <span className="h-px flex-1 bg-border/60" />
                 <span className="font-mono text-xs text-muted-foreground">{monthLogs.length} {monthLogs.length === 1 ? "visit" : "visits"}</span>
               </div>
@@ -79,7 +79,7 @@ export function ActivityTimeline({ visits, onSelectDate }: ActivityTimelineProps
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-medium text-foreground">{visitTitle(log)}</span>
-                      <span className="font-mono text-xs font-medium text-foreground">
+                      <span className="font-mono text-base font-medium text-foreground">
                         {units.money(log.total_cost_cents)}
                       </span>
                     </div>

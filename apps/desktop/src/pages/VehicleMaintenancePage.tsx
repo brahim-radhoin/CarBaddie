@@ -38,6 +38,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 // Icons
 import { ChevronRight, Plus } from "lucide-react";
 import { SegmentedControl } from "@/components/interior/segmented-control";
+import { FilterChips } from "@/components/FilterChips";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { rowMotion } from "@/lib/motion";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -145,11 +146,11 @@ export function VehicleMaintenancePage() {
                 <UpdateOdometerPopover vehicleId={vehicle.id} currentMileage={vehicle.current_mileage} />
               </div>
               <div className="mt-2">
-                <div className="font-mono text-xl font-medium text-foreground tracking-tight">
+                <div className="font-mono text-xl font-semibold text-foreground tracking-tight">
                   <RollingNumber text={units.toDisplay(vehicle.current_mileage ?? 0).toLocaleString()} />
                   <span className="text-xs font-normal text-muted-foreground ml-1">{units.unit}</span>
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="text-sm text-foreground-secondary mt-0.5">
                   Started at {units.distance(vehicle.initial_mileage ?? 0)}
                 </p>
               </div>
@@ -161,8 +162,8 @@ export function VehicleMaintenancePage() {
                 Total spent
               </span>
               <div className="mt-2">
-                <RollingNumber text={units.money(costs.total_cents)} className="font-mono text-xl font-medium text-foreground tracking-tight" />
-                <p className="text-xs text-muted-foreground mt-0.5 font-mono">
+                <RollingNumber text={units.money(costs.total_cents)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+                <p className="text-sm text-foreground-secondary mt-0.5 font-mono">
                   {units.money(costs.this_year_cents)} this year
                 </p>
               </div>
@@ -179,7 +180,7 @@ export function VehicleMaintenancePage() {
                     ? formatDaysAgo(costs.days_since_last_service)
                     : "No services yet"}
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5 font-mono truncate">
+                <p className="text-sm text-foreground-secondary mt-0.5 font-mono truncate">
                   {costs.last_service_date ? formatISO(costs.last_service_date) : "No service logs yet"}
                 </p>
               </div>
@@ -194,10 +195,10 @@ export function VehicleMaintenancePage() {
                 ) : (
                   <div className="flex items-center gap-2">
                     <span className={`status-dot ${overdueCount > 0 ? "bg-destructive" : dueSoonCount > 0 ? "bg-warn" : "bg-ok"}`} />
-                    <span className="text-sm font-medium text-foreground">{summariseStatuses(upcomingItems)}</span>
+                    <span className="text-base font-medium text-foreground">{summariseStatuses(upcomingItems)}</span>
                   </div>
                 )}
-                <p className="text-xs text-muted-foreground mt-1.5">
+                <p className="text-sm text-foreground-secondary mt-1.5">
                   {serviceTypeSummaries.length} service types logged
                 </p>
               </div>
@@ -207,14 +208,13 @@ export function VehicleMaintenancePage() {
           {/* Service types: what is due first, then the rest, with filters and a sort (same as the phone) */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-border">
-              <h2 className="text-sm font-medium text-foreground">Service types</h2>
+              <h2 className="text-lg font-semibold text-foreground">Service types</h2>
               <div className="flex flex-wrap items-center gap-2">
-                <SegmentedControl
+                <FilterChips
                   label="Show"
-                  compact
                   options={OVERVIEW_FILTERS.map((f) => ({ value: f.id, label: f.label }))}
                   value={filter}
-                  onValueChange={(v) => setFilter(v as OverviewFilter)}
+                  onChange={(v) => setFilter(v)}
                 />
                 <Select value={sort} onValueChange={(v) => setSort(v as OverviewSort)}>
                   <SelectTrigger className="h-8 w-36 text-xs" aria-label="Sort by">
@@ -251,15 +251,19 @@ export function VehicleMaintenancePage() {
                       >
                         <span className={`status-dot ${dot}`} />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-foreground">{row.name}</p>
-                          {row.status !== "NeverDone" && <p className="text-xs text-muted-foreground">{row.message}</p>}
+                          {/* Name, then what it means, then the details on one line: read top to bottom, left to right (as on the phone) */}
+                          <p className="truncate text-lg font-semibold text-foreground">{row.name}</p>
+                          {row.status !== "NeverDone" && <p className="text-sm text-foreground-secondary">{row.message}</p>}
+                          {row.logCount > 0 && (
+                            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                              {[
+                                row.lastDate ? `Last ${formatISO(row.lastDate)}${row.lastMileage != null ? ` at ${units.distance(row.lastMileage)}` : ""}` : null,
+                                `${row.logCount} ${row.logCount === 1 ? "log" : "logs"}`,
+                                units.money(row.totalCents),
+                              ].filter(Boolean).join(" · ")}
+                            </p>
+                          )}
                         </div>
-                        {row.logCount > 0 && (
-                          <div className="hidden md:block text-right text-xs font-mono text-muted-foreground tabular-nums">
-                            <p>{row.logCount} {row.logCount === 1 ? "log" : "logs"} · {units.money(row.totalCents)}</p>
-                            {row.lastDate && <p>Last {formatISO(row.lastDate)}{row.lastMileage != null ? ` · ${units.distance(row.lastMileage)}` : ""}</p>}
-                          </div>
-                        )}
                         <span className={row.status === "Overdue" ? "status-overdue" : row.status === "Upcoming" ? "status-upcoming" : "text-xs text-muted-foreground"}>
                           {STATUS_LABEL[row.status]}
                         </span>
@@ -286,7 +290,7 @@ export function VehicleMaintenancePage() {
           {/* Recent History Table */}
           <div ref={historySectionRef} className="space-y-3 pt-2">
             <div className="flex items-center justify-between pb-2 border-b border-border">
-              <h2 className="text-sm font-medium text-foreground">History</h2>
+              <h2 className="text-lg font-semibold text-foreground">History</h2>
               <Button
                 variant="outline"
                 size="sm"

@@ -9,6 +9,7 @@ import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { YearInReview } from "@/components/YearInReview";
 import { RollingNumber } from "@/components/RollingNumber";
+import { FilterChips } from "@/components/FilterChips";
 import { formatISO } from "@/src/dates";
 import {
   OVERVIEW_FILTERS,
@@ -26,7 +27,7 @@ import {
   visitMatches,
 } from "@carbaddie/core";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useTheme, figures, type Palette } from "@/src/theme";
+import { useTheme, figures, type Palette, TEXT } from "@/src/theme";
 import { Button, Icon, StatusDot } from "@/components/Controls";
 import { useVehicle, useServiceTypeSummaries, useServiceTypes, useDeleteVehicle, useVisitsForVehicle } from "@/src/hooks/useDatabase";
 import { useUpcomingMaintenance } from "@/src/hooks/useUpcomingMaintenance";
@@ -91,12 +92,12 @@ export default function VehicleDetailScreen() {
           <Text style={[styles.logCost, { color: colors.primary }]}>{units.money(visit.total_cost_cents)}</Text>
         </View>
         <View style={styles.logMeta}>
-          <Text style={[styles.logDetail, { color: colors.textSecondary }]}>{formatISO(visit.date)}</Text>
-          <Text style={[styles.logDetail, { color: colors.textSecondary }]}>{units.distance(visit.mileage)}</Text>
-          {visit.shop && <Text style={[styles.logDetail, { color: colors.textSecondary }]}>{visit.shop}</Text>}
+          <Text style={[styles.logDetail, { color: colors.textMuted }]}>{formatISO(visit.date)}</Text>
+          <Text style={[styles.logDetail, { color: colors.textMuted }]}>{units.distance(visit.mileage)}</Text>
+          {visit.shop && <Text style={[styles.logDetail, { color: colors.textMuted }]}>{visit.shop}</Text>}
         </View>
         {notes && (
-          <Text style={[styles.logNotes, { color: colors.textMuted }]} numberOfLines={full ? undefined : 1}>
+          <Text style={[styles.logNotes, { color: colors.textSecondary }]} numberOfLines={full ? undefined : 1}>
             {notes}
           </Text>
         )}
@@ -105,16 +106,16 @@ export default function VehicleDetailScreen() {
             <View key={item.id} style={[styles.itemRow, { borderTopColor: colors.border }]}>
               <View style={styles.logHeader}>
                 <Text style={[styles.logDetail, { color: colors.text }]}>{item.service_type?.name ?? "Service"}</Text>
-                <Text style={[styles.logDetail, { color: colors.textSecondary }]}>{units.money(item.cost_cents)}</Text>
+                <Text style={[styles.logDetail, { color: colors.textMuted }]}>{units.money(item.cost_cents)}</Text>
               </View>
-              {item.notes && <Text style={[styles.logNotes, { color: colors.textMuted }]}>{item.notes}</Text>}
+              {item.notes && <Text style={[styles.logNotes, { color: colors.textSecondary }]}>{item.notes}</Text>}
             </View>
           ))}
         {full && visit.items.some((item) => item.custom_field_values.length > 0) && (
           <View style={[styles.cfvRow, { borderTopColor: colors.border }]}>
             {visit.items.flatMap((item) =>
               item.custom_field_values.map((cfv) => (
-                <Text key={cfv.id} style={[styles.cfvBadge, { color: colors.textSecondary }]}>
+                <Text key={cfv.id} style={[styles.cfvBadge, { color: colors.textMuted }]}>
                   {cfv.custom_field.name}: {cfv.value} {cfv.custom_field.unit ?? ""}
                 </Text>
               ))
@@ -139,7 +140,7 @@ export default function VehicleDetailScreen() {
   };
 
   return (
-    <KeyboardAwareScrollView
+    <KeyboardAwareScrollView overScrollMode="never"
       bottomOffset={24}
       keyboardShouldPersistTaps="handled"
       style={[styles.container, { backgroundColor: colors.background }]}
@@ -150,14 +151,14 @@ export default function VehicleDetailScreen() {
       <View style={[styles.header, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.headerTitleRow}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.headerMake, { color: colors.textSecondary }]}>{vehicle.make}</Text>
+            <Text style={[styles.headerMake, { color: colors.textMuted }]}>{vehicle.make}</Text>
             <Text style={[styles.headerModel, { color: colors.text }]} accessibilityRole="header">{vehicle.model}</Text>
           </View>
           <Button label="Edit details" variant="outline" onPress={() => router.push(`/vehicle/${id}/edit`)} />
         </View>
 
         <View style={styles.specSubRow}>
-          {vehicle.year && <Text style={[styles.specBadge, { color: colors.textSecondary }]}>{vehicle.year}</Text>}
+          {vehicle.year && <Text style={[styles.specBadge, { color: colors.textMuted }]}>{vehicle.year}</Text>}
           {vehicle.vin && <Text style={[styles.headerVin, { color: colors.textMuted }]}>VIN {vehicle.vin}</Text>}
           {vehicle.acquisition_date && <Text style={[styles.headerVin, { color: colors.textMuted }]}>Acquired {formatISO(vehicle.acquisition_date)}</Text>}
         </View>
@@ -170,21 +171,21 @@ export default function VehicleDetailScreen() {
             accessibilityLabel={`Odometer ${units.toDisplay(currentMileage).toLocaleString()} ${units.unit}`}
             accessibilityHint="Opens odometer readings"
           >
-            <RollingNumber text={units.toDisplay(currentMileage).toLocaleString()} style={[styles.kpiValue, figures, { color: colors.text }]} />
             <View style={styles.kpiLabelRow}>
               <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Odometer ({units.unit})</Text>
               <Icon name="chevron" color={colors.textMuted} size={12} />
             </View>
+            <RollingNumber text={units.toDisplay(currentMileage).toLocaleString()} style={[styles.kpiValue, figures, { color: colors.text }]} />
           </Pressable>
           <View style={styles.kpi}>
-            <RollingNumber text={units.money(costs!.total_cents)} style={[styles.kpiValue, figures, { color: colors.text }]} />
             <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Total spent</Text>
+            <RollingNumber text={units.money(costs!.total_cents)} style={[styles.kpiValue, figures, { color: colors.text }]} />
           </View>
           <View style={styles.kpi}>
+            <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Last service</Text>
             <Text style={[styles.kpiValue, figures, { color: colors.text, textAlign: "center" }]} numberOfLines={2}>
               {costs!.days_since_last_service != null ? formatDaysAgo(costs!.days_since_last_service) : "No services yet"}
             </Text>
-            <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Last service</Text>
           </View>
         </View>
 
@@ -223,13 +224,12 @@ export default function VehicleDetailScreen() {
         const rows = overviewRows(upcomingItems, summaries, filter, sort);
         return (
           <View style={styles.tabContent}>
-            <SegmentedTabs
+            <FilterChips
               options={OVERVIEW_FILTERS.map((f) => [f.id, f.label] as const)}
               value={filter}
               onChange={setFilter}
-              role="radiogroup"
               label="Show"
-              style={{ marginBottom: 8 }}
+              style={{ marginBottom: 4 }}
             />
             <View style={styles.activityTools}>
               <PickerField
@@ -274,16 +274,13 @@ export default function VehicleDetailScreen() {
                           <Text style={[styles.urgentMessage, { color: colors.textSecondary, marginBottom: 0 }]}>{row.message}</Text>
                         )}
                         {row.logCount > 0 && (
-                          <View style={styles.summaryMetaRow}>
-                            <Text style={[styles.summaryDetail, figures, { color: colors.textMuted }]}>
-                              {row.logCount} {row.logCount === 1 ? "log" : "logs"} · {units.money(row.totalCents)}
-                            </Text>
-                            {row.lastDate && (
-                              <Text style={[styles.summaryDetail, figures, { color: colors.textMuted }]}>
-                                Last {formatISO(row.lastDate)}{row.lastMileage != null ? ` · ${units.distance(row.lastMileage)}` : ""}
-                              </Text>
-                            )}
-                          </View>
+                          <Text style={[styles.summaryDetail, figures, { color: colors.textMuted, marginTop: 4 }]}>
+                            {[
+                              row.lastDate ? `Last ${formatISO(row.lastDate)}${row.lastMileage != null ? ` at ${units.distance(row.lastMileage)}` : ""}` : null,
+                              `${row.logCount} ${row.logCount === 1 ? "log" : "logs"}`,
+                              units.money(row.totalCents),
+                            ].filter(Boolean).join(" · ")}
+                          </Text>
                         )}
                       </Tap>
                       {due && (
@@ -369,7 +366,7 @@ export default function VehicleDetailScreen() {
                 <View key={label} style={[styles.costCard, { backgroundColor: colors.card, borderColor: colors.border }]} accessible>
                   <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>{label}</Text>
                   <RollingNumber text={value} style={[styles.kpiValue, figures, { color: colors.text }]} />
-                  <Text style={[styles.logDetail, figures, { color: colors.textSecondary }]}>{hint}</Text>
+                  <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>{hint}</Text>
                 </View>
               ))}
             </View>
@@ -392,7 +389,7 @@ export default function VehicleDetailScreen() {
                     <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>Top {costs.top_service_types.length}</Text>
                   </View>
                   {costs.top_service_types.length === 0 ? (
-                    <Text style={[styles.logDetail, { color: colors.textSecondary }]}>No costs recorded yet</Text>
+                    <Text style={[styles.logDetail, { color: colors.textMuted }]}>No costs recorded yet</Text>
                   ) : (
                     costs.top_service_types.map((t) => (
                       <View key={t.service_type_id} style={styles.barRow} accessible>
@@ -429,56 +426,56 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   content: { padding: 16, paddingBottom: 50 },
   header: { borderRadius: 16, borderWidth: 1, padding: 18, marginBottom: 14 },
   headerTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  headerMake: { fontSize: 13, fontWeight: "600" },
-  headerModel: { fontSize: 22, fontWeight: "600", marginTop: 2 },
+  headerMake: { ...TEXT.label },
+  headerModel: { ...TEXT.title, marginTop: 2 },
   specSubRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
-  specBadge: { fontSize: 12, fontWeight: "600" },
-  headerVin: { fontSize: 12, fontFamily: "SpaceMono" },
+  specBadge: { ...TEXT.label },
+  headerVin: { ...TEXT.label, fontFamily: "SpaceMono" },
   kpiRow: { flexDirection: "row", borderTopWidth: 1, marginTop: 14, paddingTop: 14 },
   kpi: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 8 },
-  kpiValue: { fontSize: 16, fontWeight: "600" },
-  kpiLabelRow: { flexDirection: "row", alignItems: "center", gap: 2, marginTop: 2 },
-  kpiLabel: { fontSize: 12, marginTop: 2 },
+  // Three figures share the row, so heading size: title size would collide on a narrow phone.
+  kpiValue: { ...TEXT.heading },
+  kpiLabelRow: { flexDirection: "row", alignItems: "center", gap: 2, marginBottom: 2 },
+  kpiLabel: { ...TEXT.label, marginBottom: 2 },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, marginTop: 12, paddingTop: 12 },
-  statusText: { fontSize: 13, fontWeight: "500", flex: 1 },
+  statusText: { ...TEXT.caption, flex: 1 },
   primaryAction: { marginBottom: 16 },
   urgentAction: { alignSelf: "flex-end" },
   tabBar: { marginBottom: 16 },
   tabContent: { marginBottom: 20 },
   sectionBlock: { marginBottom: 18 },
   sectionHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  sectionTitle: { fontSize: 15, fontWeight: "600", marginBottom: 10 },
-  seeAllText: { fontSize: 13, fontWeight: "600" },
+  sectionTitle: { ...TEXT.heading, marginBottom: 10 },
+  seeAllText: { ...TEXT.label },
   urgentCard: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 10 },
   urgentCardTop: { flexDirection: "row", alignItems: "center", gap: 8 },
-  urgentName: { fontSize: 15, fontWeight: "600", flex: 1 },
-  statusBadgeText: { fontSize: 12, fontWeight: "600" },
-  urgentMessage: { fontSize: 12, marginTop: 4, marginBottom: 10 },
+  urgentName: { ...TEXT.heading, flex: 1 },
+  statusBadgeText: { ...TEXT.label },
+  urgentMessage: { ...TEXT.caption, marginTop: 4, marginBottom: 10 },
   urgentActionRow: { flexDirection: "row", justifyContent: "flex-end" },
   emptyCard: { borderRadius: 12, borderWidth: 1, padding: 20, alignItems: "center" },
-  emptyText: { fontSize: 13 },
+  emptyText: { ...TEXT.caption },
   summaryCard: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 8 },
   overviewRow: { borderRadius: 12, borderWidth: 1, marginBottom: 8, overflow: "hidden" },
   overviewRowPress: { padding: 14 },
   overviewRowAction: { marginRight: 14, marginBottom: 14 },
   summaryTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  summaryName: { fontSize: 14, fontWeight: "600" },
-  summaryTotal: { fontSize: 14, fontWeight: "600" },
-  summaryMetaRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 4 },
-  summaryDetail: { fontSize: 12 },
+  summaryName: { ...TEXT.heading },
+  summaryTotal: { ...TEXT.body },
+  summaryDetail: { ...TEXT.label },
   logCard: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 8 },
   logHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  logService: { fontSize: 14, fontWeight: "600" },
-  logCost: { fontSize: 14, fontWeight: "600" },
+  logService: { ...TEXT.heading },
+  logCost: { ...TEXT.body },
   logMeta: { flexDirection: "row", gap: 12, marginTop: 4 },
-  logDetail: { fontSize: 12 },
-  logNotes: { fontSize: 12, marginTop: 4 },
+  logDetail: { ...TEXT.label },
+  logNotes: { ...TEXT.caption, marginTop: 4 },
   itemRow: { borderTopWidth: 1, marginTop: 8, paddingTop: 6 },
   cfvRow: { borderTopWidth: 1, marginTop: 8, paddingTop: 6, flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  cfvBadge: { fontSize: 12, fontFamily: "SpaceMono" },
+  cfvBadge: { ...TEXT.label, fontFamily: "SpaceMono" },
   activityTools: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 14 },
-  searchInput: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 14 },
-  monthTitle: { fontSize: 14, fontWeight: "600" },
+  searchInput: { ...TEXT.input, flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, },
+  monthTitle: { ...TEXT.heading },
   costGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 12 },
   costCard: { flexBasis: "47%", flexGrow: 1, borderRadius: 12, borderWidth: 1, padding: 12, gap: 2 },
   costPanel: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 12 },
@@ -486,5 +483,5 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   barTrack: { height: 6, borderRadius: 3, overflow: "hidden" },
   barFill: { height: 6, borderRadius: 3 },
   deleteBtn: { marginTop: 10, minHeight: 48, borderRadius: 12, justifyContent: "center", alignItems: "center", backgroundColor: colors.danger },
-  deleteBtnText: { color: colors.background, fontSize: 14, fontWeight: "600" },
+  deleteBtnText: { ...TEXT.button, color: colors.background, },
 });

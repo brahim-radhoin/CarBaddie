@@ -6,7 +6,7 @@ import { changeFromLastYear, parseISO, summariseYear, todayISO, type VehicleRead
 import { Text } from "@/components/Themed";
 import { IconButton } from "@/components/Controls";
 import { RollingNumber } from "@/components/RollingNumber";
-import { useTheme, figures } from "@/src/theme";
+import { useTheme, figures, TEXT } from "@/src/theme";
 import { useUnits } from "@/src/hooks/useUnits";
 
 export function YearInReview({ vehicle }: { vehicle: VehicleRead }) {
@@ -69,16 +69,16 @@ function Row({ label, value, colors }: { label: string; value: string; colors: R
 const styles = StyleSheet.create({
   card: { borderRadius: 14, borderWidth: 1, padding: 14, marginBottom: 12 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 15, fontWeight: "600" },
+  title: { ...TEXT.heading },
   switcher: { flexDirection: "row", alignItems: "center" },
-  year: { fontSize: 15, fontWeight: "600", minWidth: 44, textAlign: "center" },
+  year: { ...TEXT.heading, minWidth: 44, textAlign: "center" },
   pair: { flexDirection: "row", gap: 12, marginTop: 6 },
   cell: { flex: 1 },
-  label: { fontSize: 12 },
-  big: { fontSize: 22, fontWeight: "600", marginTop: 2 },
-  hint: { fontSize: 12, marginTop: 2 },
+  label: { ...TEXT.label },
+  big: { ...TEXT.title, marginTop: 2 },
+  hint: { ...TEXT.caption, marginTop: 2 },
   rows: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 12, paddingTop: 4 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 36, gap: 12 },
-  rowLabel: { fontSize: 13 },
-  rowValue: { fontSize: 13, fontWeight: "500", flexShrink: 1, textAlign: "right" },
+  rowLabel: { ...TEXT.caption },
+  rowValue: { ...TEXT.body, flexShrink: 1, textAlign: "right" },
 });

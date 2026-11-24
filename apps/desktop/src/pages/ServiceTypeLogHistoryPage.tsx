@@ -47,7 +47,7 @@ export function ServiceTypeLogHistoryPage() {
   if (isError || !vehicle || !serviceType) {
     return (
       <div className="max-w-4xl space-y-4">
-        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
           {(error as Error | null)?.message || "Could not load that history"}
         </div>
       </div>
@@ -68,10 +68,10 @@ export function ServiceTypeLogHistoryPage() {
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-medium tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
             {serviceType.name} Log History
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-sm text-foreground-secondary mt-0.5">
             {logs.length} record{logs.length !== 1 ? "s" : ""} on file for this service item.
           </p>
         </div>

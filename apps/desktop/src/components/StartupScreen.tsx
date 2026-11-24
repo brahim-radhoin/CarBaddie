@@ -24,10 +24,10 @@ export function StartupScreen({ backendLogs, progress = 0 }: StartupScreenProps)
         </div>
 
         <div>
-          <h1 className="text-xl font-medium tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
             Car Buddy
           </h1>
-          <p className="text-xs text-muted-foreground mt-1 font-mono">
+          <p className="text-sm text-foreground-secondary mt-1 font-mono">
             Opening your local data
           </p>
         </div>

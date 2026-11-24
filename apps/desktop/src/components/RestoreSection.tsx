@@ -118,10 +118,10 @@ export function RestoreSection() {
   return (
     <div className="rounded-lg border border-border bg-card p-5 space-y-4">
       <div>
-        <h3 className="text-sm font-medium text-foreground">
+        <h3 className="text-lg font-semibold text-foreground">
           Import from backup file
         </h3>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <p className="text-sm text-foreground-secondary mt-0.5">
           Restore vehicles, logs and service types from a Car Buddy backup; you see what it adds before anything changes
         </p>
       </div>
@@ -134,12 +134,12 @@ export function RestoreSection() {
           className="rounded border border-dashed border-border p-6 text-center hover:bg-accent/20 cursor-pointer transition-colors"
         >
           <Upload className="h-5 w-5 mx-auto text-muted-foreground opacity-60 mb-2" />
-          <p className="text-xs font-medium text-foreground">Select backup file</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Click to choose a backup file from your disk</p>
+          <p className="text-base font-medium text-foreground">Select backup file</p>
+          <p className="text-sm text-foreground-secondary mt-0.5">Click to choose a backup file from your disk</p>
         </div>
       ) : (
         <div className="space-y-4 pt-2">
-          <div className="flex items-center justify-between p-3 rounded border border-border bg-background text-xs">
+          <div className="flex items-center justify-between p-3 rounded border border-border bg-background text-base">
             <span className="font-mono text-foreground">{backupFileName}</span>
             <Button variant="ghost" size="sm" onClick={handleClearFile} className="h-6 text-xs text-muted-foreground hover:text-destructive">
               <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove

@@ -36,16 +36,16 @@ export function AddVehiclePage() {
       </div>
 
       <div>
-        <h1 className="text-xl font-medium tracking-tight text-foreground">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
           Add vehicle
         </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <p className="text-sm text-foreground-secondary mt-0.5">
           Make, model, year and the odometer when you got it
         </p>
       </div>
 
       {error && !Object.keys(backendErrors).length && (
-        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
           {(error as any).response?.data?.detail || error.message}
         </div>
       )}

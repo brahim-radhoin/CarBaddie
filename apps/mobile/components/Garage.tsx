@@ -22,7 +22,7 @@ import { Text, TextInput } from "@/components/Themed";
 import { Button, Icon, StatusDot } from "@/components/Controls";
 import { Sheet } from "@/components/Sheet";
 import { VehicleOutline } from "@/components/VehicleOutline";
-import { figures, useTheme } from "@/src/theme";
+import { figures, useTheme, TEXT } from "@/src/theme";
 import { useServiceTypes, useServiceTypeSummaries, useVisitsForVehicle } from "@/src/hooks/useDatabase";
 import { formatISO } from "@/src/dates";
 import { useUpcomingMaintenance } from "@/src/hooks/useUpcomingMaintenance";
@@ -67,7 +67,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
 
   return (
     <View style={[styles.card, { width, height, backgroundColor: colors.card, borderColor: colors.border }]}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.cardBody} nestedScrollEnabled>
+      <ScrollView overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={styles.cardBody} nestedScrollEnabled>
         <View style={styles.headRow}>
         <Tap scale={0.97} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, open`} onPress={open} style={[styles.head, styles.flex]}>
           <View style={styles.flex}>
@@ -322,7 +322,7 @@ function VehicleRow({ vehicle, onOpen }: { vehicle: VehicleRead; onOpen: () => v
     <Tap scale={0.97} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, open`} onPress={onOpen} style={[styles.sheetRow, { borderBottomColor: colors.border }]}>
       <OtherStatus vehicle={vehicle} />
       <Text style={[styles.rowName, styles.flex, { color: colors.text }]} numberOfLines={1}>{vehicle.make} {vehicle.model}</Text>
-      <Text style={[styles.sheetMsg, figures, { color: colors.textMuted }]}>{vehicle.current_mileage != null ? units.distance(vehicle.current_mileage) : ""}</Text>
+      <Text style={[styles.sheetMsg, figures, { color: colors.textSecondary }]}>{vehicle.current_mileage != null ? units.distance(vehicle.current_mileage) : ""}</Text>
       <StarButton vehicle={vehicle} />
     </Tap>
   );
@@ -333,7 +333,7 @@ export function StarPrompt({ vehicles }: { vehicles: VehicleRead[] }) {
   const { colors } = useTheme();
   const router = useRouter();
   return (
-    <ScrollView contentContainerStyle={[styles.empty, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <ScrollView overScrollMode="never" contentContainerStyle={[styles.empty, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Text style={[styles.emptyTitle, { color: colors.text, marginTop: 0 }]} accessibilityRole="header">Star a vehicle</Text>
       <Text style={[styles.emptyBody, { color: colors.textSecondary, marginBottom: 12 }]}>Starred vehicles are the big cards here</Text>
       {vehicles.map((v) => (
@@ -354,32 +354,32 @@ const styles = StyleSheet.create({
   cardBody: { padding: 16, paddingBottom: 20 },
   headRow: { flexDirection: "row", alignItems: "flex-start", gap: 4 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12, minHeight: 48 },
-  name: { fontSize: 20, fontWeight: "600" },
-  sub: { fontSize: 12, marginTop: 2 },
+  name: { ...TEXT.title },
+  sub: { ...TEXT.label, marginTop: 2 },
   odo: { alignItems: "flex-end" },
-  odoValue: { fontSize: 17, fontWeight: "600" },
+  odoValue: { ...TEXT.heading },
   outline: { marginTop: 8, marginBottom: 4 },
   summary: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, marginBottom: 4 },
-  summaryText: { fontSize: 13, fontWeight: "500" },
+  summaryText: { ...TEXT.caption },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
-  rowName: { fontSize: 15, fontWeight: "500" },
-  rowMsg: { fontSize: 12, flexShrink: 1, marginLeft: "auto" },
-  hint: { fontSize: 14, marginTop: 16, lineHeight: 20 },
-  visitDate: { fontSize: 12, minWidth: 86 },
-  sectionLabel: { fontSize: 12, fontWeight: "600", marginTop: 12, marginBottom: 2 },
+  rowName: { ...TEXT.heading },
+  rowMsg: { ...TEXT.caption, flexShrink: 1, marginLeft: "auto" },
+  hint: { ...TEXT.caption, marginTop: 16, },
+  visitDate: { ...TEXT.label, minWidth: 86 },
+  sectionLabel: { ...TEXT.label, marginTop: 12, marginBottom: 2 },
   more: { minHeight: 44, justifyContent: "center", paddingLeft: 18 },
-  moreText: { fontSize: 13, fontWeight: "600" },
+  moreText: { ...TEXT.label },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
   chip: { minHeight: 44, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, alignItems: "center", justifyContent: "center" },
-  chipText: { fontSize: 13, fontWeight: "500" },
+  chipText: { ...TEXT.label },
   empty: { borderRadius: 24, borderWidth: 1, padding: 20, margin: 16 },
-  emptyTitle: { fontSize: 20, fontWeight: "600", marginTop: 12, textAlign: "center" },
-  emptyBody: { fontSize: 14, marginTop: 6, textAlign: "center" },
+  emptyTitle: { ...TEXT.title, marginTop: 12, textAlign: "center" },
+  emptyBody: { ...TEXT.caption, marginTop: 6, textAlign: "center" },
   emptyButton: { marginTop: 16 },
   sheetRow: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
-  sheetMsg: { fontSize: 12, marginTop: 2 },
-  sheetEmpty: { fontSize: 14, paddingVertical: 20, textAlign: "center" },
+  sheetMsg: { ...TEXT.caption, marginTop: 2 },
+  sheetEmpty: { ...TEXT.caption, paddingVertical: 20, textAlign: "center" },
   logButton: { minWidth: 64, paddingHorizontal: 12 },
-  partItem: { fontSize: 13, paddingLeft: 18, paddingVertical: 6 },
-  search: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 15, marginBottom: 8 },
+  partItem: { ...TEXT.caption, paddingLeft: 18, paddingVertical: 6 },
+  search: { ...TEXT.input, minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, marginBottom: 8 },
 });

@@ -196,9 +196,9 @@ const VARIANT_STYLES = {
 } as const;
 
 const SIZE_STYLES = {
-  default: "h-9 px-4 text-[13px]",
+  default: "h-9 px-4 text-sm",
   sm: "h-8 px-3 text-xs",
-  lg: "h-10 px-5 text-sm",
+  lg: "h-10 px-5 text-base",
 } as const;
 
 export function LoadingButton({

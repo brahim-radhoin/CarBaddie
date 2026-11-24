@@ -5,7 +5,7 @@ import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
 import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
-import { useTheme, type Palette } from "@/src/theme";
+import { useTheme, type Palette, TEXT } from "@/src/theme";
 import {
   useServiceType,
   useServiceTypes,
@@ -189,7 +189,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
   }
 
   return (
-    <KeyboardAwareScrollView bottomOffset={24} ref={scrollRef as never} {...form.scrollProps}
+    <KeyboardAwareScrollView overScrollMode="never" bottomOffset={24} ref={scrollRef as never} {...form.scrollProps}
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -209,7 +209,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
       {/* Where it sits on the vehicle: its group in lists and its spot on the garage outline */}
       <Text style={[styles.label, { color: colors.text }]}>Part of the vehicle</Text>
       <PickerField title="Part of the vehicle" value={zone} options={PART_OPTIONS} onChange={(z) => setPickedZone(z ?? "other")} />
-      <Text style={[styles.hint, { color: colors.textMuted }]}>Groups it in lists and marks that part on the garage outline</Text>
+      <Text style={[styles.hint, { color: colors.textSecondary }]}>Groups it in lists and marks that part on the garage outline</Text>
 
       {/* Interval Targets */}
       <View style={styles.row}>
@@ -256,7 +256,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
         </Text>
 
         {candidateCategories.length === 0 ? (
-          <Text style={[styles.emptyNote, { color: colors.textMuted }]}>
+          <Text style={[styles.emptyNote, { color: colors.textSecondary }]}>
             No other service types yet
           </Text>
         ) : (
@@ -308,7 +308,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
         </Text>
 
         {candidateCategories.length === 0 ? (
-          <Text style={[styles.emptyNote, { color: colors.textMuted }]}>
+          <Text style={[styles.emptyNote, { color: colors.textSecondary }]}>
             No other service types yet
           </Text>
         ) : (
@@ -356,7 +356,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
         </Text>
 
         {fields.length === 0 ? (
-          <Text style={[styles.emptyNote, { color: colors.textMuted }]}>
+          <Text style={[styles.emptyNote, { color: colors.textSecondary }]}>
             No custom fields for this service type.
           </Text>
         ) : (
@@ -470,18 +470,17 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center" },
   content: { padding: 20, paddingBottom: 50 },
-  label: { fontSize: 13, fontWeight: "600", marginBottom: 6, marginTop: 14 },
-  hint: { fontSize: 12, marginTop: 6 },
-  subLabel: { fontSize: 12, fontWeight: "600", marginBottom: 4, marginTop: 10 },
+  label: { ...TEXT.label, marginBottom: 6, marginTop: 14 },
+  hint: { ...TEXT.caption, marginTop: 6 },
+  subLabel: { ...TEXT.label, marginBottom: 4, marginTop: 10 },
   row: { flexDirection: "row", gap: 12 },
   halfCol: { flex: 1 },
   input: {
-    borderWidth: 1,
+    ...TEXT.input, borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 15,
-  },
+    },
   section: {
     borderTopWidth: 1,
     marginTop: 24,
@@ -492,29 +491,20 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-  },
+  sectionTitle: { ...TEXT.heading },
   sectionSubtitle: {
-    fontSize: 12,
-    marginTop: 4,
+    ...TEXT.caption, marginTop: 4,
     marginBottom: 12,
-    lineHeight: 16,
-  },
+    },
   emptyNote: {
-    fontSize: 12,
-    marginVertical: 6,
+    ...TEXT.caption, marginVertical: 6,
   },
   badge: {
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
+  badgeText: { ...TEXT.label },
   chipGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -531,17 +521,12 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  chipText: {
-    fontSize: 13,
-  },
+  chipText: { ...TEXT.label },
   addFieldBtn: {
     paddingVertical: 4,
     paddingHorizontal: 8,
   },
-  addFieldBtnText: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
+  addFieldBtnText: { ...TEXT.label },
   fieldCard: {
     borderWidth: 1,
     borderRadius: 12,
@@ -554,19 +539,14 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     alignItems: "center",
     marginBottom: 4,
   },
-  fieldCardIndex: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
+  fieldCardIndex: { ...TEXT.label },
   removeFieldBtn: {
     paddingVertical: 2,
     paddingHorizontal: 6,
   },
   removeFieldBtnText: {
-    color: colors.danger,
-    fontSize: 12,
-    fontWeight: "600",
-  },
+    ...TEXT.label, color: colors.danger,
+    },
   typeSelector: {
     flexDirection: "row",
     gap: 6,
@@ -580,9 +560,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  typePillText: {
-    fontSize: 12,
-  },
+  typePillText: { ...TEXT.label },
   saveBtn: {
     marginTop: 32,
     borderRadius: 12,
@@ -591,10 +569,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     justifyContent: "center",
   },
   saveBtnText: {
-    color: colors.onPrimary,
-    fontSize: 15,
-    fontWeight: "600",
-  },
+    ...TEXT.button, color: colors.onPrimary,
+    },
   deleteBtn: {
     marginTop: 12,
     borderRadius: 12,
@@ -603,9 +579,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.dangerBg,
   },
   deleteBtnText: {
-    color: colors.danger,
-    fontSize: 14,
-    fontWeight: "600",
-  },
+    ...TEXT.button, color: colors.danger,
+    },
 });
 

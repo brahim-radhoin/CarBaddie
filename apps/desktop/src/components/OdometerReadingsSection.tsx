@@ -35,8 +35,8 @@ export function OdometerReadingsSection({ vehicle }: OdometerReadingsSectionProp
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-medium text-foreground">Odometer readings</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <h3 className="text-lg font-semibold text-foreground">Odometer readings</h3>
+          <p className="text-sm text-foreground-secondary mt-0.5">
             Current odometer: {vehicle.current_mileage != null ? units.distance(vehicle.current_mileage) : "unknown"} (the
             highest of the starting odometer, service logs, fill-ups and these readings).
           </p>
@@ -72,7 +72,7 @@ export function OdometerReadingsSection({ vehicle }: OdometerReadingsSectionProp
                 </AlertDialogTrigger>
                 <AlertDialogContent className="text-xs">
                   <AlertDialogHeader>
-                    <AlertDialogTitle className="text-sm font-semibold">Delete this odometer reading?</AlertDialogTitle>
+                    <AlertDialogTitle className="text-base font-medium">Delete this odometer reading?</AlertDialogTitle>
                     <AlertDialogDescription className="text-xs text-muted-foreground">
                       {units.distance(reading.mileage)} on {formatISO(reading.date)} will be removed on every synced device.
                     </AlertDialogDescription>

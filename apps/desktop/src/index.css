@@ -10,6 +10,8 @@
     border-color: var(--border);
   }
   body {
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
     background-color: var(--background);
     color: var(--foreground);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -94,6 +96,21 @@
 }
 
 @theme inline {
+  /* Type: the five styles of core TYPE (packages/core/src/theme.ts), on Tailwind's size names so every
+     class lands on the scale: xs label 12, sm caption 13, base body 15, lg heading 17, xl/2xl title 20.
+     test/type.test.ts fails when these or the classes used drift from it. */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 15px;
+  --text-base--line-height: 21px;
+  --text-lg: 17px;
+  --text-lg--line-height: 22px;
+  --text-xl: 20px;
+  --text-xl--line-height: 26px;
+  --text-2xl: 20px;
+  --text-2xl--line-height: 26px;
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);

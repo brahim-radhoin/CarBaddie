@@ -7,7 +7,7 @@ import { DateField } from "@/components/DateField";
 import { useLocalSearchParams } from "expo-router";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
-import { useTheme, type Palette } from "@/src/theme";
+import { useTheme, type Palette, TEXT } from "@/src/theme";
 import { ValidationError, parseWholeNumber, todayISO as localToday } from "@carbaddie/core";
 import { useVehicle, useAddOdometerReading, useDeleteOdometerReading } from "@/src/hooks/useDatabase";
 import { ScreenSkeleton } from "@/components/Skeleton";
@@ -77,7 +77,7 @@ export default function OdometerScreen() {
   };
 
   return (
-    <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView overScrollMode="never" bottomOffset={24} keyboardShouldPersistTaps="handled" style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
       <View style={[styles.currentCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.currentLabel, { color: muted }]}>Current odometer</Text>
         <Text style={[styles.currentValue, { color: colors.text }]}>
@@ -163,22 +163,22 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 20, paddingBottom: 50 },
   currentCard: { borderRadius: 16, borderWidth: 1, padding: 16, alignItems: "center" },
-  currentLabel: { fontSize: 12, fontWeight: "600" },
-  currentValue: { fontSize: 24, fontWeight: "600", marginTop: 4 },
-  currentHint: { fontSize: 12, marginTop: 4, textAlign: "center" },
-  label: { fontSize: 13, fontWeight: "600", marginBottom: 6, marginTop: 16 },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
-  warning: { fontSize: 12, marginTop: 6 },
+  currentLabel: { ...TEXT.label },
+  currentValue: { ...TEXT.title, marginTop: 4 },
+  currentHint: { ...TEXT.caption, marginTop: 4, textAlign: "center" },
+  label: { ...TEXT.label, marginBottom: 6, marginTop: 16 },
+  input: { ...TEXT.input, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, },
+  warning: { ...TEXT.caption, marginTop: 6 },
   saveBtn: { marginTop: 24, borderRadius: 12, paddingVertical: 16, alignItems: "center" },
-  saveBtnText: { color: colors.onPrimary, fontSize: 16, fontWeight: "600" },
-  sectionTitle: { fontSize: 15, fontWeight: "600", marginTop: 28, marginBottom: 10 },
+  saveBtnText: { ...TEXT.button, color: colors.onPrimary, },
+  sectionTitle: { ...TEXT.heading, marginTop: 28, marginBottom: 10 },
   emptyCard: { borderRadius: 12, borderWidth: 1, padding: 20, alignItems: "center" },
-  emptyText: { fontSize: 13 },
+  emptyText: { ...TEXT.caption },
   readingCard: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 8, flexDirection: "row", alignItems: "center", gap: 10 },
   readingTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  readingMileage: { fontSize: 14, fontWeight: "600" },
-  readingDate: { fontSize: 12 },
-  readingNote: { fontSize: 12, marginTop: 4 },
+  readingMileage: { ...TEXT.heading },
+  readingDate: { ...TEXT.label },
+  readingNote: { ...TEXT.caption, marginTop: 4 },
   deleteBtn: { minHeight: 48, justifyContent: "center", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: colors.dangerBg, borderWidth: 1, borderColor: colors.border },
-  deleteBtnText: { color: colors.danger, fontSize: 12, fontWeight: "600" },
+  deleteBtnText: { ...TEXT.label, color: colors.danger, },
 });

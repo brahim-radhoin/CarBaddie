@@ -142,8 +142,8 @@ export { FUEL_TYPES, DEFAULT_FUEL_TYPE, isFuelTypeId, vehicleFuelType, fuelTypeL
 export type { FuelTypeId } from "./fuel/types";
 export type { CostSummary } from "./maintenance/costs";
 
-export { PALETTES, ACCENTS, DEFAULT_ACCENT, APPEARANCE_SETTING_KEYS, isAccentId, isThemeMode, isOutlineColour, accentColor } from "./theme";
-export type { Palette, ColorScheme, AccentId, ThemeMode, OutlineColour } from "./theme";
+export { PALETTES, ACCENTS, DEFAULT_ACCENT, APPEARANCE_SETTING_KEYS, TYPE, TYPE_SIZES, isAccentId, isThemeMode, isOutlineColour, accentColor } from "./theme";
+export type { Palette, ColorScheme, AccentId, ThemeMode, OutlineColour, TypeRole, TypeStyle } from "./theme";
 
 export { STATUS_LABEL, summariseStatuses } from "./maintenance/status";
 export type { DueStatus } from "./maintenance/status";
@@ -156,3 +156,4 @@ export { ZONE_IDS, ZONE_LABEL, ZONE_OF_SLUG, isZoneId, serviceTypeZone, groupSer
 export type { ZoneId, DrawnZoneId, ZoneStatus, ZoneService } from "./maintenance/zones";
 export { FRAME, SILHOUETTES, sportSpokes } from "./vehicles/silhouettes";
 export type { Hit, Silhouette, SilhouetteZone } from "./vehicles/silhouettes";
+export { ROLL_STAGGER_MS, rollDelays } from "./roll";

@@ -76,8 +76,8 @@ export function UpdateOdometerPopover({ vehicleId, currentMileage }: UpdateOdome
       <PopoverContent align="start" className="w-72 p-4">
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <h3 className="text-sm font-medium text-foreground">Update odometer</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <h3 className="text-lg font-semibold text-foreground">Update odometer</h3>
+            <p className="text-sm text-foreground-secondary mt-0.5">
               Note the mileage between services so due dates stay accurate.
             </p>
           </div>
@@ -95,12 +95,12 @@ export function UpdateOdometerPopover({ vehicleId, currentMileage }: UpdateOdome
               value={mileage}
               onChange={(e) => setMileage(e.target.value)}
               placeholder={currentMileage != null ? String(units.toDisplay(currentMileage)) : "e.g. 55000"}
-              className={cn("h-8 text-xs font-mono bg-background", mileageError && "border-destructive")}
+              className={cn("h-8 text-base font-mono bg-background", mileageError && "border-destructive")}
             />
-            {mileageError && <p className="text-xs text-destructive">{mileageError}</p>}
+            {mileageError && <p className="text-sm text-destructive">{mileageError}</p>}
             {!mileageError && (() => {
               const warning = checks.odometerWarning(date, mileage);
-              return warning ? <p className="text-xs text-warn">{warning}</p> : null;
+              return warning ? <p className="text-sm text-warn">{warning}</p> : null;
             })()}
           </div>
 
@@ -115,9 +115,9 @@ export function UpdateOdometerPopover({ vehicleId, currentMileage }: UpdateOdome
               onChange={(e) => setDate(e.target.value)}
               min={checks.minDate}
               max={checks.maxDate}
-              className={cn("h-8 text-xs font-mono bg-background", fieldErrors.date && "border-destructive")}
+              className={cn("h-8 text-base font-mono bg-background", fieldErrors.date && "border-destructive")}
             />
-            {fieldErrors.date && <p className="text-xs text-destructive">{fieldErrors.date[0]}</p>}
+            {fieldErrors.date && <p className="text-sm text-destructive">{fieldErrors.date[0]}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -128,7 +128,7 @@ export function UpdateOdometerPopover({ vehicleId, currentMileage }: UpdateOdome
               id="odometer_note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="h-8 text-xs bg-background"
+              className="h-8 text-base bg-background"
             />
           </div>
 

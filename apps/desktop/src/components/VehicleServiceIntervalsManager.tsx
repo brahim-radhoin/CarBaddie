@@ -161,10 +161,10 @@ export function VehicleServiceIntervalsManager({
   return (
     <div className="rounded-lg border border-border bg-card p-5 space-y-5">
       <div>
-        <h3 className="text-sm font-medium text-foreground">
+        <h3 className="text-lg font-semibold text-foreground">
           Interval overrides
         </h3>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <p className="text-sm text-foreground-secondary mt-0.5">
           Customize manufacturer recommended maintenance intervals specifically for this vehicle.
         </p>
       </div>
@@ -173,7 +173,7 @@ export function VehicleServiceIntervalsManager({
       {availableServiceTypesForOverride.length > 0 && (
         <div className="flex gap-2">
           <Select value={selectedServiceTypeToAdd} onValueChange={setSelectedServiceTypeToAdd}>
-            <SelectTrigger className="h-8 text-xs bg-background flex-1">
+            <SelectTrigger className="h-8 text-base bg-background flex-1">
               <SelectValue placeholder="Add interval for another service type" />
             </SelectTrigger>
             <SelectContent>
@@ -228,7 +228,7 @@ export function VehicleServiceIntervalsManager({
                       placeholder={st.recommended_interval_km ? units.toDisplay(st.recommended_interval_km).toString() : units.unit}
                       value={entry.km}
                       onChange={(e) => handleInputChange(st.id, "km", e.target.value)}
-                      className="h-7 text-xs font-mono w-28 bg-background"
+                      className="h-7 text-base font-mono w-28 bg-background"
                     />
                   </td>
                   <td className="py-2.5 px-3">
@@ -237,7 +237,7 @@ export function VehicleServiceIntervalsManager({
                       placeholder={st.recommended_interval_days?.toString() || "days"}
                       value={entry.days}
                       onChange={(e) => handleInputChange(st.id, "days", e.target.value)}
-                      className="h-7 text-xs font-mono w-24 bg-background"
+                      className="h-7 text-base font-mono w-24 bg-background"
                     />
                   </td>
                   <td className="py-2.5 px-3 text-right">

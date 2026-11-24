@@ -122,11 +122,11 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
         {/* Make and Model */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="make" className="text-xs font-medium text-foreground">
+            <Label htmlFor="make" className="text-base font-medium text-foreground">
               Make <span className="text-destructive">*</span>
             </Label>
             <Select value={formData.make} onValueChange={(val) => handleSelectChange("make", val)} disabled={isSubmitting}>
-              <SelectTrigger id="make" className={cn("h-8 text-xs bg-background", getFieldError("make") && "border-destructive")}>
+              <SelectTrigger id="make" className={cn("h-8 text-base bg-background", getFieldError("make") && "border-destructive")}>
                 <SelectValue placeholder="Select make" />
               </SelectTrigger>
               <SelectContent>
@@ -137,11 +137,11 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
                 ))}
               </SelectContent>
             </Select>
-            {getFieldError("make") && <p className="text-xs text-destructive">{getFieldError("make")}</p>}
+            {getFieldError("make") && <p className="text-sm text-destructive">{getFieldError("make")}</p>}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="model" className="text-xs font-medium text-foreground">
+            <Label htmlFor="model" className="text-base font-medium text-foreground">
               Model <span className="text-destructive">*</span>
             </Label>
             <Select
@@ -151,7 +151,7 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
             >
               <SelectTrigger
                 id="model"
-                className={cn("h-8 text-xs bg-background", getFieldError("model") && "border-destructive")}
+                className={cn("h-8 text-base bg-background", getFieldError("model") && "border-destructive")}
               >
                 <SelectValue placeholder={modelsLoading ? "Loading" : !formData.make ? "Select make first" : "Select model"} />
               </SelectTrigger>
@@ -163,18 +163,18 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
                 ))}
               </SelectContent>
             </Select>
-            {getFieldError("model") && <p className="text-xs text-destructive">{getFieldError("model")}</p>}
+            {getFieldError("model") && <p className="text-sm text-destructive">{getFieldError("model")}</p>}
           </div>
         </div>
 
         {/* Year and VIN */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="year" className="text-xs font-medium text-foreground">
+            <Label htmlFor="year" className="text-base font-medium text-foreground">
               Year
             </Label>
             <Select value={formData.year} onValueChange={(val) => handleSelectChange("year", val)} disabled={isSubmitting}>
-              <SelectTrigger id="year" className={cn("h-8 text-xs bg-background", getFieldError("year") && "border-destructive")}>
+              <SelectTrigger id="year" className={cn("h-8 text-base bg-background", getFieldError("year") && "border-destructive")}>
                 <SelectValue placeholder={yearsLoading ? "..." : "Select year"} />
               </SelectTrigger>
               <SelectContent>
@@ -192,11 +192,11 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
                   ))}
               </SelectContent>
             </Select>
-            {getFieldError("year") && <p className="text-xs text-destructive">{getFieldError("year")}</p>}
+            {getFieldError("year") && <p className="text-sm text-destructive">{getFieldError("year")}</p>}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="vin" className="text-xs font-medium text-foreground">
+            <Label htmlFor="vin" className="text-base font-medium text-foreground">
               VIN <span className="text-muted-foreground font-normal">(11-17 alphanumeric)</span>
             </Label>
             <Input
@@ -207,19 +207,19 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
               minLength={11}
               maxLength={17}
               placeholder="e.g. 1HGCR2F83HA..."
-              className={cn("h-8 text-xs font-mono bg-background", getFieldError("vin") && "border-destructive")}
+              className={cn("h-8 text-base font-mono bg-background", getFieldError("vin") && "border-destructive")}
             />
-            {getFieldError("vin") && <p className="text-xs text-destructive">{getFieldError("vin")}</p>}
+            {getFieldError("vin") && <p className="text-sm text-destructive">{getFieldError("vin")}</p>}
           </div>
         </div>
 
         {/* Type: picks the outline drawn for this vehicle */}
         <div className="space-y-1.5 pt-3 border-t border-border">
-          <Label htmlFor="body_type" className="text-xs font-medium text-foreground">
+          <Label htmlFor="body_type" className="text-base font-medium text-foreground">
             Type
           </Label>
           <Select value={shownType} onValueChange={setPickedType} disabled={isSubmitting}>
-            <SelectTrigger id="body_type" className="h-8 w-full text-xs sm:w-56 bg-background">
+            <SelectTrigger id="body_type" className="h-8 w-full text-base sm:w-56 bg-background">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -234,11 +234,11 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
 
         {/* Fuel type: picks the fuel price its fill-ups start from */}
         <div className="space-y-1.5">
-          <Label htmlFor="fuel_type" className="text-xs font-medium text-foreground">
+          <Label htmlFor="fuel_type" className="text-base font-medium text-foreground">
             Fuel type
           </Label>
           <Select value={shownFuel} onValueChange={setPickedFuel} disabled={isSubmitting}>
-            <SelectTrigger id="fuel_type" className="h-8 w-full text-xs sm:w-56 bg-background">
+            <SelectTrigger id="fuel_type" className="h-8 w-full text-base sm:w-56 bg-background">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -253,7 +253,7 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
 
         {/* Starting odometer & Odometer */}
         <div className="pt-3 border-t border-border">
-          <p className="text-xs font-medium text-foreground mb-3">
+          <p className="text-base font-medium text-foreground mb-3">
             Starting odometer
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -269,10 +269,10 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
                 onChange={handleChange}
                 min="0"
                 placeholder="0"
-                className={cn("h-8 text-xs font-mono bg-background", getFieldError("initial_mileage") && "border-destructive")}
+                className={cn("h-8 text-base font-mono bg-background", getFieldError("initial_mileage") && "border-destructive")}
               />
               {getFieldError("initial_mileage") && (
-                <p className="text-xs text-destructive">{getFieldError("initial_mileage")}</p>
+                <p className="text-sm text-destructive">{getFieldError("initial_mileage")}</p>
               )}
             </div>
 
@@ -288,10 +288,10 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
                 onChange={handleChange}
                 min={vehicleStartDate(selectedYear) ?? undefined}
                 max={todayISO()}
-                className={cn("h-8 text-xs font-mono bg-background", getFieldError("acquisition_date") && "border-destructive")}
+                className={cn("h-8 text-base font-mono bg-background", getFieldError("acquisition_date") && "border-destructive")}
               />
               {getFieldError("acquisition_date") && (
-                <p className="text-xs text-destructive">{getFieldError("acquisition_date")}</p>
+                <p className="text-sm text-destructive">{getFieldError("acquisition_date")}</p>
               )}
             </div>
           </div>

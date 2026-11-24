@@ -6,7 +6,7 @@ import { Tap } from "@/components/Tap";
 import { fieldValueProblem, parseISO, type CustomFieldRead } from "@carbaddie/core";
 import { Text, TextInput } from "@/components/Themed";
 import { DateField } from "@/components/DateField";
-import { useTheme } from "@/src/theme";
+import { useTheme, TEXT } from "@/src/theme";
 
 export function CustomFieldInput({
   field,
@@ -42,7 +42,7 @@ export function CustomFieldInput({
                 onPress={() => onChange(v)}
                 activeOpacity={0.7}
               >
-                <Text style={{ color: selected ? colors.onPrimary : colors.text, fontWeight: selected ? "600" : "500", fontSize: 13 }}>
+                <Text style={{ ...TEXT.caption, color: selected ? colors.onPrimary : colors.text, fontWeight: selected ? "600" : "500", }}>
                   {v === "true" ? "Yes" : "No"}
                 </Text>
               </Tap>
@@ -50,7 +50,7 @@ export function CustomFieldInput({
           })}
           {value !== "" && (
             <Tap accessibilityRole="button" style={[styles.clear, { borderColor: colors.border }]} onPress={() => onChange("")}>
-              <Text style={{ color: colors.textMuted, fontSize: 12 }}>Clear</Text>
+              <Text style={{ ...TEXT.label, color: colors.textMuted, }}>Clear</Text>
             </Tap>
           )}
         </View>
@@ -82,9 +82,9 @@ export function CustomFieldInput({
 
 const styles = StyleSheet.create({
   row: { marginBottom: 4 },
-  label: { fontSize: 13, fontWeight: "600", marginBottom: 6, marginTop: 16 },
+  label: { ...TEXT.label, marginBottom: 6, marginTop: 16 },
   booleanRow: { flexDirection: "row", gap: 8, alignItems: "center" },
   pill: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderRadius: 8, paddingHorizontal: 18 },
   clear: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderRadius: 8, paddingHorizontal: 10 },
-  note: { fontSize: 12, marginTop: 6 },
+  note: { ...TEXT.caption, marginTop: 6 },
 });

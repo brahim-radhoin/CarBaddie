@@ -6,7 +6,7 @@ import { StyleSheet } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useIsFetching } from "@tanstack/react-query";
 import { Text } from "@/components/Themed";
-import { useTheme } from "@/src/theme";
+import { useTheme, TEXT } from "@/src/theme";
 import { getSyncing, subscribeSyncing } from "@/src/services/googleDrive";
 
 export function useBusy(): boolean {
@@ -32,8 +32,14 @@ export function SyncIndicator() {
   const turn = useSharedValue(0);
 
   useEffect(() => {
-    if (busy && !reduce) turn.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.linear }), -1);
-    else cancelAnimation(turn);
+    if (busy && !reduce) {
+      // From 0 every time: withRepeat goes back to where it started, so starting from where a cancelled
+      // run stopped (say 0.8) would turn a fraction of a circle and snap back, over and over.
+      turn.value = 0;
+      turn.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.linear }), -1);
+    } else {
+      cancelAnimation(turn);
+    }
   }, [busy, reduce, turn]);
 
   const ring = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 360}deg` }] }));
@@ -49,6 +55,6 @@ export function SyncIndicator() {
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
   ring: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
-  text: { fontSize: 12 },
+  text: { ...TEXT.label },
 });
 

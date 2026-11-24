@@ -49,7 +49,7 @@ function PriceRow({
   };
   return (
     <div className="flex items-center gap-3 py-2">
-      <label htmlFor={id} className="flex-1 text-sm text-foreground">{label}</label>
+      <label htmlFor={id} className="flex-1 text-base text-foreground">{label}</label>
       <Input
         id={id}
         inputMode="decimal"
@@ -58,7 +58,7 @@ function PriceRow({
         onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
         placeholder="Not set"
-        className="h-8 w-28 bg-background text-right font-mono text-xs"
+        className="h-8 w-28 bg-background text-right font-mono text-base"
       />
       <span className="w-16 text-xs text-muted-foreground">{unitLabel}</span>
     </div>

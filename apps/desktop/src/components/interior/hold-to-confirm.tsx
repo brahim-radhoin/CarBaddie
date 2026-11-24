@@ -297,7 +297,7 @@ export function HoldToConfirm({
       aria-describedby={hintId}
       {...bind}
       style={{ touchAction: "manipulation", WebkitTouchCallout: "none" }}
-      className={`relative isolate inline-grid h-10 select-none place-items-center overflow-hidden rounded-[9px] px-[17px] text-[13px] font-medium outline-none transition-[filter] duration-150 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[#4568FF] ${BASE_STYLES[tone]} ${
+      className={`relative isolate inline-grid h-10 select-none place-items-center overflow-hidden rounded-[9px] px-[17px] text-sm font-medium outline-none transition-[filter] duration-150 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[#4568FF] ${BASE_STYLES[tone]} ${
         disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
       } ${
         phase === "idle" && !disabled

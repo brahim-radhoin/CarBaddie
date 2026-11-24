@@ -213,7 +213,7 @@ export function AddMaintenanceLogPage() {
   if (isVehicleError || !vehicle) {
     return (
       <div className="max-w-2xl space-y-4">
-        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
           {(vehicleError as Error | null)?.message || "Could not load the vehicle"}
         </div>
       </div>
@@ -245,8 +245,8 @@ export function AddMaintenanceLogPage() {
       </div>
 
       <div>
-        <h1 className="text-xl font-medium tracking-tight text-foreground">{title}</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
+        <p className="text-sm text-foreground-secondary mt-0.5">
           {isVisit
             ? "One visit, one or more services: date, odometer reading and shop apply to every service."
             : "Record service date, odometer reading, cost, and technician notes."}
@@ -254,7 +254,7 @@ export function AddMaintenanceLogPage() {
       </div>
 
       {mutationError && (
-        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
           {(mutationError as Error | null)?.message || "An error occurred."}
         </div>
       )}
@@ -264,7 +264,7 @@ export function AddMaintenanceLogPage() {
         <div className="rounded-lg border border-border bg-card p-5 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="date" className="text-xs font-medium text-foreground">
+              <Label htmlFor="date" className="text-base font-medium text-foreground">
                 Date Completed <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -275,12 +275,12 @@ export function AddMaintenanceLogPage() {
                 min={checks.minDate}
                 max={checks.maxDate}
                 required
-                className="h-8 text-xs font-mono bg-background"
+                className="h-8 text-base font-mono bg-background"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="mileage" className="text-xs font-medium text-foreground">
+              <Label htmlFor="mileage" className="text-base font-medium text-foreground">
                 Odometer Reading ({units.unit}) <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -295,11 +295,11 @@ export function AddMaintenanceLogPage() {
                 min="0"
                 step="1"
                 aria-invalid={!!errors.mileage}
-                className={cn("h-8 text-xs font-mono bg-background", errors.mileage && "border-destructive")}
+                className={cn("h-8 text-base font-mono bg-background", errors.mileage && "border-destructive")}
               />
-              {errors.mileage ? <p className="text-xs text-destructive">{errors.mileage}</p> : (() => {
+              {errors.mileage ? <p className="text-sm text-destructive">{errors.mileage}</p> : (() => {
                 const warning = checks.odometerWarning(date, mileage, visitToEdit?.mileage ?? logToEdit?.mileage);
-                return warning ? <p className="text-xs text-warn">{warning}</p> : null;
+                return warning ? <p className="text-sm text-warn">{warning}</p> : null;
               })()}
             </div>
           </div>
@@ -307,14 +307,14 @@ export function AddMaintenanceLogPage() {
           {isVisit && (
             <>
               <div className="space-y-1.5">
-                <Label htmlFor="shop" className="text-xs font-medium text-foreground">
+                <Label htmlFor="shop" className="text-base font-medium text-foreground">
                   Shop / Garage
                 </Label>
-                <PlaceField id="shop" kind="garage" placeholder="e.g. Main Street Auto" value={shop} onChange={setShop} className="h-8 text-xs bg-background" />
+                <PlaceField id="shop" kind="garage" placeholder="e.g. Main Street Auto" value={shop} onChange={setShop} className="h-8 text-base bg-background" />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="visit-notes" className="text-xs font-medium text-foreground">
+                <Label htmlFor="visit-notes" className="text-base font-medium text-foreground">
                   Visit notes
                 </Label>
                 <Textarea
@@ -322,7 +322,7 @@ export function AddMaintenanceLogPage() {
                   placeholder="Invoice number, mechanic recommendations, anything about the visit as a whole..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="text-xs min-h-[60px] bg-background"
+                  className="text-base min-h-[60px] bg-background"
                 />
               </div>
             </>
@@ -333,7 +333,7 @@ export function AddMaintenanceLogPage() {
         <div className="space-y-3">
           {isVisit && (
             <div className="flex items-center justify-between pb-2 border-b border-border">
-              <h2 className="text-sm font-medium text-foreground">Service types</h2>
+              <h2 className="text-lg font-semibold text-foreground">Service types</h2>
               <span className="text-xs font-mono text-muted-foreground">
                 {items.length} {items.length === 1 ? "item" : "items"} / {units.money(runningTotal)}
               </span>
@@ -361,7 +361,7 @@ export function AddMaintenanceLogPage() {
               {isVisit && index === 0 && suggestions.length > 0 && (
                 <div className="rounded border border-border bg-secondary/40 p-3 text-xs space-y-2">
                   <div className="font-medium text-foreground">Suggested with this service</div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm text-foreground-secondary">
                     Check to add them to this visit
                   </p>
                   <div className="space-y-1.5 pt-1">
@@ -446,7 +446,7 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
     <div className="rounded-lg border border-border bg-card p-5 space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_10rem_auto] gap-4 items-end">
         <div className="space-y-1.5">
-          <Label htmlFor={id("service_type_id")} className="text-xs font-medium text-foreground">
+          <Label htmlFor={id("service_type_id")} className="text-base font-medium text-foreground">
             Service type <span className="text-destructive">*</span>
           </Label>
           <ServiceTypePicker
@@ -456,11 +456,11 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
             onChange={(value) => onChange({ serviceTypeId: value, values: {} })}
             invalid={!!typeError}
           />
-          {typeError && <p className="text-xs text-destructive">{typeError}</p>}
+          {typeError && <p className="text-sm text-destructive">{typeError}</p>}
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor={id("cost")} className="text-xs font-medium text-foreground">
+          <Label htmlFor={id("cost")} className="text-base font-medium text-foreground">
             Cost ({currency})
           </Label>
           <Input
@@ -472,9 +472,9 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
             min="0"
             step="0.01"
             aria-invalid={!!costError}
-            className={cn("h-8 text-xs font-mono bg-background", costError && "border-destructive")}
+            className={cn("h-8 text-base font-mono bg-background", costError && "border-destructive")}
           />
-          {costError && <p className="text-xs text-destructive">{costError}</p>}
+          {costError && <p className="text-sm text-destructive">{costError}</p>}
         </div>
 
         {canRemove && (
@@ -495,7 +495,7 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
 
       {/* Technician Notes */}
       <div className="space-y-1.5">
-        <Label htmlFor={id("notes")} className="text-xs font-medium text-foreground">
+        <Label htmlFor={id("notes")} className="text-base font-medium text-foreground">
           Notes & Observations
         </Label>
         <Textarea
@@ -503,7 +503,7 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
           placeholder="Parts replaced, fluid viscosity, brand used..."
           value={item.notes}
           onChange={(e) => onChange({ notes: e.target.value })}
-          className="text-xs min-h-[60px] bg-background"
+          className="text-base min-h-[60px] bg-background"
         />
       </div>
 
@@ -511,7 +511,7 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
       {isLoadingCustomFields && <Skeleton className="h-8 w-1/2" />}
       {customFields && customFields.length > 0 && (
         <div className="pt-3 border-t border-border space-y-3">
-          <p className="text-xs font-medium text-foreground">Custom fields</p>
+          <p className="text-base font-medium text-foreground">Custom fields</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {customFields.map((field) => (
               <div key={field.id} className="space-y-1">
@@ -536,7 +536,7 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
                       maxLength={field.field_type === "text" ? 500 : undefined}
                       value={item.values[field.id] || ""}
                       onChange={(e) => setValue(field.id, e.target.value)}
-                      className="h-8 text-xs font-mono bg-background"
+                      className="h-8 text-base font-mono bg-background"
                     />
                     {(() => {
                       const value = item.values[field.id] || "";
@@ -544,7 +544,7 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
                       if (!problem) return null;
                       // A value saved before dates were picked (free text) is kept until it is replaced.
                       return (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm text-foreground-secondary">
                           {field.field_type === "date" ? `Saved as “${value}”. Pick a date to replace it` : problem}
                         </p>
                       );

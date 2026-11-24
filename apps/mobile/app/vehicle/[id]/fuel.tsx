@@ -29,7 +29,7 @@ import { DateField } from "@/components/DateField";
 import { ScreenSkeleton } from "@/components/Skeleton";
 import { PlaceField } from "@/components/PlaceField";
 import { Text, TextInput } from "@/components/Themed";
-import { useTheme, figures, type Palette } from "@/src/theme";
+import { useTheme, figures, type Palette, TEXT } from "@/src/theme";
 import { useVehicle, useAddFuelEntry, useDeleteFuelEntry, useFuelPrice, useSetFuelPrice, useUpdateFuelEntry } from "@/src/hooks/useDatabase";
 import { useUnits } from "@/src/hooks/useUnits";
 import { useHistoryChecks } from "@/src/hooks/useHistoryChecks";
@@ -197,7 +197,7 @@ export default function FuelScreen() {
   ];
 
   return (
-    <KeyboardAwareScrollView
+    <KeyboardAwareScrollView overScrollMode="never"
       ref={scrollRef as never}
       {...form.scrollProps}
       bottomOffset={24}
@@ -210,7 +210,7 @@ export default function FuelScreen() {
           <View key={label} style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]} accessible>
             <Text style={[styles.kpiLabel, { color: muted }]}>{label}</Text>
             <RollingNumber text={value} style={[styles.kpiValue, figures, { color: colors.text }]} />
-            <Text style={[styles.kpiHint, { color: colors.textMuted }]}>{hint}</Text>
+            <Text style={[styles.kpiHint, { color: colors.textSecondary }]}>{hint}</Text>
           </View>
         ))}
       </View>
@@ -373,32 +373,32 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   content: { padding: 20, paddingBottom: 50 },
   kpiGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   kpiCard: { flexBasis: "47%", flexGrow: 1, borderRadius: 12, borderWidth: 1, padding: 12 },
-  kpiLabel: { fontSize: 12, fontWeight: "500" },
-  kpiValue: { fontSize: 16, fontWeight: "600", marginTop: 4 },
-  kpiHint: { fontSize: 12, marginTop: 2 },
-  sectionTitle: { fontSize: 15, fontWeight: "600", marginTop: 28, marginBottom: 6 },
-  hint: { fontSize: 12 },
-  label: { fontSize: 13, fontWeight: "600", marginBottom: 6, marginTop: 16 },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
+  kpiLabel: { ...TEXT.label },
+  kpiValue: { ...TEXT.title, marginTop: 4 },
+  kpiHint: { ...TEXT.caption, marginTop: 2 },
+  sectionTitle: { ...TEXT.heading, marginTop: 28, marginBottom: 6 },
+  hint: { ...TEXT.caption },
+  label: { ...TEXT.label, marginBottom: 6, marginTop: 16 },
+  input: { ...TEXT.input, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, },
   row: { flexDirection: "row", gap: 12 },
-  warning: { fontSize: 12, marginTop: 6 },
-  fieldHint: { fontSize: 12, marginTop: 6 },
+  warning: { ...TEXT.caption, marginTop: 6 },
+  fieldHint: { ...TEXT.caption, marginTop: 6 },
   switchRow: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, borderBottomWidth: 1, marginTop: 8 },
-  switchLabel: { fontSize: 14, flex: 1 },
+  switchLabel: { ...TEXT.body, flex: 1 },
   saveBtn: { marginTop: 24, borderRadius: 12, paddingVertical: 16, alignItems: "center" },
-  saveBtnText: { color: colors.onPrimary, fontSize: 16, fontWeight: "600" },
+  saveBtnText: { ...TEXT.button, color: colors.onPrimary, },
   cancelBtn: { marginTop: 10, minHeight: 48, borderRadius: 12, borderWidth: 1, justifyContent: "center", alignItems: "center" },
-  cancelBtnText: { fontSize: 15, fontWeight: "600" },
+  cancelBtnText: { ...TEXT.button },
   entryActions: { gap: 6 },
   editBtn: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 8, paddingHorizontal: 10, borderWidth: 1 },
-  editBtnText: { fontSize: 12, fontWeight: "600" },
+  editBtnText: { ...TEXT.label },
   emptyCard: { borderRadius: 12, borderWidth: 1, padding: 20, alignItems: "center" },
-  emptyText: { fontSize: 13 },
+  emptyText: { ...TEXT.caption },
   entryCard: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 8, flexDirection: "row", alignItems: "center", gap: 10 },
   entryTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  entryMain: { fontSize: 14, fontWeight: "600", flexShrink: 1 },
-  entryDate: { fontSize: 12 },
-  entryDetail: { fontSize: 12, marginTop: 3 },
+  entryMain: { ...TEXT.heading, flexShrink: 1 },
+  entryDate: { ...TEXT.label },
+  entryDetail: { ...TEXT.label, marginTop: 3 },
   deleteBtn: { minHeight: 48, justifyContent: "center", alignItems: "center", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: colors.dangerBg, borderWidth: 1, borderColor: colors.border },
-  deleteBtnText: { color: colors.danger, fontSize: 12, fontWeight: "600" },
+  deleteBtnText: { ...TEXT.label, color: colors.danger, },
 });

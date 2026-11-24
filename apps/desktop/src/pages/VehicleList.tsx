@@ -68,10 +68,10 @@ export function VehicleList() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <h1 className="text-xl font-medium tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
             Vehicles
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-sm text-foreground-secondary mt-0.5">
             {allVehicles.length} vehicle{allVehicles.length !== 1 ? "s" : ""}
           </p>
         </div>
@@ -99,7 +99,7 @@ export function VehicleList() {
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-xs text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
           Unable to load vehicles
         </div>
       ) : allVehicles.length === 0 ? (
@@ -109,8 +109,8 @@ export function VehicleList() {
           {/* The garage deck: the starred vehicles as big cards with their outline, as on the phone */}
           {deck.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border p-6 text-center">
-              <h2 className="text-sm font-medium text-foreground">Star a vehicle</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Starred vehicles are the big cards here. Click the star on any vehicle below.</p>
+              <h2 className="text-lg font-semibold text-foreground">Star a vehicle</h2>
+              <p className="mt-1 text-sm text-foreground-secondary">Starred vehicles are the big cards here. Click the star on any vehicle below.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
@@ -123,7 +123,7 @@ export function VehicleList() {
           {others.length > 0 && (
             <section className="space-y-3">
               <div className="flex flex-col gap-2.5 border-b border-border pb-3 sm:flex-row sm:items-center">
-                <h2 className="text-sm font-medium text-foreground sm:flex-1">Other vehicles</h2>
+                <h2 className="text-lg font-semibold text-foreground sm:flex-1">Other vehicles</h2>
                 <div className="relative sm:w-64">
                   <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground opacity-60" />
                   <Input
@@ -151,7 +151,7 @@ export function VehicleList() {
               </div>
 
               {filteredAndSortedVehicles.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
+                <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-foreground-secondary">
                   No vehicles match your search
                 </p>
               ) : (

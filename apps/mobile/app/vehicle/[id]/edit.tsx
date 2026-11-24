@@ -7,7 +7,7 @@ import { BodyTypePicker } from "@/components/BodyTypePicker";
 import { FUEL_TYPES, drawableBodyType, parseWholeNumber, todayISO, vehicleFuelType, vehicleStartDate } from "@carbaddie/core";
 import { PickerField } from "@/components/PickerField";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useTheme, type Palette } from "@/src/theme";
+import { useTheme, type Palette, TEXT } from "@/src/theme";
 import { useVehicle, useUpdateVehicle, useDeleteVehicle } from "@/src/hooks/useDatabase";
 import { Text, TextInput } from "@/components/Themed";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -124,7 +124,7 @@ export default function EditVehicleScreen() {
   }
 
   return (
-    <KeyboardAwareScrollView ref={scrollRef as never} {...form.scrollProps} bottomOffset={24} keyboardShouldPersistTaps="handled" style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView overScrollMode="never" ref={scrollRef as never} {...form.scrollProps} bottomOffset={24} keyboardShouldPersistTaps="handled" style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
       <Text style={[styles.label, { color: colors.text }]}>Make *</Text>
       <FieldError form={form} field="make">
         <TextInput style={inputStyle} value={make} onChangeText={(t) => { form.clear("make"); setMake(t); }} />
@@ -210,15 +210,15 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center" },
   content: { padding: 20, paddingBottom: 50 },
-  label: { fontSize: 13, fontWeight: "600", marginBottom: 6, marginTop: 14 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  label: { ...TEXT.label, marginBottom: 6, marginTop: 14 },
+  input: { ...TEXT.input, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, },
   dateHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 14, marginBottom: 6 },
   quickDatePill: { minHeight: 40, justifyContent: "center", borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  quickDateText: { fontSize: 12, fontWeight: "600" },
+  quickDateText: { ...TEXT.label },
   saveBtn: { marginTop: 28, borderRadius: 12, paddingVertical: 16, alignItems: "center" },
-  saveBtnText: { color: colors.onPrimary, fontSize: 16, fontWeight: "600" },
+  saveBtnText: { ...TEXT.button, color: colors.onPrimary, },
   dangerSection: { marginTop: 32, paddingTop: 20, borderTopWidth: 1 },
-  dangerTitle: { fontSize: 12, fontWeight: "600", color: colors.danger, marginBottom: 10 },
+  dangerTitle: { ...TEXT.label, color: colors.danger, marginBottom: 10 },
   deleteBtn: { borderRadius: 12, paddingVertical: 14, alignItems: "center", backgroundColor: colors.danger },
-  deleteBtnText: { color: colors.background, fontSize: 14, fontWeight: "600" },
+  deleteBtnText: { ...TEXT.button, color: colors.background, },
 });

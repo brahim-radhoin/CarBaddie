@@ -29,12 +29,12 @@ export function YearInReview({ vehicle }: { vehicle: VehicleRead }) {
   return (
     <section className="rounded-lg border border-border bg-card p-4" aria-label={`Year in review, ${year}`}>
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium text-foreground">Year in review</h2>
+        <h2 className="text-lg font-semibold text-foreground">Year in review</h2>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Earlier year" disabled={older === undefined} onClick={() => older !== undefined && setYear(older)}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="w-12 text-center font-mono text-sm font-medium tabular-nums text-foreground">{year}</span>
+          <span className="w-12 text-center font-mono text-base font-medium tabular-nums text-foreground">{year}</span>
           <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Later year" disabled={newer === undefined} onClick={() => newer !== undefined && setYear(newer)}>
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -42,14 +42,14 @@ export function YearInReview({ vehicle }: { vehicle: VehicleRead }) {
       </div>
       <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1fr_1.4fr]">
         <div>
-          <p className="text-xs text-muted-foreground">Total spent</p>
-          <RollingNumber text={units.money(y.spent_cents)} className="mt-0.5 font-mono text-2xl font-medium text-foreground" />
-          <p className="mt-0.5 text-xs text-muted-foreground">{spentChange ?? "Nothing to compare with yet"}</p>
+          <p className="text-sm text-foreground-secondary">Total spent</p>
+          <RollingNumber text={units.money(y.spent_cents)} className="mt-0.5 font-mono text-2xl font-semibold text-foreground" />
+          <p className="mt-0.5 text-sm text-foreground-secondary">{spentChange ?? "Nothing to compare with yet"}</p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground">Fuel spent</p>
-          <RollingNumber text={units.money(y.fuel_spent_cents)} className="mt-0.5 font-mono text-2xl font-medium text-foreground" />
-          <p className="mt-0.5 text-xs text-muted-foreground">{fuelChange ?? (y.fuel_volume_ml ? units.volume(y.fuel_volume_ml) : "No fill-ups")}</p>
+          <p className="text-sm text-foreground-secondary">Fuel spent</p>
+          <RollingNumber text={units.money(y.fuel_spent_cents)} className="mt-0.5 font-mono text-2xl font-semibold text-foreground" />
+          <p className="mt-0.5 text-sm text-foreground-secondary">{fuelChange ?? (y.fuel_volume_ml ? units.volume(y.fuel_volume_ml) : "No fill-ups")}</p>
         </div>
         <dl className="divide-y divide-border/60 text-xs">
           {rows.map(([label, value]) => (

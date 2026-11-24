@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/Themed";
 import { Button } from "@/components/Controls";
 import { BottomSheet } from "@/components/BottomSheet";
-import { useTheme } from "@/src/theme";
+import { useTheme, TEXT } from "@/src/theme";
 
 /**
  * A bottom sheet with a title and a Close button. Content scrolls when it is long, and the sheet
@@ -21,19 +21,19 @@ export function Sheet({ visible, title, subtitle, onClose, children }: { visible
       header={
         <>
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">{title}</Text>
-          {subtitle ? <Text style={[styles.subtitle, { color: colors.textMuted }]}>{subtitle}</Text> : null}
+          {subtitle ? <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text> : null}
         </>
       }
     >
-      <ScrollView keyboardShouldPersistTaps="handled" style={styles.body}>{children}</ScrollView>
+      <ScrollView overScrollMode="never" keyboardShouldPersistTaps="handled" style={styles.body}>{children}</ScrollView>
       <Button label="Close" variant="outline" onPress={onClose} style={styles.close} />
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 17, fontWeight: "600" },
-  subtitle: { fontSize: 12, marginTop: 2 },
+  title: { ...TEXT.heading },
+  subtitle: { ...TEXT.caption, marginTop: 2 },
   body: { marginTop: 8, flexGrow: 0 },
   close: { marginTop: 12 },
 });

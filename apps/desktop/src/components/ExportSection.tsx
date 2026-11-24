@@ -108,10 +108,10 @@ export function ExportSection({ allVehicles }: ExportSectionProps) {
   return (
     <div className="rounded-lg border border-border bg-card p-5 space-y-4">
       <div>
-        <h3 className="text-sm font-medium text-foreground">
+        <h3 className="text-lg font-semibold text-foreground">
           Export backup
         </h3>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <p className="text-sm text-foreground-secondary mt-0.5">
           Generate an offline JSON snapshot compatible with both Car Buddy desktop and mobile.
         </p>
       </div>
@@ -120,17 +120,17 @@ export function ExportSection({ allVehicles }: ExportSectionProps) {
         {/* Vehicles Selection */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-foreground">Select vehicles</span>
+            <span className="text-base font-medium text-foreground">Select vehicles</span>
             <Button variant="ghost" size="sm" onClick={toggleSelectAll} className="h-6 text-xs px-2 text-muted-foreground">
               {allSelected ? "Deselect all" : "Select all"}
             </Button>
           </div>
           <div className="rounded border border-border bg-background p-2.5 max-h-36 overflow-y-auto space-y-1.5">
             {allVehicles.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No vehicles registered.</p>
+              <p className="text-sm text-foreground-secondary">No vehicles registered.</p>
             ) : (
               allVehicles.map((v) => (
-                <label key={v.id} className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+                <label key={v.id} className="flex items-center gap-2 text-base text-foreground cursor-pointer">
                   <Checkbox
                     checked={selectedVehicleIds.includes(v.id)}
                     onCheckedChange={() => handleVehicleSelect(v.id)}
@@ -148,17 +148,17 @@ export function ExportSection({ allVehicles }: ExportSectionProps) {
         <div className="space-y-4">
           <div className="flex items-center justify-between pt-1">
             <div className="space-y-0.5">
-              <Label className="text-xs font-medium text-foreground">Include service records</Label>
-              <p className="text-xs text-muted-foreground">Include maintenance history and costs</p>
+              <Label className="text-base font-medium text-foreground">Include service records</Label>
+              <p className="text-sm text-foreground-secondary">Include maintenance history and costs</p>
             </div>
             <Switch checked={includeLogs} onCheckedChange={setIncludeLogs} />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-foreground">Date range (optional)</Label>
+            <Label className="text-base font-medium text-foreground">Date range (optional)</Label>
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="w-full justify-start text-xs font-mono h-8 bg-background">
+                <Button variant="outline" size="sm" className="w-full justify-start text-base font-mono h-8 bg-background">
                   <CalendarIcon className="mr-2 h-3.5 w-3.5 opacity-60" />
                   {dateRange?.from ? (
                     dateRange.to ? (

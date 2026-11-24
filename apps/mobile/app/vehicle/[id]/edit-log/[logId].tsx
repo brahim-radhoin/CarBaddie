@@ -6,7 +6,7 @@ import { PickerField, serviceTypeOptions } from "@/components/PickerField";
 import { CustomFieldInput } from "@/components/CustomFieldInput";
 import { addDaysISO, todayISO } from "@/src/dates";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { useTheme, type Palette } from "@/src/theme";
+import { useTheme, type Palette, TEXT } from "@/src/theme";
 import {
   useMaintenanceLog,
   useUpdateMaintenanceLog,
@@ -149,7 +149,7 @@ export default function EditLogScreen() {
   }
 
   return (
-    <KeyboardAwareScrollView bottomOffset={24} ref={scrollRef as never} {...form.scrollProps}
+    <KeyboardAwareScrollView overScrollMode="never" bottomOffset={24} ref={scrollRef as never} {...form.scrollProps}
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -288,14 +288,13 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
   loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center" },
   content: { padding: 20, paddingBottom: 50 },
-  label: { fontSize: 13, fontWeight: "600", marginBottom: 6, marginTop: 14 },
+  label: { ...TEXT.label, marginBottom: 6, marginTop: 14 },
   input: {
-    borderWidth: 1,
+    ...TEXT.input, borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 15,
-  },
+    },
   textArea: {
     minHeight: 80,
     textAlignVertical: "top",
@@ -319,10 +318,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingVertical: 8,
     marginTop: 10,
   },
-  resetNoticeTitle: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
+  resetNoticeTitle: { ...TEXT.caption },
   dateHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -340,20 +336,13 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  quickDateText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
+  quickDateText: { ...TEXT.label },
   customFieldsSection: {
     marginTop: 18,
   },
-  sectionHeader: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
+  sectionHeader: { ...TEXT.heading },
   warning: {
-    fontSize: 12,
-    marginTop: 6,
+    ...TEXT.caption, marginTop: 6,
   },
   saveBtn: {
     marginTop: 30,
@@ -363,10 +352,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     justifyContent: "center",
   },
   saveBtnText: {
-    color: colors.onPrimary,
-    fontSize: 15,
-    fontWeight: "600",
-  },
+    ...TEXT.button, color: colors.onPrimary,
+    },
   deleteBtn: {
     marginTop: 12,
     borderRadius: 12,
@@ -375,8 +362,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.danger,
   },
   deleteBtnText: {
-    color: colors.background,
-    fontSize: 14,
-    fontWeight: "600",
-  },
+    ...TEXT.button, color: colors.background,
+    },
 });

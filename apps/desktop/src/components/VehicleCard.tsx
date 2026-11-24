@@ -23,10 +23,10 @@ export function VehicleCard({ vehicle }: VehicleCardProps) {
       onClick={() => navigate(`/vehicles/${vehicle.id}`)}
       className="group flex h-full w-full flex-col rounded-lg border border-border bg-card p-4 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <h3 className="truncate pr-8 text-base font-medium leading-tight text-foreground">
+      <h3 className="truncate pr-8 text-lg font-semibold leading-tight text-foreground">
         {vehicle.make} {vehicle.model}
       </h3>
-      <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+      <p className="mt-0.5 flex items-center gap-2 text-sm text-foreground-secondary">
         <span>{vehicle.year ?? "Year unknown"}</span>
         {vehicle.vin && (
           <>
@@ -39,17 +39,17 @@ export function VehicleCard({ vehicle }: VehicleCardProps) {
       <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-4 border-t border-border pt-3">
         <div>
           <dt className="text-xs text-muted-foreground">Odometer</dt>
-          <dd className="mt-0.5 text-sm font-medium tabular-nums text-foreground">
+          <dd className="mt-0.5 text-base font-medium tabular-nums text-foreground">
             {currentMileage !== null && currentMileage !== undefined ? units.distance(currentMileage) : "—"}
           </dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Total spent</dt>
-          <dd className="mt-0.5 text-sm font-medium tabular-nums text-foreground">{units.money(totalCostCents)}</dd>
+          <dd className="mt-0.5 text-base font-medium tabular-nums text-foreground">{units.money(totalCostCents)}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Logs</dt>
-          <dd className="mt-0.5 text-sm font-medium tabular-nums text-foreground">{logs.length}</dd>
+          <dd className="mt-0.5 text-base font-medium tabular-nums text-foreground">{logs.length}</dd>
         </div>
       </dl>
     </button>

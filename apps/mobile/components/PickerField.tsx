@@ -6,7 +6,7 @@ import { haptic } from "@/src/haptics";
 import { groupServiceTypes } from "@carbaddie/core";
 import { Text, TextInput } from "@/components/Themed";
 import { Icon } from "@/components/Controls";
-import { TOUCH, useTheme } from "@/src/theme";
+import { TOUCH, useTheme, TEXT } from "@/src/theme";
 
 /** `group`: options next to each other with the same group get one heading above them. */
 export type PickerOption = { value: string; label: string; hint?: string; group?: string };
@@ -106,7 +106,7 @@ export function PickerField({
                 />
               </View>
             )}
-            <FlatList
+            <FlatList overScrollMode="never"
               data={shown}
               keyExtractor={(o) => o.value}
               keyboardShouldPersistTaps="handled"
@@ -159,15 +159,15 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-  fieldText: { fontSize: 15, flex: 1 },
+  fieldText: { ...TEXT.body, flex: 1 },
   sheet: { maxHeight: "75%" },
-  title: { fontSize: 17, fontWeight: "600", marginBottom: 12 },
+  title: { ...TEXT.heading, marginBottom: 12 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, marginBottom: 8 },
-  searchInput: { flex: 1, minHeight: TOUCH, fontSize: 15 },
+  searchInput: { ...TEXT.input, flex: 1, minHeight: TOUCH, },
   row: { minHeight: TOUCH, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
   rowText: { flex: 1 },
-  rowLabel: { fontSize: 15 },
-  rowHint: { fontSize: 12, marginTop: 2 },
-  empty: { textAlign: "center", paddingVertical: 24, fontSize: 14 },
-  group: { fontSize: 12, fontWeight: "600", paddingTop: 16, paddingBottom: 4 },
+  rowLabel: { ...TEXT.body },
+  rowHint: { ...TEXT.label, marginTop: 2 },
+  empty: { ...TEXT.caption, textAlign: "center", paddingVertical: 24, },
+  group: { ...TEXT.label, paddingTop: 16, paddingBottom: 4 },
 });
