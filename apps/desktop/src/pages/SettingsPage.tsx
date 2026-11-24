@@ -3,6 +3,7 @@ import { AppearanceSection } from "../components/AppearanceSection";
 import { useAppVersion } from "../hooks/useAppVersion";
 import { useVehicles, useServiceTypes, useExportBackup, useWipeDatabase, useSetPreference } from "../api";
 import { motion } from "motion/react";
+import { FuelPrices } from "../components/FuelPrices";
 import { COMMON_CURRENCIES, VOLUME_UNITS, VOLUME_UNIT_NAME, getRemindersEnabled, setRemindersEnabled, todayISO } from "@carbaddie/core";
 import { getRepository } from "../db";
 import { checkRemindersNow } from "../hooks/useReminders";
@@ -183,6 +184,15 @@ export function SettingsPage() {
             selected={units.volumeUnit}
             onSelect={(v) => setPreference({ key: "volume_unit", value: v })}
           />
+        </div>
+
+        {/* Fuel prices: one per fuel type, shared by every vehicle on it */}
+        <div className="pt-4 border-t border-border/60">
+          <p className="text-sm font-medium text-foreground">Fuel prices</p>
+          <p className="text-xs text-muted-foreground mt-0.5 mb-1">
+            Fill-ups start from the price of the vehicle's fuel type; changing it there updates it here
+          </p>
+          <FuelPrices />
         </div>
 
         {/* Currency */}

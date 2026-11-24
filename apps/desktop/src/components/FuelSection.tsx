@@ -1,5 +1,6 @@
 // Fuel for one vehicle: consumption figures, a fill-up form, and the fill-ups (newest first).
 // The same words, numbers and order as the phone's Fuel screen (apps/mobile/app/vehicle/[id]/fuel.tsx).
+import { showSuccess } from "./SuccessTick";
 import { useEffect, useMemo, useRef, useState, FormEvent } from "react";
 import {
   ValidationError,
@@ -7,6 +8,8 @@ import {
   computeFuelStats,
   formatISO,
   fuelPriceOf,
+  fuelTypeLabel,
+  vehicleFuelType,
   parseMoney,
   parseWholeNumber,
   todayISO as localToday,
@@ -38,6 +41,8 @@ import { Pencil, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { rowMotion } from "@/lib/motion";
 import { PlaceField } from "./PlaceField";
+import { RollingNumber } from "./RollingNumber";
+import { shakeInvalid } from "@/lib/shake";
 
 
 export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
@@ -63,7 +68,9 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
 
   // Where the price is fixed people ask for an amount ("20 dinars of fuel"): the price per litre is
   // remembered (synced), the litres are worked out from the amount, and typing litres overrides it.
-  const { data: savedPrice = null } = useFuelPrice();
+  // The vehicle's fuel type picks the price: one price per type, shared by every vehicle on it.
+  const fuelType = vehicleFuelType({ fuel_type: vehicle?.fuel_type });
+  const { data: savedPrice = null } = useFuelPrice(fuelType);
   const setFuelPrice = useSetFuelPrice();
   const lastEntry = vehicle.fuel_entries[0];
   const defaultPrice = savedPrice ?? (lastEntry ? fuelPriceOf(lastEntry.cost_cents, lastEntry.volume_ml) : null);
@@ -80,6 +87,10 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
   const keepsVolume = !!editing && costCents === editing.cost_cents && price === editPrice;
 
   const serverErrors = error instanceof ValidationError ? error.fieldErrors : {};
+  // A save the core refused shakes the fields it named, like a local check does.
+  useEffect(() => {
+    if (error instanceof ValidationError) shakeInvalid(formRef.current);
+  }, [error]);
   const fieldError = (key: string) => localErrors[key] ?? serverErrors[key]?.[0];
 
   const clearForm = () => {
@@ -128,7 +139,10 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
       problems.volume_ml = volume.trim() ? `Enter the fuel in ${units.volumeLabel}, e.g. 42.5.` : `Enter the price of one ${units.volumeLabel}, or the fuel in ${units.volumeLabel}.`;
     }
     setLocalErrors(problems);
-    if (Object.keys(problems).length > 0) return;
+    if (Object.keys(problems).length > 0) {
+      shakeInvalid(formRef.current);
+      return;
+    }
     const entry = {
       date,
       mileage: units.fromDisplay(typedMileage!, editing?.mileage),
@@ -140,10 +154,10 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
     };
     // The price typed for a new fill-up becomes the one the form starts from next time.
     const remember = () => {
-      if (!editing && priceMicro && priceMicro !== savedPrice && !volume.trim()) setFuelPrice.mutate(priceMicro);
+      if (!editing && priceMicro && priceMicro !== savedPrice && !volume.trim()) setFuelPrice.mutate({ fuelType, price: priceMicro });
     };
-    if (editing) update.mutate({ entryId: editing.id, vehicleId: vehicle.id, entry }, { onSuccess: clearForm });
-    else add.mutate({ vehicleId: vehicle.id, entry }, { onSuccess: () => { remember(); clearForm(); } });
+    if (editing) update.mutate({ entryId: editing.id, vehicleId: vehicle.id, entry }, { onSuccess: () => { showSuccess(); clearForm(); } });
+    else add.mutate({ vehicleId: vehicle.id, entry }, { onSuccess: () => { showSuccess(); remember(); clearForm(); } });
   };
 
   const last = vehicle.fuel_entries[0];
@@ -155,9 +169,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
         <div className="kpi-card">
           <span className="text-xs font-medium text-muted-foreground">Average consumption</span>
           <div className="mt-2">
-            <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-              {stats.average_l_per_100km != null ? units.consumption(stats.average_l_per_100km) : "Not yet"}
-            </div>
+            <RollingNumber text={stats.average_l_per_100km != null ? units.consumption(stats.average_l_per_100km) : "Not yet"} className="font-mono text-xl font-medium text-foreground tracking-tight" />
             <p className="text-xs text-muted-foreground mt-0.5">
               {stats.average_l_per_100km != null ? `Over ${units.distance(stats.measured_km)}` : "Needs two full tanks"}
             </p>
@@ -166,9 +178,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
         <div className="kpi-card">
           <span className="text-xs font-medium text-muted-foreground">Last consumption</span>
           <div className="mt-2">
-            <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-              {stats.last_l_per_100km != null ? units.consumption(stats.last_l_per_100km) : "Not yet"}
-            </div>
+            <RollingNumber text={stats.last_l_per_100km != null ? units.consumption(stats.last_l_per_100km) : "Not yet"} className="font-mono text-xl font-medium text-foreground tracking-tight" />
             <p className="text-xs text-muted-foreground mt-0.5">
               {last ? `Last fill-up ${formatISO(last.date)}` : "No fill-ups yet"}
             </p>
@@ -177,7 +187,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
         <div className="kpi-card">
           <span className="text-xs font-medium text-muted-foreground">Fuel spent</span>
           <div className="mt-2">
-            <div className="font-mono text-xl font-medium text-foreground tracking-tight">{units.money(stats.total_cost_cents)}</div>
+            <RollingNumber text={units.money(stats.total_cost_cents)} className="font-mono text-xl font-medium text-foreground tracking-tight" />
             <p className="text-xs text-muted-foreground mt-0.5 font-mono">
               {units.volume(stats.total_volume_ml)} in {stats.fill_ups} {stats.fill_ups === 1 ? "fill-up" : "fill-ups"}
             </p>
@@ -186,9 +196,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
         <div className="kpi-card">
           <span className="text-xs font-medium text-muted-foreground">Fuel cost per {units.unit}</span>
           <div className="mt-2">
-            <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-              {stats.cost_per_km_cents != null ? units.perDistance(stats.cost_per_km_cents) : "Not yet"}
-            </div>
+            <RollingNumber text={stats.cost_per_km_cents != null ? units.perDistance(stats.cost_per_km_cents) : "Not yet"} className="font-mono text-xl font-medium text-foreground tracking-tight" />
             <p className="text-xs text-muted-foreground mt-0.5">From full tank to full tank</p>
           </div>
         </div>
@@ -247,7 +255,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
             {fieldError("cost_cents") && <p className="text-xs text-destructive">{fieldError("cost_cents")}</p>}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="fuel_price" className="text-xs font-medium text-muted-foreground">Price per {units.volumeLabel} ({units.currency})</Label>
+            <Label htmlFor="fuel_price" className="text-xs font-medium text-muted-foreground">Price per {units.volumeLabel} · {fuelTypeLabel(fuelType)} ({units.currency})</Label>
             <Input
               id="fuel_price"
               inputMode="decimal"

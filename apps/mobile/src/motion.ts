@@ -8,7 +8,7 @@ import { Easing, FadeIn, FadeOut, LinearTransition } from "react-native-reanimat
 export const PRESS_IN = { duration: 80, easing: Easing.out(Easing.quad) } as const;
 export const PRESS_OUT = { damping: 15, stiffness: 300, mass: 0.6 } as const;
 /** How far a pressed control shrinks. */
-export const PRESS_SCALE = 0.97;
+export const PRESS_SCALE = 0.95;
 
 export const SHEET_OPEN = { damping: 30, stiffness: 320, mass: 1, overshootClamping: true } as const;
 export const SHEET_CLOSE = { duration: 220, easing: Easing.in(Easing.cubic) } as const;

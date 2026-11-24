@@ -6,6 +6,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { StyleSheet, ScrollView, View, Alert, Platform, ActivityIndicator, Image } from "react-native";
 import { Toggle } from "@/components/Toggle";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
+import { FuelPrices } from "@/components/FuelPrices";
 import { Tap } from "@/components/Tap";
 import { useTheme, type Palette } from "@/src/theme";
 import { Text } from "@/components/Themed";
@@ -519,6 +520,15 @@ export default function SettingsScreen() {
               onChange={(v) => setPreference({ key: "volume_unit", value: v })}
               style={{ marginTop: 10 }}
             />
+          </View>
+
+          {/* Fuel prices: one per fuel type, shared by every vehicle on it */}
+          <View style={[styles.prefRow, { borderTopColor: colors.border, flexDirection: "column", alignItems: "stretch" }]}>
+            <Text style={[styles.prefLabel, { color: colors.text }]}>Fuel prices</Text>
+            <Text style={[styles.prefDesc, { color: colors.textMuted, marginBottom: 6 }]}>
+              Fill-ups start from the price of the vehicle's fuel type; changing it there updates it here
+            </Text>
+            <FuelPrices />
           </View>
 
           {/* Currency */}

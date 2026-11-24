@@ -1,7 +1,11 @@
-import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { rowMotion } from "@/lib/motion";
+import { Link, useNavigate } from "react-router-dom";
 import { useServiceTypes, useDeleteServiceType } from "../api";
 import { ServiceTypeRead } from "../types";
-import { groupServiceTypes } from "@carbaddie/core";
+import { searchServiceTypes, serviceTypeSummary } from "@carbaddie/core";
+import { Input } from "@/components/ui/input";
 import { useUnits } from "../hooks/useUnits";
 
 // UI Components & Icons
@@ -24,15 +28,29 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Plus, Edit, Trash2, MoreHorizontal, ChevronLeft } from "lucide-react";
+import { Plus, Edit, Trash2, MoreHorizontal, ChevronLeft, ChevronDown, Search } from "lucide-react";
 
 export function ManageServiceTypesPage() {
   const { data: serviceTypes = [], isLoading, isError, error } = useServiceTypes();
   const { mutate: deleteServiceType, isPending: isDeleting } = useDeleteServiceType();
   const units = useUnits();
 
-  // Grouped by the part of the vehicle they belong to, the parts the garage outline shows.
-  const groups = groupServiceTypes([...serviceTypes].sort((a, b) => a.name.localeCompare(b.name)));
+  const navigate = useNavigate();
+  const [search, setSearch] = useState("");
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // Grouped by the part of the vehicle (the parts the outline shows); the search matches a name or a
+  // part, as on the phone. A part can be folded away; a search opens every part.
+  const groups = useMemo(
+    () => searchServiceTypes([...serviceTypes].sort((a, b) => a.name.localeCompare(b.name)), search),
+    [serviceTypes, search],
+  );
+  const searching = search.trim().length > 0;
+  const toggle = (zone: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(zone)) next.delete(zone); else next.add(zone);
+      return next;
+    });
 
   if (isLoading) {
     return (
@@ -71,7 +89,7 @@ export function ManageServiceTypesPage() {
             Service types
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Configure maintenance intervals, custom fields, and inter-service relationships.
+            Intervals, extra fields and what each service resets
           </p>
         </div>
         <Button asChild size="sm" className="h-8 px-3 text-xs gap-1.5 self-start sm:self-auto">
@@ -82,50 +100,64 @@ export function ManageServiceTypesPage() {
         </Button>
       </div>
 
-      {/* Categories Table / Data Grid */}
-      <div className="rounded-lg border border-border bg-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-muted/40 border-b border-border text-muted-foreground font-medium">
-              <tr>
-                <th className="py-2.5 px-3.5">Name</th>
-                <th className="py-2.5 px-3.5">Interval ({units.unit})</th>
-                <th className="py-2.5 px-3.5">Interval (days)</th>
-                <th className="py-2.5 px-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            {groups.length === 0 && (
-              <tbody>
-                <tr>
-                  <td colSpan={4} className="py-8 text-center text-muted-foreground">
-                    No service types yet
-                  </td>
-                </tr>
-              </tbody>
-            )}
-            {groups.map((group) => (
-            <tbody key={group.zone} className="divide-y divide-border/60 border-b border-border last:border-b-0">
-              <tr className="bg-muted/20">
-                <th colSpan={4} scope="colgroup" className="py-2 px-3.5 text-xs font-semibold text-foreground">
-                  {group.label} <span className="ml-1 font-normal text-muted-foreground">{group.types.length}</span>
-                </th>
-              </tr>
-              {(
-                group.types.map((type: ServiceTypeRead) => (
-                  <tr key={type.id} className="hover:bg-accent/20 transition-colors">
-                    <td className="py-2.5 px-3.5 font-medium text-foreground">
-                      {type.name}
-                    </td>
-                    <td className="py-2.5 px-3.5 font-mono text-muted-foreground">
-                      {type.recommended_interval_km ? units.distance(type.recommended_interval_km) : "—"}
-                    </td>
-                    <td className="py-2.5 px-3.5 font-mono text-muted-foreground">
-                      {type.recommended_interval_days ? `${type.recommended_interval_days} days` : "—"}
-                    </td>
-                    <td className="py-2.5 px-3.5 text-right">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name or part"
+          aria-label="Search service types by name or part of the vehicle"
+          className="h-9 pl-8 text-xs"
+        />
+      </div>
+
+      {groups.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
+          {searching ? "No service types found" : "No service types yet"}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {groups.map((group) => {
+            const folded = !searching && collapsed.has(group.zone);
+            return (
+              <section key={group.zone} aria-label={group.label}>
+                <button
+                  type="button"
+                  onClick={() => toggle(group.zone)}
+                  disabled={searching}
+                  aria-expanded={!folded}
+                  className="flex w-full items-center gap-2 rounded px-1 py-1.5 text-left text-xs font-medium text-foreground hover:bg-accent/20 disabled:hover:bg-transparent"
+                >
+                  {group.label}
+                  <span className="font-normal text-muted-foreground tabular-nums">{group.types.length}</span>
+                  {!searching && (
+                    <ChevronDown className={`ml-auto h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ${folded ? "-rotate-90" : ""}`} />
+                  )}
+                </button>
+                {!folded && (
+                  <ul className="relative mt-1 divide-y divide-border/60 rounded-lg border border-border bg-card">
+                    <AnimatePresence initial={false} mode="popLayout">
+                    {group.types.map((type: ServiceTypeRead) => (
+                      <motion.li
+                        key={type.id}
+                        {...rowMotion}
+                        className="flex items-center gap-3 px-3.5 py-2 hover:bg-accent/20 transition-colors cursor-pointer"
+                        onClick={() => navigate(`/service-types/${type.id}/edit`)}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            to={`/service-types/${type.id}/edit`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="block truncate text-xs font-medium text-foreground focus-visible:outline-none focus-visible:underline"
+                          >
+                            {type.name}
+                          </Link>
+                          <p className="truncate text-xs text-muted-foreground font-mono">{serviceTypeSummary(type, units.distance)}</p>
+                        </div>
+                        <div onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 rounded text-muted-foreground hover:text-foreground">
+                          <Button variant="ghost" size="icon" className="h-7 w-7 rounded text-muted-foreground hover:text-foreground" aria-label={`More for ${type.name}`}>
                             <MoreHorizontal className="h-3.5 w-3.5" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -160,22 +192,24 @@ export function ManageServiceTypesPage() {
                                   disabled={isDeleting}
                                   className="h-8 text-xs bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                 >
-                                  {isDeleting ? "Deleting..." : "Delete"}
+                                  {isDeleting ? "Deleting" : "Delete"}
                                 </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-            ))}
-          </table>
+                        </div>
+                      </motion.li>
+                    ))}
+                    </AnimatePresence>
+                  </ul>
+                )}
+              </section>
+            );
+          })}
         </div>
-      </div>
+      )}
     </div>
   );
 }

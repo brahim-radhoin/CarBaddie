@@ -75,6 +75,22 @@ export function groupServiceTypes<T extends { slug?: string | null; zone?: strin
   );
 }
 
+/**
+ * Service types grouped by part, narrowed by a search: a part whose name matches keeps all its types
+ * ("brakes" → everything in Wheels and brakes), otherwise types whose name matches. Same on both apps.
+ */
+export function searchServiceTypes<T extends { name: string; slug?: string | null; zone?: string | null }>(
+  types: readonly T[],
+  query: string,
+): { zone: ZoneId; label: string; types: T[] }[] {
+  const q = query.trim().toLowerCase();
+  const groups = groupServiceTypes(types);
+  if (!q) return groups;
+  return groups
+    .map((g) => (g.label.toLowerCase().includes(q) ? g : { ...g, types: g.types.filter((t) => t.name.toLowerCase().includes(q)) }))
+    .filter((g) => g.types.length > 0);
+}
+
 export type ZoneStatus = "overdue" | "soon" | "ok";
 
 /** The worst of a zone's services. Only Overdue and Due soon count; the rest is on track. */
@@ -111,4 +127,19 @@ export function groupByZone(
     groups[zone].push(service);
   }
   return groups;
+}
+
+/** One line under a service type in the lists: "Every 10,000 km or 365 days · 2 fields". The same on both apps. */
+export function serviceTypeSummary(
+  type: { recommended_interval_km?: number | null; recommended_interval_days?: number | null; fields?: readonly unknown[] },
+  formatDistance: (km: number) => string,
+): string {
+  const every = [
+    type.recommended_interval_km ? formatDistance(type.recommended_interval_km) : null,
+    type.recommended_interval_days ? `${type.recommended_interval_days} ${type.recommended_interval_days === 1 ? "day" : "days"}` : null,
+  ].filter(Boolean);
+  const parts = [every.length ? `Every ${every.join(" or ")}` : "No interval"];
+  const fields = type.fields?.length ?? 0;
+  if (fields > 0) parts.push(`${fields} ${fields === 1 ? "field" : "fields"}`);
+  return parts.join(" · ");
 }

@@ -1,3 +1,4 @@
+import { SuccessTickHost } from "./components/SuccessTick";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
@@ -22,6 +23,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             {/* Every motion animation follows the system's reduce-motion setting. */}
             <MotionConfig reducedMotion="user">
               <App />
+              <SuccessTickHost />
             </MotionConfig>
           </AppPreferencesProvider>
         </ThemeProvider>

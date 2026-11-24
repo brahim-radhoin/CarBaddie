@@ -137,6 +137,8 @@ const backupVehicleSchema = z.object({
   // kinds: a newer app may write kinds this one doesn't know.
   body_type: optionalString,
   is_favorite: z.boolean().nullish().transform((v) => v ?? null),
+  /** Added with schema v11; absent in older files. A string: a newer app may know more fuel types. */
+  fuel_type: optionalString,
   maintenance_logs: z.array(backupLogSchema).default([]),
   interval_overrides: z.array(backupOverrideSchema).default([]),
   odometer_readings: z.array(backupOdometerReadingSchema).default([]),
@@ -234,6 +236,7 @@ export function encodeBackup({ serviceTypes, vehicles, serviceEvents = [], confi
       acquisition_date: v.acquisition_date ?? null,
       body_type: v.body_type ?? null,
       is_favorite: v.is_favorite ?? null,
+      fuel_type: v.fuel_type ?? null,
       maintenance_logs: v.maintenance_logs.map((log) => ({
         id: fileIdFor("log", log.id),
         vehicle_id: vehicleFileId,

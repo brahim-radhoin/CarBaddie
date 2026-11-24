@@ -3,8 +3,12 @@
 //   /vehicles/:vehicleId/add-log            new visit (?service_type_id= preselects the first item)
 //   /vehicles/:vehicleId/visits/:visitId/edit
 //   /vehicles/:vehicleId/logs/:logId/edit   a standalone log; a visit's item opens its visit
+import { showSuccess } from "../components/SuccessTick";
+import { ServiceTypePicker } from "../components/ServiceTypePicker";
 import { PlaceField } from "../components/PlaceField";
-import { useState, useEffect, FormEvent, useMemo, ReactNode } from "react";
+import { useState, useEffect, useRef, FormEvent, useMemo, ReactNode } from "react";
+import { shakeInvalid } from "@/lib/shake";
+import { cn } from "@/lib/utils";
 import { useParams, useNavigate, useSearchParams, Link, Navigate } from "react-router-dom";
 import {
   useVehicle,
@@ -17,17 +21,15 @@ import {
   useUpdateMaintenanceLog,
 } from "../api";
 import { CustomFieldValueCreate, CustomFieldValueRead, Id, ServiceItemUpdate, ServiceTypeRead } from "../types";
-import { centsToInput, fieldValueProblem, groupServiceTypes, parseMoney, parseWholeNumber, todayISO } from "@carbaddie/core";
+import { centsToInput, fieldValueProblem, parseMoney, parseWholeNumber, todayISO } from "@carbaddie/core";
 import { useUnits } from "../hooks/useUnits";
 import { useHistoryChecks } from "../hooks/useHistoryChecks";
-import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 
 // UI Components & Icons
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -130,20 +132,33 @@ export function AddMaintenanceLogPage() {
 
   const runningTotal = items.reduce((sum, item) => sum + (parseMoney(item.cost) ?? 0), 0);
 
+  const formRef = useRef<HTMLFormElement>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const clearError = (key: string) =>
+    setErrors((prev) => {
+      if (!(key in prev)) return prev;
+      const { [key]: _gone, ...rest } = prev;
+      return rest;
+    });
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!vehicleId) return;
-    if (items.some((item) => !item.serviceTypeId)) {
-      toast.error("Please select a service type for every service");
+    const problems: Record<string, string> = {};
+    for (const item of items) {
+      if (!item.serviceTypeId) problems[`type:${item.key}`] = "Pick a service type";
+      if (parseMoney(item.cost) === null) problems[`cost:${item.key}`] = "Enter the cost as an amount, e.g. 45.90";
+    }
+    const typedMileage = parseWholeNumber(mileage);
+    if (typedMileage === null) problems.mileage = "Enter the odometer reading as a whole number, e.g. 55000";
+    setErrors(problems);
+    if (Object.keys(problems).length > 0) {
+      shakeInvalid(formRef.current);
       return;
     }
     const parsed: ServiceItemUpdate[] = [];
     for (const item of items) {
-      const costCents = parseMoney(item.cost);
-      if (costCents === null) {
-        toast.error("Enter each cost as an amount, e.g. 45.90");
-        return;
-      }
+      const costCents = parseMoney(item.cost)!;
       parsed.push({
         id: item.id,
         service_type_id: item.serviceTypeId,
@@ -152,13 +167,8 @@ export function AddMaintenanceLogPage() {
         custom_field_values: filledValues(item.values),
       });
     }
-    const typedMileage = parseWholeNumber(mileage);
-    if (typedMileage === null) {
-      toast.error("Enter the odometer reading as a whole number, e.g. 55000");
-      return;
-    }
-    const mileageKm = units.fromDisplay(typedMileage, visitToEdit?.mileage ?? logToEdit?.mileage);
-    const done = { onSuccess: () => navigate(`/vehicles/${vehicleId}`) };
+    const mileageKm = units.fromDisplay(typedMileage!, visitToEdit?.mileage ?? logToEdit?.mileage);
+    const done = { onSuccess: () => { showSuccess(); navigate(`/vehicles/${vehicleId}`); } };
 
     if (mode === "log" && logId) {
       const [item] = parsed;
@@ -249,7 +259,7 @@ export function AddMaintenanceLogPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
         {/* Visit header */}
         <div className="rounded-lg border border-border bg-card p-5 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -278,13 +288,16 @@ export function AddMaintenanceLogPage() {
                 type="number"
                 placeholder={vehicle?.current_mileage != null ? `e.g. ${units.toDisplay(vehicle.current_mileage)} (current)` : "e.g. 125000"}
                 value={mileage}
-                onChange={(e) => setMileage(e.target.value)}
+                onChange={(e) => {
+                  clearError("mileage");
+                  setMileage(e.target.value);
+                }}
                 min="0"
                 step="1"
-                required
-                className="h-8 text-xs font-mono bg-background"
+                aria-invalid={!!errors.mileage}
+                className={cn("h-8 text-xs font-mono bg-background", errors.mileage && "border-destructive")}
               />
-              {(() => {
+              {errors.mileage ? <p className="text-xs text-destructive">{errors.mileage}</p> : (() => {
                 const warning = checks.odometerWarning(date, mileage, visitToEdit?.mileage ?? logToEdit?.mileage);
                 return warning ? <p className="text-xs text-warn">{warning}</p> : null;
               })()}
@@ -335,7 +348,13 @@ export function AddMaintenanceLogPage() {
               serviceTypes={serviceTypes}
               currency={units.currency}
               canRemove={isVisit && items.length > 1}
-              onChange={(patch) => updateItem(item.key, patch)}
+              onChange={(patch) => {
+                if ("cost" in patch) clearError(`cost:${item.key}`);
+                if ("serviceTypeId" in patch) clearError(`type:${item.key}`);
+                updateItem(item.key, patch);
+              }}
+              typeError={errors[`type:${item.key}`]}
+              costError={errors[`cost:${item.key}`]}
               onRemove={() => removeItem(item.key)}
             >
               {/* Smart Co-Service Suggestions: each one checked is another item of this visit */}
@@ -413,10 +432,12 @@ interface ServiceItemEditorProps {
   onChange: (patch: Partial<ItemDraft>) => void;
   onRemove: () => void;
   children?: ReactNode;
+  typeError?: string;
+  costError?: string;
 }
 
 /** One service of the visit: its type, cost, the type's custom fields and its own notes. */
-function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onChange, onRemove, children }: ServiceItemEditorProps) {
+function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onChange, onRemove, typeError, costError, children }: ServiceItemEditorProps) {
   const { data: customFields, isLoading: isLoadingCustomFields } = useCustomFieldsForServiceType(item.serviceTypeId || undefined);
   const id = (name: string) => `${name}-${item.key}`;
   const setValue = (fieldId: string, value: string) => onChange({ values: { ...item.values, [fieldId]: value } });
@@ -426,25 +447,16 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_10rem_auto] gap-4 items-end">
         <div className="space-y-1.5">
           <Label htmlFor={id("service_type_id")} className="text-xs font-medium text-foreground">
-            Service Type <span className="text-destructive">*</span>
+            Service type <span className="text-destructive">*</span>
           </Label>
-          <Select value={item.serviceTypeId} onValueChange={(value) => onChange({ serviceTypeId: value, values: {} })} required>
-            <SelectTrigger id={id("service_type_id")} className="h-8 text-xs bg-background">
-              <SelectValue placeholder="Select service type" />
-            </SelectTrigger>
-            <SelectContent>
-              {groupServiceTypes(serviceTypes).map((group) => (
-                <SelectGroup key={group.zone}>
-                  <SelectLabel className="text-xs">{group.label}</SelectLabel>
-                  {group.types.map((type) => (
-                    <SelectItem key={type.id} value={String(type.id)} className="text-xs">
-                      {type.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
+          <ServiceTypePicker
+            id={id("service_type_id")}
+            value={item.serviceTypeId}
+            serviceTypes={serviceTypes}
+            onChange={(value) => onChange({ serviceTypeId: value, values: {} })}
+            invalid={!!typeError}
+          />
+          {typeError && <p className="text-xs text-destructive">{typeError}</p>}
         </div>
 
         <div className="space-y-1.5">
@@ -459,8 +471,10 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
             onChange={(e) => onChange({ cost: e.target.value })}
             min="0"
             step="0.01"
-            className="h-8 text-xs font-mono bg-background"
+            aria-invalid={!!costError}
+            className={cn("h-8 text-xs font-mono bg-background", costError && "border-destructive")}
           />
+          {costError && <p className="text-xs text-destructive">{costError}</p>}
         </div>
 
         {canRemove && (

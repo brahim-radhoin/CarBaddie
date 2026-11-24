@@ -1,0 +1,84 @@
+{
+  "format": "carbaddie-sync",
+  "version": 1,
+  "kind": "changes",
+  "device_id": "fixture-device-v11",
+  "seq": 1,
+  "schema_version": 11,
+  "min_reader": 7,
+  "created_at": "2026-11-24T10:00:00.000Z",
+  "tables": {
+    "vehicles": [
+      {
+        "id": "01a20c23-c30c-7d32-baf0-006ee2581af2",
+        "make": "Ford",
+        "model": "Fiesta",
+        "year": 2003,
+        "vin": null,
+        "initial_mileage": null,
+        "acquisition_date": null,
+        "updated_at": "001795500000015-000000-fixture-device-v11",
+        "deleted_at": null,
+        "device_id": "fixture-device-v11",
+        "merged_into": null,
+        "body_type": "car",
+        "is_favorite": 1,
+        "fuel_type": "diesel"
+      }
+    ],
+    "service_types": [
+      {
+        "id": "01a20c23-c306-7bd9-b3e7-c121e2d12a97",
+        "slug": null,
+        "name": "Wheel bearings",
+        "recommended_interval_km": 100000,
+        "recommended_interval_days": null,
+        "updated_at": "001795500000009-000000-fixture-device-v11",
+        "deleted_at": null,
+        "device_id": "fixture-device-v11",
+        "zone": "wheels"
+      }
+    ],
+    "fuel_entries": [
+      {
+        "id": "01a20c23-c312-79eb-b60e-c1bf7d17e895",
+        "vehicle_id": "01a20c23-c30c-7d32-baf0-006ee2581af2",
+        "date": "2026-11-01",
+        "mileage": 120000,
+        "volume_ml": 38000,
+        "cost_cents": 6650,
+        "full_tank": 1,
+        "missed_previous": 0,
+        "station": "Esso",
+        "notes": null,
+        "updated_at": "001795500000021-000000-fixture-device-v11",
+        "deleted_at": null,
+        "device_id": "fixture-device-v11"
+      },
+      {
+        "id": "01a20c23-c318-7942-9bfe-0d059e80905e",
+        "vehicle_id": "01a20c23-c30c-7d32-baf0-006ee2581af2",
+        "date": "2026-11-15",
+        "mileage": 120550,
+        "volume_ml": 33000,
+        "cost_cents": 5900,
+        "full_tank": 1,
+        "missed_previous": 0,
+        "station": null,
+        "notes": null,
+        "updated_at": "001795500000027-000000-fixture-device-v11",
+        "deleted_at": null,
+        "device_id": "fixture-device-v11"
+      }
+    ],
+    "preferences": [
+      {
+        "key": "fuel_price.diesel",
+        "value": "2050000",
+        "updated_at": "001795500000030-000000-fixture-device-v11",
+        "deleted_at": null,
+        "device_id": "fixture-device-v11"
+      }
+    ]
+  }
+}

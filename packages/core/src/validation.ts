@@ -9,6 +9,7 @@
 
 import { formatISO, parseISO } from "./dates.ts";
 import { isZoneId } from "./maintenance/zones.ts";
+import { isFuelTypeId } from "./fuel/types.ts";
 
 /** The first model year: anything earlier is a typo. */
 export const FIRST_MODEL_YEAR = 1886;
@@ -109,6 +110,7 @@ interface VehicleInput {
   initial_mileage?: number | null;
   acquisition_date?: string | null;
   body_type?: string | null;
+  fuel_type?: string | null;
 }
 
 /** What a vehicle's dates are checked against. `year` is the model year after the edit. */
@@ -143,6 +145,7 @@ export function validateVehicle(data: VehicleInput, partial = false, ctx?: Vehic
   c.historyDate("acquisition_date", "The acquisition date", data.acquisition_date, ctx);
   // Writers are strict (a short lowercase id); readers accept anything a newer app wrote.
   if (data.body_type != null && !/^[a-z][a-z0-9_-]{0,39}$/.test(data.body_type)) c.add("body_type", "Not a valid vehicle type.");
+  if (data.fuel_type != null && !isFuelTypeId(data.fuel_type)) c.add("fuel_type", "Pick one of the fuel types.");
   c.done();
 }
 

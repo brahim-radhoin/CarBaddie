@@ -1,4 +1,4 @@
-import { BODY_TYPES, drawableBodyType, guessBodyType, parseWholeNumber, todayISO, vehicleStartDate } from "@carbaddie/core";
+import { BODY_TYPES, FUEL_TYPES, drawableBodyType, guessBodyType, parseWholeNumber, todayISO, vehicleFuelType, vehicleStartDate } from "@carbaddie/core";
 import { toast } from "sonner";
 import { useState, useEffect, FormEvent } from "react";
 import { VehicleCreate, VehicleRead } from "../types";
@@ -37,6 +37,9 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
   // Until the user picks one, a new vehicle's type follows its make (a Yamaha is a motorbike) and an
   // existing one keeps what it has, including a type this version can't draw.
   const [pickedType, setPickedType] = useState<string | null>(null);
+  // Sent only when picked, so an unset vehicle stays unset (counts as unleaded on every device).
+  const [pickedFuel, setPickedFuel] = useState<string | null>(null);
+  const shownFuel = pickedFuel ?? vehicleFuelType({ fuel_type: initialData?.fuel_type });
   const shownMileage = (km?: number | null) => (km != null ? units.toDisplay(km).toString() : "");
   const [formData, setFormData] = useState<VehicleFormData>({
     make: initialData?.make || "",
@@ -104,6 +107,7 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
       initial_mileage: initialMileage != null ? units.fromDisplay(initialMileage, initialData?.initial_mileage) : undefined,
       acquisition_date: formData.acquisition_date || undefined,
       ...(mode === "edit" ? (pickedType !== null ? { body_type: pickedType } : {}) : { body_type: shownType }),
+      ...(pickedFuel !== null ? { fuel_type: pickedFuel } : {}),
     };
     onSubmit(payload);
   };
@@ -220,6 +224,25 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
             </SelectTrigger>
             <SelectContent>
               {BODY_TYPES.map((t) => (
+                <SelectItem key={t.id} value={t.id} className="text-xs">
+                  {t.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Fuel type: picks the fuel price its fill-ups start from */}
+        <div className="space-y-1.5">
+          <Label htmlFor="fuel_type" className="text-xs font-medium text-foreground">
+            Fuel type
+          </Label>
+          <Select value={shownFuel} onValueChange={setPickedFuel} disabled={isSubmitting}>
+            <SelectTrigger id="fuel_type" className="h-8 w-full text-xs sm:w-56 bg-background">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FUEL_TYPES.map((t) => (
                 <SelectItem key={t.id} value={t.id} className="text-xs">
                   {t.label}
                 </SelectItem>

@@ -1,3 +1,5 @@
+import { RollingNumber } from "@/components/RollingNumber";
+import { FieldError, useFieldErrors } from "@/components/FieldError";
 // Fuel for one vehicle: consumption figures, a fill-up form, and the fill-ups (newest first).
 // The same words, numbers and order as the desktop's Fuel tab (apps/desktop/src/components/FuelSection.tsx).
 import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
@@ -14,6 +16,8 @@ import {
   computeFuelStats,
   formatISO,
   fuelPriceOf,
+  fuelTypeLabel,
+  vehicleFuelType,
   parseMoney,
   parseWholeNumber,
   todayISO as localToday,
@@ -42,6 +46,7 @@ export default function FuelScreen() {
   const [editing, setEditing] = useState<FuelEntryRead | null>(null);
   const checks = useHistoryChecks(vehicle, { fuelEntryId: editing?.id });
   const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const form = useFieldErrors(scrollRef);
   const saving = addMutation.isPending || updateMutation.isPending;
   const stats = useMemo(() => computeFuelStats(vehicle?.fuel_entries ?? []), [vehicle?.fuel_entries]);
 
@@ -55,7 +60,9 @@ export default function FuelScreen() {
 
   // Where the price is fixed people ask for an amount ("20 dinars of fuel"): the price per litre is
   // remembered (synced), the litres are worked out from the amount, and typing litres overrides it.
-  const { data: savedPrice = null } = useFuelPrice();
+  // The vehicle's fuel type picks the price: one price per type, shared by every vehicle on it.
+  const fuelType = vehicleFuelType({ fuel_type: vehicle?.fuel_type });
+  const { data: savedPrice = null } = useFuelPrice(fuelType);
   const setFuelPrice = useSetFuelPrice();
   const lastEntry = vehicle?.fuel_entries[0];
   const defaultPrice = savedPrice ?? (lastEntry ? fuelPriceOf(lastEntry.cost_cents, lastEntry.volume_ml) : null);
@@ -109,15 +116,16 @@ export default function FuelScreen() {
     // Litres typed win; otherwise they are worked out from the amount and the price.
     const volumeMl = volume.trim() ? units.parseVolume(volume) : keepsVolume ? editing!.volume_ml : workedOut;
     const badPrice = !!price.trim() && priceMicro === null;
-    const problems = [
-      typedMileage === null && `Enter the odometer in ${units.unit} as a whole number.`,
-      costCents === null && "Enter the amount paid, e.g. 20.",
-      badPrice && `Enter the price of one ${units.volumeLabel}, e.g. 2.525.`,
-      volumeMl === null && !badPrice &&
-        (volume.trim() ? `Enter the fuel in ${units.volumeLabel}, e.g. 42.5.` : `Enter the price of one ${units.volumeLabel}, or the fuel in ${units.volumeLabel}.`),
-    ].filter(Boolean);
-    if (problems.length > 0) {
-      Alert.alert("Check the fill-up", problems.join("\n"));
+    const problems: Record<string, string> = {};
+    if (typedMileage === null) problems.mileage = `Enter the odometer in ${units.unit} as a whole number`;
+    if (costCents === null) problems.cost_cents = "Enter the amount paid, e.g. 20";
+    if (badPrice) problems.price = `Enter the price of one ${units.volumeLabel}, e.g. 2.525`;
+    else if (volumeMl === null) {
+      if (volume.trim()) problems.volume_ml = `Enter the fuel in ${units.volumeLabel}, e.g. 42.5`;
+      else problems.price = `Enter the price of one ${units.volumeLabel}, or the fuel in ${units.volumeLabel}`;
+    }
+    if (Object.keys(problems).length > 0) {
+      form.fail(problems);
       return;
     }
     const data = {
@@ -131,18 +139,20 @@ export default function FuelScreen() {
     };
     // The price typed for a new fill-up becomes the one the form starts from next time.
     const remember = () => {
-      if (!editing && priceMicro && priceMicro !== savedPrice && !volume.trim()) setFuelPrice.mutate(priceMicro);
+      if (!editing && priceMicro && priceMicro !== savedPrice && !volume.trim()) setFuelPrice.mutate({ fuelType, price: priceMicro });
     };
     const callbacks = {
       onSuccess: () => {
         remember();
         clearForm();
       },
-      onError: (err: Error) =>
+      onError: (err: Error) => {
+        if (form.fromError(err)) return;
         Alert.alert(
-          "Error",
+          "Could not save",
           err instanceof ValidationError ? Object.values(err.fieldErrors).flat().join("\n") : err.message || "Failed to save.",
-        ),
+        );
+      },
     };
     if (editing) updateMutation.mutate({ entryId: editing.id, vehicleId: vehicle.id, data }, callbacks);
     else addMutation.mutate({ vehicleId: vehicle.id, data }, callbacks);
@@ -189,6 +199,7 @@ export default function FuelScreen() {
   return (
     <KeyboardAwareScrollView
       ref={scrollRef as never}
+      {...form.scrollProps}
       bottomOffset={24}
       keyboardShouldPersistTaps="handled"
       style={[styles.container, { backgroundColor: colors.background }]}
@@ -198,7 +209,7 @@ export default function FuelScreen() {
         {kpis.map(([label, value, hint]) => (
           <View key={label} style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]} accessible>
             <Text style={[styles.kpiLabel, { color: muted }]}>{label}</Text>
-            <Text style={[styles.kpiValue, figures, { color: colors.text }]}>{value}</Text>
+            <RollingNumber text={value} style={[styles.kpiValue, figures, { color: colors.text }]} />
             <Text style={[styles.kpiHint, { color: colors.textMuted }]}>{hint}</Text>
           </View>
         ))}
@@ -210,14 +221,16 @@ export default function FuelScreen() {
       </Text>
 
       <Text style={[styles.label, { color: colors.text }]}>Odometer ({units.unit}) *</Text>
-      <TextInput
-        style={inputStyle}
-        value={mileage}
-        onChangeText={setMileage}
-        keyboardType="number-pad"
-        placeholder={vehicle.current_mileage != null ? String(units.toDisplay(vehicle.current_mileage)) : "e.g. 55000"}
-        placeholderTextColor={muted}
-      />
+      <FieldError form={form} field="mileage">
+        <TextInput
+          style={inputStyle}
+          value={mileage}
+          onChangeText={(t) => { form.clear("mileage"); setMileage(t); }}
+          keyboardType="number-pad"
+          placeholder={vehicle.current_mileage != null ? String(units.toDisplay(vehicle.current_mileage)) : "e.g. 55000"}
+          placeholderTextColor={muted}
+        />
+      </FieldError>
       {(() => {
         const warning = checks.odometerWarning(date, mileage);
         return warning ? <Text style={[styles.warning, { color: colors.warn }]}>{warning}</Text> : null;
@@ -226,39 +239,48 @@ export default function FuelScreen() {
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.label, { color: colors.text }]}>Amount paid ({units.currency}) *</Text>
-          <TextInput style={inputStyle} value={cost} onChangeText={setCost} keyboardType="decimal-pad" placeholder="e.g. 20" placeholderTextColor={muted} />
+          <FieldError form={form} field="cost_cents">
+            <TextInput style={inputStyle} value={cost} onChangeText={(t) => { form.clear("cost_cents"); setCost(t); }} keyboardType="decimal-pad" placeholder="e.g. 20" placeholderTextColor={muted} />
+          </FieldError>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.label, { color: colors.text }]}>Price per {units.volumeLabel}</Text>
-          <TextInput
-            style={inputStyle}
-            value={price}
-            onChangeText={(t) => {
-              setPriceTouched(true);
-              setPrice(t);
-            }}
-            keyboardType="decimal-pad"
-            placeholder="e.g. 2.525"
-            placeholderTextColor={muted}
-          />
+          <Text style={[styles.label, { color: colors.text }]} numberOfLines={1}>Price per {units.volumeLabel} · {fuelTypeLabel(fuelType)}</Text>
+          <FieldError form={form} field="price">
+            <TextInput
+              style={inputStyle}
+              value={price}
+              onChangeText={(t) => {
+                form.clear("price");
+                setPriceTouched(true);
+                setPrice(t);
+              }}
+              keyboardType="decimal-pad"
+              placeholder="e.g. 2.525"
+              placeholderTextColor={muted}
+            />
+          </FieldError>
         </View>
       </View>
 
       <Text style={[styles.label, { color: colors.text }]}>Fuel ({units.volumeLabel})</Text>
-      <TextInput
-        style={inputStyle}
-        value={volume}
-        onChangeText={setVolume}
-        keyboardType="decimal-pad"
-        placeholder={workedOut != null ? volumeToInput(workedOut, units.volumeUnit) : "e.g. 42.5"}
-        placeholderTextColor={muted}
-      />
+      <FieldError form={form} field="volume_ml">
+        <TextInput
+          style={inputStyle}
+          value={volume}
+          onChangeText={(t) => { form.clear("volume_ml"); form.clear("price"); setVolume(t); }}
+          keyboardType="decimal-pad"
+          placeholder={workedOut != null ? volumeToInput(workedOut, units.volumeUnit) : "e.g. 42.5"}
+          placeholderTextColor={muted}
+        />
+      </FieldError>
       <Text style={[styles.fieldHint, { color: muted }]}>
         {volume.trim() ? "As typed" : workedOut != null ? "Worked out from the amount and price" : "Worked out, or type it"}
       </Text>
 
       <Text style={[styles.label, { color: colors.text }]}>Date *</Text>
-      <DateField label="Fill-up date" value={date} onChange={setDate} min={checks.minDate} max={checks.maxDate} />
+      <FieldError form={form} field="date">
+        <DateField label="Fill-up date" value={date} onChange={(d) => { form.clear("date"); setDate(d); }} min={checks.minDate} max={checks.maxDate} />
+      </FieldError>
 
       <View style={[styles.switchRow, { borderColor: colors.border }]}>
         <Text style={[styles.switchLabel, { color: colors.text }]}>Full tank</Text>
@@ -270,7 +292,9 @@ export default function FuelScreen() {
       </View>
 
       <Text style={[styles.label, { color: colors.text }]}>Station</Text>
-      <PlaceField kind="station" value={station} onChange={setStation} placeholder="Optional" inputStyle={inputStyle} />
+      <FieldError form={form} field="station">
+        <PlaceField kind="station" value={station} onChange={setStation} placeholder="Optional" inputStyle={inputStyle} />
+      </FieldError>
 
       <Tap
         accessibilityRole="button"

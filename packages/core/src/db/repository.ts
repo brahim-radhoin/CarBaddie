@@ -27,6 +27,7 @@ import {
 } from "../validation.ts";
 import { todayISO } from "../dates.ts";
 import { DEFAULT_PREFERENCES, defaultVolumeUnit, isVolumeUnit } from "../units.ts";
+import { FUEL_TYPES } from "../fuel/types.ts";
 import { seedBuiltinServiceTypes } from "./seed.ts";
 import { transaction } from "./transaction.ts";
 import type { SqlDriver, SqlValue, WriteContext } from "./driver";
@@ -354,6 +355,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       initial_mileage: row.initial_mileage,
       acquisition_date: row.acquisition_date,
       body_type: row.body_type ?? null,
+      fuel_type: row.fuel_type ?? null,
       is_favorite: row.is_favorite == null ? null : row.is_favorite === 1,
       maintenance_logs,
       interval_overrides: await listOverrides(row.id),
@@ -378,10 +380,11 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
   async function insertVehicle(data: VehicleCreate): Promise<Id> {
     const id = w.newId();
     await run(
-      `INSERT INTO vehicles (id, make, model, year, vin, initial_mileage, acquisition_date, body_type, is_favorite, updated_at, deleted_at, device_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+      `INSERT INTO vehicles (id, make, model, year, vin, initial_mileage, acquisition_date, body_type, is_favorite, fuel_type, updated_at, deleted_at, device_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
       [id, cleanLine(data.make), cleanLine(data.model), data.year ?? null, normaliseVin(data.vin), data.initial_mileage ?? null,
         data.acquisition_date ?? null, data.body_type ?? null, data.is_favorite == null ? null : data.is_favorite ? 1 : 0,
+        data.fuel_type ?? null,
         w.stamp(), w.deviceId],
     );
     return id;
@@ -825,6 +828,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       if (data.acquisition_date !== undefined) { sets.push("acquisition_date = ?"); vals.push(data.acquisition_date); }
       // Only what the caller sends changes: a form that doesn't know these fields must not clear them.
       if (data.body_type !== undefined) { sets.push("body_type = ?"); vals.push(data.body_type); }
+      if (data.fuel_type !== undefined) { sets.push("fuel_type = ?"); vals.push(data.fuel_type); }
       if (data.is_favorite !== undefined) { sets.push("is_favorite = ?"); vals.push(data.is_favorite === null ? null : data.is_favorite ? 1 : 0); }
       if (sets.length > 0) {
         // In a transaction of its own even though it is one statement: on the single connection, a
@@ -1295,23 +1299,46 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     },
 
     /**
-     * The fuel price the fill-up form starts from (millionths of the currency per litre), or null.
-     * A synced preference row like the garage order, so apps that don't know it keep and pass it on;
-     * anything unreadable is no price.
+     * The price of one fuel type (millionths of the currency per litre), shared by every vehicle that
+     * runs on it, or null. Synced preference rows (`fuel_price.<type>`), so apps that don't know them
+     * keep and pass them on. A type without its own price falls back to the single `fuel_price` an
+     * earlier version kept, so a price set there still counts; anything unreadable is no price.
      */
-    async getFuelPrice(): Promise<number | null> {
-      const row = await first<{ value: string }>("SELECT value FROM preferences WHERE key = ? AND deleted_at IS NULL", [FUEL_PRICE_KEY]);
-      const n = row ? Number(row.value) : NaN;
-      return Number.isInteger(n) && n > 0 ? n : null;
+    async getFuelPrice(fuelType: string): Promise<number | null> {
+      const rows = await all<{ key: string; value: string }>(
+        "SELECT key, value FROM preferences WHERE key IN (?, ?) AND deleted_at IS NULL",
+        [`${FUEL_PRICE_KEY}.${fuelType}`, FUEL_PRICE_KEY],
+      );
+      const read = (key: string) => {
+        const row = rows.find((r) => r.key === key);
+        if (!row) return undefined;
+        const n = Number(row.value);
+        return Number.isInteger(n) && n > 0 ? n : null; // "" is a price cleared on purpose
+      };
+      // The type's own row decides, even when cleared; only a type never priced falls back to the
+      // single price an earlier version kept (a first guess for the fill-up form).
+      const own = read(`${FUEL_PRICE_KEY}.${fuelType}`);
+      return own !== undefined ? own : (read(FUEL_PRICE_KEY) ?? null);
     },
 
-    async setFuelPrice(microPerLitre: number | null): Promise<void> {
+    /** The prices set per fuel type, for the settings list: no fallback, so an unset type shows empty. */
+    async getFuelPrices(): Promise<Record<string, number | null>> {
+      const rows = await all<{ key: string; value: string }>(
+        `SELECT key, value FROM preferences WHERE key LIKE '${FUEL_PRICE_KEY}.%' AND deleted_at IS NULL`,
+      );
+      const out: Record<string, number | null> = {};
+      for (const t of FUEL_TYPES) {
+        const n = Number(rows.find((r) => r.key === `${FUEL_PRICE_KEY}.${t.id}`)?.value);
+        out[t.id] = Number.isInteger(n) && n > 0 ? n : null;
+      }
+      return out;
+    },
+
+    async setFuelPrice(fuelType: string, microPerLitre: number | null): Promise<void> {
       validateFuelPrice(microPerLitre);
-      await tx(async () => {
-        if (microPerLitre !== null) return writePreference(FUEL_PRICE_KEY, String(microPerLitre));
-        const [del, delVals] = tombstoned();
-        await run(`UPDATE preferences SET ${del} WHERE key = ? AND deleted_at IS NULL`, [...delVals, FUEL_PRICE_KEY]);
-      });
+      const key = `${FUEL_PRICE_KEY}.${fuelType}`;
+      // Cleared is an empty value, not a deleted row, so the old single price doesn't come back.
+      await tx(() => writePreference(key, microPerLitre !== null ? String(microPerLitre) : ""));
     },
 
     // --- Device-local settings (not synced) ---

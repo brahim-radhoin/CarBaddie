@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Animated, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { Tap } from "@/components/Tap";
 import { Skeleton } from "@/components/Skeleton";
@@ -12,6 +12,7 @@ import { EmptyGarage, GarageCard, OthersSheet, ServicesSheet, type SheetTarget, 
 import { useTheme } from "@/src/theme";
 import { useAppearance } from "@/src/appearance";
 import { useGarageOrder, useVehicles } from "@/src/hooks/useDatabase";
+import { usePullToSync } from "@/src/hooks/usePullToSync";
 import type { VehicleRead } from "@/src/types";
 
 const GAP = 10;
@@ -32,6 +33,7 @@ type DeckItem = { kind: "vehicle"; vehicle: VehicleRead; key: string } | { kind:
 export default function GarageScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const pull = usePullToSync();
   const { width } = useWindowDimensions();
   const { data: vehicles = [], isLoading } = useVehicles();
   const { data: order = [] } = useGarageOrder();
@@ -194,6 +196,13 @@ export default function GarageScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      {/* Pull down to sync: the deck swipes sideways, so the pull is free */}
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.grow}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textMuted} colors={[colors.accent]} progressBackgroundColor={colors.card} />}
+      >
       {others.length > 0 && (
         <Tap
           accessibilityRole="button"
@@ -253,6 +262,8 @@ export default function GarageScreen() {
         )}
       </View>
 
+      </ScrollView>
+
       {current && (
         <View style={[styles.bar, { backgroundColor: colors.card, borderTopColor: colors.border }]}>
           <Button label={`Add visit · ${current.make} ${current.model}`} onPress={() => router.push(`/vehicle/${current.id}/add-log`)} />
@@ -268,6 +279,7 @@ export default function GarageScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  grow: { flexGrow: 1 },
   others: { minHeight: 48, marginHorizontal: SIDE, marginTop: 10, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   othersText: { fontSize: 14, fontWeight: "500" },
   area: { flex: 1, paddingTop: 6 },

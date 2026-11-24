@@ -1,13 +1,23 @@
-import { StyleSheet, Pressable, View, Alert } from "react-native";
+import { StyleSheet, Pressable, View, Alert, RefreshControl } from "react-native";
+import { usePullToSync } from "@/src/hooks/usePullToSync";
 import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Svg, { Polyline } from "react-native-svg";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeIn, LayoutAnimationConfig } from "react-native-reanimated";
+import { PickerField } from "@/components/PickerField";
+import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
+import { YearInReview } from "@/components/YearInReview";
+import { RollingNumber } from "@/components/RollingNumber";
 import { formatISO } from "@/src/dates";
 import {
+  OVERVIEW_FILTERS,
+  OVERVIEW_SORTS,
   STATUS_LABEL,
   computeFuelStats,
+  overviewRows,
+  type OverviewFilter,
+  type OverviewSort,
   formatDaysAgo,
   groupByMonth,
   summariseCosts,
@@ -38,8 +48,11 @@ export default function VehicleDetailScreen() {
   const { data: visits = [] } = useVisitsForVehicle(id);
   const deleteMutation = useDeleteVehicle();
   const units = useUnits();
+  const pull = usePullToSync();
 
-  const [activeTab, setActiveTab] = useState<"overview" | "categories" | "activity" | "costs">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "activity" | "costs">("overview");
+  const [filter, setFilter] = useState<OverviewFilter>("done");
+  const [sort, setSort] = useState<OverviewSort>("due");
   const [search, setSearch] = useState("");
   const [newestFirst, setNewestFirst] = useState(true);
   const costs = useMemo(() => (vehicle ? summariseCosts(vehicle, todayISO()) : null), [vehicle]);
@@ -126,7 +139,13 @@ export default function VehicleDetailScreen() {
   };
 
   return (
-    <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView
+      bottomOffset={24}
+      keyboardShouldPersistTaps="handled"
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textMuted} colors={[colors.accent]} progressBackgroundColor={colors.card} />}
+    >
       {/* Spec header: identity, then the three numbers, then due state */}
       <View style={[styles.header, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.headerTitleRow}>
@@ -151,14 +170,14 @@ export default function VehicleDetailScreen() {
             accessibilityLabel={`Odometer ${units.toDisplay(currentMileage).toLocaleString()} ${units.unit}`}
             accessibilityHint="Opens odometer readings"
           >
-            <Text style={[styles.kpiValue, figures, { color: colors.text }]}>{units.toDisplay(currentMileage).toLocaleString()}</Text>
+            <RollingNumber text={units.toDisplay(currentMileage).toLocaleString()} style={[styles.kpiValue, figures, { color: colors.text }]} />
             <View style={styles.kpiLabelRow}>
               <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Odometer ({units.unit})</Text>
               <Icon name="chevron" color={colors.textMuted} size={12} />
             </View>
           </Pressable>
           <View style={styles.kpi}>
-            <Text style={[styles.kpiValue, figures, { color: colors.text }]}>{units.money(costs!.total_cents)}</Text>
+            <RollingNumber text={units.money(costs!.total_cents)} style={[styles.kpiValue, figures, { color: colors.text }]} />
             <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Total spent</Text>
           </View>
           <View style={styles.kpi}>
@@ -177,26 +196,6 @@ export default function VehicleDetailScreen() {
         </View>
       </View>
 
-      {/* What is due comes first: it is why the app exists */}
-      {(overdueItems.length > 0 || dueSoonItems.length > 0) && (
-        <View style={styles.sectionBlock}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">Due</Text>
-          {[...overdueItems, ...dueSoonItems].map((item) => (
-            <View key={item.serviceTypeId} style={[styles.urgentCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.urgentCardTop}>
-                <StatusDot status={item.status === "Overdue" ? "overdue" : "soon"} />
-                <Text style={[styles.urgentName, { color: colors.text }]}>{item.serviceTypeName}</Text>
-                <Text style={[styles.statusBadgeText, { color: item.status === "Overdue" ? colors.danger : colors.warn }]}>
-                  {STATUS_LABEL[item.status]}
-                </Text>
-              </View>
-              <Text style={[styles.urgentMessage, { color: colors.textSecondary }]}>{item.message}</Text>
-              <Button label="Log this service" variant="outline" style={styles.urgentAction} onPress={() => router.push(`/vehicle/${id}/add-log?serviceTypeId=${encodeURIComponent(item.serviceTypeId)}`)} />
-            </View>
-          ))}
-        </View>
-      )}
-
       <Button label="Add visit" onPress={() => router.push(`/vehicle/${id}/add-log`)} style={styles.primaryAction} />
       <Button
         label={fuelAverage != null ? `Fuel · ${units.consumption(fuelAverage)}` : "Fuel"}
@@ -209,7 +208,6 @@ export default function VehicleDetailScreen() {
       <SegmentedTabs
         options={[
           ["overview", "Overview"],
-          ["categories", "Service types"],
           ["activity", "Activity"],
           ["costs", "Costs"],
         ] as const}
@@ -219,68 +217,86 @@ export default function VehicleDetailScreen() {
       />
 
       <Animated.View key={activeTab} entering={FadeIn.duration(180)}>
-      {/* TAB 1: OVERVIEW */}
-      {activeTab === "overview" && (
-        <View style={styles.tabContent}>
-          {/* Recent Activity */}
-          <View style={styles.sectionBlock}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>Recent visits</Text>
-              {visits.length > 5 && (
-                <Tap accessibilityRole="button" hitSlop={12} onPress={() => setActiveTab("activity")}>
-                  <Text style={[styles.seeAllText, { color: colors.accent }]}>View all ({visits.length})</Text>
-                </Tap>
-              )}
+      {/* OVERVIEW: every service type that matters to this vehicle, due ones first, filtered and sorted
+          the same way as on desktop (core overviewRows) */}
+      {activeTab === "overview" && (() => {
+        const rows = overviewRows(upcomingItems, summaries, filter, sort);
+        return (
+          <View style={styles.tabContent}>
+            <SegmentedTabs
+              options={OVERVIEW_FILTERS.map((f) => [f.id, f.label] as const)}
+              value={filter}
+              onChange={setFilter}
+              role="radiogroup"
+              label="Show"
+              style={{ marginBottom: 8 }}
+            />
+            <View style={styles.activityTools}>
+              <PickerField
+                title="Sort by"
+                value={sort}
+                options={OVERVIEW_SORTS.map((o) => ({ value: o.id, label: o.label }))}
+                onChange={(v) => v && setSort(v as OverviewSort)}
+                style={{ flex: 1 }}
+              />
+              <Button label="Intervals" variant="outline" onPress={() => router.push(`/vehicle/${id}/settings`)} />
             </View>
-
-            {visits.length === 0 ? (
+            {rows.length === 0 ? (
               <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No visits yet</Text>
+                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                  {filter === "due" ? "Nothing is due" : filter === "done" ? "No service logs yet" : "Nothing to show"}
+                </Text>
               </View>
             ) : (
-              visits.slice(0, 5).map((visit) => renderVisit(visit, false))
+              <LayoutAnimationConfig skipEntering>
+                {rows.map((row) => {
+                  const due = row.status === "Overdue" || row.status === "Upcoming";
+                  const dot = row.status === "Overdue" ? "overdue" : row.status === "Upcoming" ? "soon" : row.status === "OK" ? "ok" : "none";
+                  return (
+                    // The frame is the row; the press area and "Log this service" sit side by side in it (a button
+                    // inside a button is invalid on web).
+                    <Animated.View key={row.serviceTypeId} entering={ROW_ENTER} exiting={ROW_EXIT} layout={ROW_LAYOUT}
+                      style={[styles.overviewRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                      <Tap accessibilityRole="button"
+                        style={[styles.overviewRowPress, due && { paddingBottom: 10 }]}
+                        onPress={() => router.push(`/vehicle/${id}/history/${row.serviceTypeId}`)}
+                        accessibilityHint="Opens this service type's logs"
+                      >
+                        <View style={styles.urgentCardTop}>
+                          <StatusDot status={dot} />
+                          <Text style={[styles.summaryName, { color: colors.text, flex: 1 }]} numberOfLines={1}>{row.name}</Text>
+                          <Text style={[styles.statusBadgeText, { color: row.status === "Overdue" ? colors.danger : row.status === "Upcoming" ? colors.warn : colors.textMuted }]}>
+                            {STATUS_LABEL[row.status]}
+                          </Text>
+                        </View>
+                        {/* "Not done yet" already says it; the engine's long line would repeat on every such row */}
+                        {row.status !== "NeverDone" && (
+                          <Text style={[styles.urgentMessage, { color: colors.textSecondary, marginBottom: 0 }]}>{row.message}</Text>
+                        )}
+                        {row.logCount > 0 && (
+                          <View style={styles.summaryMetaRow}>
+                            <Text style={[styles.summaryDetail, figures, { color: colors.textMuted }]}>
+                              {row.logCount} {row.logCount === 1 ? "log" : "logs"} · {units.money(row.totalCents)}
+                            </Text>
+                            {row.lastDate && (
+                              <Text style={[styles.summaryDetail, figures, { color: colors.textMuted }]}>
+                                Last {formatISO(row.lastDate)}{row.lastMileage != null ? ` · ${units.distance(row.lastMileage)}` : ""}
+                              </Text>
+                            )}
+                          </View>
+                        )}
+                      </Tap>
+                      {due && (
+                        <Button label="Log this service" variant="outline" style={[styles.urgentAction, styles.overviewRowAction]} onPress={() => router.push(`/vehicle/${id}/add-log?serviceTypeId=${encodeURIComponent(row.serviceTypeId)}`)} />
+                      )}
+                    </Animated.View>
+                  );
+                })}
+              </LayoutAnimationConfig>
             )}
           </View>
-        </View>
-      )}
-
-      {/* TAB 2: CATEGORIES */}
-      {activeTab === "categories" && (
-        <View style={styles.tabContent}>
-          <Button label="Interval overrides" variant="outline" style={{ marginBottom: 12 }} onPress={() => router.push(`/vehicle/${id}/settings`)} />
-          {summaries.length === 0 ? (
-            <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No service logs yet</Text>
-            </View>
-          ) : (
-            summaries.map((s) => (
-              <Tap accessibilityRole="button"
-                key={s.service_type_id}
-                style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-                onPress={() => router.push(`/vehicle/${id}/history/${s.service_type_id}`)}
-                activeOpacity={0.7}
-              >
-                <View style={styles.summaryTop}>
-                  <Text style={[styles.summaryName, { color: colors.text }]}>{s.service_type_name}</Text>
-                  <Text style={[styles.summaryTotal, { color: colors.primary }]}>
-                    {units.money(s.total_cost_cents)}
-                  </Text>
-                </View>
-                <View style={styles.summaryMetaRow}>
-                  <Text style={[styles.summaryDetail, { color: colors.textSecondary }]}>
-                    {s.log_count} log{s.log_count !== 1 ? "s" : ""}
-                  </Text>
-                  {s.last_log_date && (
-                    <Text style={[styles.summaryDetail, { color: colors.textSecondary }]}>
-                      Last: {formatISO(s.last_log_date)} ({s.last_log_mileage != null ? units.distance(s.last_log_mileage) : "—"})
-                    </Text>
-                  )}
-                </View>
-              </Tap>
-            ))
-          )}
-        </View>
-      )}
+        );
+      })()}
 
       {/* TAB 3: ACTIVITY — visits by month, searchable (desktop's Activity tab) */}
       {activeTab === "activity" && (() => {
@@ -306,17 +322,23 @@ export default function VehicleDetailScreen() {
                 </Text>
               </View>
             ) : (
-              groups.map((g) => (
-                <View key={g.month} style={styles.sectionBlock}>
+              <LayoutAnimationConfig skipEntering>
+              {groups.map((g) => (
+                <Animated.View key={g.month} style={styles.sectionBlock} entering={ROW_ENTER} exiting={ROW_EXIT} layout={ROW_LAYOUT}>
                   <View style={styles.sectionHeaderRow}>
                     <Text style={[styles.monthTitle, { color: colors.text }]} accessibilityRole="header">{g.month}</Text>
                     <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>
                       {g.items.length} {g.items.length === 1 ? "visit" : "visits"}
                     </Text>
                   </View>
-                  {g.items.map((visit) => renderVisit(visit, true))}
-                </View>
-              ))
+                  {g.items.map((visit) => (
+                    <Animated.View key={visit.id} entering={ROW_ENTER} exiting={ROW_EXIT} layout={ROW_LAYOUT}>
+                      {renderVisit(visit, true)}
+                    </Animated.View>
+                  ))}
+                </Animated.View>
+              ))}
+              </LayoutAnimationConfig>
             )}
           </View>
         );
@@ -341,11 +363,12 @@ export default function VehicleDetailScreen() {
         ];
         return (
           <View style={styles.tabContent}>
+            <YearInReview vehicle={vehicle} />
             <View style={styles.costGrid}>
               {cards.map(([label, value, hint]) => (
                 <View key={label} style={[styles.costCard, { backgroundColor: colors.card, borderColor: colors.border }]} accessible>
                   <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>{label}</Text>
-                  <Text style={[styles.kpiValue, figures, { color: colors.text }]} numberOfLines={1}>{value}</Text>
+                  <RollingNumber text={value} style={[styles.kpiValue, figures, { color: colors.text }]} />
                   <Text style={[styles.logDetail, figures, { color: colors.textSecondary }]}>{hint}</Text>
                 </View>
               ))}
@@ -435,6 +458,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   emptyCard: { borderRadius: 12, borderWidth: 1, padding: 20, alignItems: "center" },
   emptyText: { fontSize: 13 },
   summaryCard: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 8 },
+  overviewRow: { borderRadius: 12, borderWidth: 1, marginBottom: 8, overflow: "hidden" },
+  overviewRowPress: { padding: 14 },
+  overviewRowAction: { marginRight: 14, marginBottom: 14 },
   summaryTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   summaryName: { fontSize: 14, fontWeight: "600" },
   summaryTotal: { fontSize: 14, fontWeight: "600" },

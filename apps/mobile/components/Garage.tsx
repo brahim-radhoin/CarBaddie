@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
+import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
 import { Tap } from "@/components/Tap";
 import { StarButton } from "@/components/StarButton";
 import { useRouter } from "expo-router";
@@ -67,7 +69,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
     <View style={[styles.card, { width, height, backgroundColor: colors.card, borderColor: colors.border }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.cardBody} nestedScrollEnabled>
         <View style={styles.headRow}>
-        <Tap scale={0.98} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, open`} onPress={open} style={[styles.head, styles.flex]}>
+        <Tap scale={0.97} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, open`} onPress={open} style={[styles.head, styles.flex]}>
           <View style={styles.flex}>
             <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{vehicle.make} {vehicle.model}</Text>
             <Text style={[styles.sub, { color: colors.textMuted }]} numberOfLines={1}>{[vehicle.year, label].filter(Boolean).join(" · ")}</Text>
@@ -90,7 +92,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
         </View>
 
         {due.slice(0, 3).map((item) => (
-          <Tap scale={0.98}
+          <Tap scale={0.97}
             key={item.serviceTypeId}
             accessibilityRole="button"
             accessibilityLabel={`${item.serviceTypeName}, ${STATUS_LABEL[item.status]}, ${item.message}`}
@@ -115,7 +117,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
           </>
         )}
         {due.length > 3 && (
-          <Tap scale={0.98} accessibilityRole="button" onPress={() => onSheet({ vehicle, zone: "due" })} style={styles.more}>
+          <Tap scale={0.97} accessibilityRole="button" onPress={() => onSheet({ vehicle, zone: "due" })} style={styles.more}>
             <Text style={[styles.moreText, { color: colors.accent }]}>All {due.length} due</Text>
           </Tap>
         )}
@@ -132,7 +134,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
           <>
             <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>Recent visits</Text>
             {visits.slice(0, 2).map((visit) => (
-              <Tap scale={0.98}
+              <Tap scale={0.97}
                 key={visit.id}
                 accessibilityRole="button"
                 onPress={() => router.push(visit.standalone ? `/vehicle/${vehicle.id}/edit-log/${visit.id}` : `/vehicle/${vehicle.id}/edit-visit/${visit.id}`)}
@@ -153,7 +155,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
 function Chip({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Tap scale={0.98}
+    <Tap scale={0.97}
       accessibilityRole="button"
       onPress={onPress}
       style={[styles.chip, { backgroundColor: colors.raised, borderColor: colors.border }]}
@@ -254,7 +256,7 @@ function PartsList({ groups, zones, labels }: { groups: Record<ZoneId, ZoneServi
         const title = ((labels as Record<string, string>)[z] ?? ZONE_LABEL[z]) + ` (${groups[z].length})`;
         return (
           <View key={z}>
-            <Tap scale={0.98} accessibilityRole="button" accessibilityState={{ expanded: open === z }} onPress={() => setOpen(open === z ? null : z)} style={[styles.sheetRow, { borderBottomColor: colors.border }]}>
+            <Tap scale={0.97} accessibilityRole="button" accessibilityState={{ expanded: open === z }} onPress={() => setOpen(open === z ? null : z)} style={[styles.sheetRow, { borderBottomColor: colors.border }]}>
               <StatusDot status={status} />
               <Text style={[styles.rowName, styles.flex, { color: colors.text }]}>{title}</Text>
               <Icon name={open === z ? "chevronDown" : "chevron"} color={colors.textMuted} size={16} />
@@ -294,16 +296,20 @@ export function OthersSheet({ vehicles, visible, onClose }: { vehicles: VehicleR
           accessibilityLabel="Search other vehicles"
         />
       )}
-      {shown.map((v) => (
-        <VehicleRow
-          key={v.id}
-          vehicle={v}
-          onOpen={() => {
-            onClose();
-            router.push(`/vehicle/${v.id}`);
-          }}
-        />
-      ))}
+      {/* A starred vehicle leaves for the deck: its row fades out and the rest close the gap */}
+      <LayoutAnimationConfig skipEntering>
+        {shown.map((v) => (
+          <Animated.View key={v.id} entering={ROW_ENTER} exiting={ROW_EXIT} layout={ROW_LAYOUT}>
+            <VehicleRow
+              vehicle={v}
+              onOpen={() => {
+                onClose();
+                router.push(`/vehicle/${v.id}`);
+              }}
+            />
+          </Animated.View>
+        ))}
+      </LayoutAnimationConfig>
     </Sheet>
   );
 }
@@ -313,7 +319,7 @@ function VehicleRow({ vehicle, onOpen }: { vehicle: VehicleRead; onOpen: () => v
   const { colors } = useTheme();
   const units = useUnits();
   return (
-    <Tap scale={0.98} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, open`} onPress={onOpen} style={[styles.sheetRow, { borderBottomColor: colors.border }]}>
+    <Tap scale={0.97} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, open`} onPress={onOpen} style={[styles.sheetRow, { borderBottomColor: colors.border }]}>
       <OtherStatus vehicle={vehicle} />
       <Text style={[styles.rowName, styles.flex, { color: colors.text }]} numberOfLines={1}>{vehicle.make} {vehicle.model}</Text>
       <Text style={[styles.sheetMsg, figures, { color: colors.textMuted }]}>{vehicle.current_mileage != null ? units.distance(vehicle.current_mileage) : ""}</Text>

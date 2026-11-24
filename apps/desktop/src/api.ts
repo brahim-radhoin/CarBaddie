@@ -64,18 +64,26 @@ export function usePlaces(kind: "garage" | "station") {
   });
 }
 
-/** The fuel price the fill-up form starts from, millionths of the currency per litre (synced). */
-export function useFuelPrice() {
+/** One fuel type's price, millionths of the currency per litre (synced, shared by its vehicles). */
+export function useFuelPrice(fuelType: string) {
   return useQuery<number | null>({
-    queryKey: queryKeys.fuelPrice(),
-    queryFn: async () => (await getRepository()).getFuelPrice(),
+    queryKey: [...queryKeys.fuelPrice(), fuelType],
+    queryFn: async () => (await getRepository()).getFuelPrice(fuelType),
+  });
+}
+
+/** Every fuel type's price, for Settings. */
+export function useFuelPrices() {
+  return useQuery<Record<string, number | null>>({
+    queryKey: [...queryKeys.fuelPrice(), "all"],
+    queryFn: async () => (await getRepository()).getFuelPrices(),
   });
 }
 
 export function useSetFuelPrice() {
   const queryClient = useQueryClient();
-  return useMutation<void, Error, number | null>({
-    mutationFn: async (price) => (await getRepository()).setFuelPrice(price),
+  return useMutation<void, Error, { fuelType: string; price: number | null }>({
+    mutationFn: async ({ fuelType, price }) => (await getRepository()).setFuelPrice(fuelType, price),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.fuelPrice() }),
   });
 }

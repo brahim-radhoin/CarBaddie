@@ -1,14 +1,15 @@
 // The garage on desktop: the same cards, outline, parts and words as the phone's garage deck
 // (mobile components/Garage.tsx). Layout differs: a grid of cards and a side sheet instead of
 // swipeable cards and a bottom sheet.
-import { useState, type ReactNode } from "react";
-import { motion } from "motion/react";
-import { rowMotion } from "@/lib/motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Reorder, useDragControls } from "motion/react";
+import { OUT_CURVE } from "@/lib/motion";
 import { useNavigate } from "react-router-dom";
 import {
   BODY_TYPES,
   formatISO,
   moveInGarage,
+  moveInGarageTo,
   STATUS_LABEL,
   summariseStatuses,
   ZONE_LABEL,
@@ -27,7 +28,7 @@ import { StarButton } from "./StarButton";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Plus } from "lucide-react";
 
 export type PartsTarget = { vehicle: VehicleRead; zone: ZoneId | "due" | "parts" };
 
@@ -229,34 +230,121 @@ export function VehiclePartsPanel({ vehicle }: { vehicle: VehicleRead }) {
  * Arrange garage screen. The order is a synced preference; what is on the deck stays the
  * favourite switch's job.
  */
+/**
+ * One group of the Arrange sheet. Drag a row by its handle (it lifts to 105% and the others slide out
+ * of its way), or use the arrows. The order is saved once, on drop, as on the phone (app/arrange.tsx).
+ */
+function ReorderGroup({
+  title,
+  list,
+  onMove,
+  onDrop,
+}: {
+  title: string;
+  list: VehicleRead[];
+  onMove: (id: string, step: -1 | 1) => void;
+  onDrop: (id: string, to: number) => void;
+}) {
+  const [ids, setIds] = useState(() => list.map((v) => v.id));
+  const dragged = useRef<string | null>(null);
+  // A new order from outside (arrows, sync) replaces the local one, except mid-drag.
+  const key = list.map((v) => v.id).join();
+  useEffect(() => {
+    if (!dragged.current) setIds(key ? key.split(",") : []);
+  }, [key]);
+  const byId = new Map(list.map((v) => [v.id, v]));
+  const shown = ids.map((id) => byId.get(id)).filter((v): v is VehicleRead => !!v);
+  if (shown.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+      <Reorder.Group as="ul" axis="y" values={ids} onReorder={setIds} className="divide-y divide-border rounded-lg border border-border">
+        {shown.map((v, i) => (
+          <ReorderRow
+            key={v.id}
+            vehicle={v}
+            first={i === 0}
+            last={i === shown.length - 1}
+            onMove={onMove}
+            onStart={() => (dragged.current = v.id)}
+            onEnd={() => {
+              dragged.current = null;
+              const to = ids.indexOf(v.id);
+              const from = list.findIndex((x) => x.id === v.id);
+              if (to !== from) onDrop(v.id, to);
+            }}
+          />
+        ))}
+      </Reorder.Group>
+    </section>
+  );
+}
+
+function ReorderRow({
+  vehicle,
+  first,
+  last,
+  onMove,
+  onStart,
+  onEnd,
+}: {
+  vehicle: VehicleRead;
+  first: boolean;
+  last: boolean;
+  onMove: (id: string, step: -1 | 1) => void;
+  onStart: () => void;
+  onEnd: () => void;
+}) {
+  const controls = useDragControls();
+  const name = `${vehicle.make} ${vehicle.model}`;
+  return (
+    <Reorder.Item
+      as="li"
+      value={vehicle.id}
+      dragListener={false}
+      dragControls={controls}
+      onDragStart={onStart}
+      onDragEnd={onEnd}
+      transition={{ duration: 0.2, ease: OUT_CURVE }}
+      whileDrag={{ scale: 1.05, boxShadow: "0 8px 24px rgb(0 0 0 / 0.18)", zIndex: 10 }}
+      className="relative flex min-h-12 items-center gap-1 bg-card pl-1 pr-1.5"
+    >
+      <button
+        type="button"
+        aria-label={`Drag to move ${name}`}
+        title="Drag to move, or use the arrows"
+        onPointerDown={(e) => {
+          e.preventDefault();
+          controls.start(e);
+        }}
+        className="flex h-8 w-8 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:text-foreground active:cursor-grabbing"
+      >
+        <GripVertical className="h-4 w-4" />
+      </button>
+      <span className="min-w-0 flex-1 truncate text-sm text-foreground">{name}</span>
+      <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Move ${name} earlier`} disabled={first} onClick={() => onMove(vehicle.id, -1)}>
+        <ArrowUp className="h-4 w-4" />
+      </Button>
+      <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Move ${name} later`} disabled={last} onClick={() => onMove(vehicle.id, 1)}>
+        <ArrowDown className="h-4 w-4" />
+      </Button>
+    </Reorder.Item>
+  );
+}
+
 export function ArrangeSheet({ garage, open, onClose }: { garage: Garage<VehicleRead>; open: boolean; onClose: () => void }) {
   const setOrder = useSetGarageOrder();
-  const move = (id: string, step: -1 | 1) => {
-    const next = moveInGarage(garage, id, step);
+  const save = (next: string[] | null) => {
     if (next) setOrder.mutate(next);
   };
-  const group = (title: string, list: VehicleRead[]) =>
-    list.length > 0 && (
-      <section className="space-y-2">
-        <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
-        <ul className="divide-y divide-border rounded-lg border border-border">
-          {list.map((v, i) => {
-            const name = `${v.make} ${v.model}`;
-            return (
-              <motion.li key={v.id} layout="position" transition={rowMotion.transition} className="flex min-h-12 items-center gap-1 pl-3 pr-1.5">
-                <span className="min-w-0 flex-1 truncate text-sm text-foreground">{name}</span>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Move ${name} earlier`} disabled={i === 0} onClick={() => move(v.id, -1)}>
-                  <ArrowUp className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Move ${name} later`} disabled={i === list.length - 1} onClick={() => move(v.id, 1)}>
-                  <ArrowDown className="h-4 w-4" />
-                </Button>
-              </motion.li>
-            );
-          })}
-        </ul>
-      </section>
-    );
+  const group = (title: string, list: VehicleRead[]) => (
+    <ReorderGroup
+      title={title}
+      list={list}
+      onMove={(id, step) => save(moveInGarage(garage, id, step))}
+      onDrop={(id, to) => save(moveInGarageTo(garage, id, to))}
+    />
+  );
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="gap-0 overflow-y-auto sm:max-w-md">

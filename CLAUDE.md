@@ -76,8 +76,13 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
 - Primary is ink on light and off-white on dark; the accent only marks focus, selection, links, the main
   chart series and the active menu item, and the vehicle outline when the user picks "Accent" for it.
   Status colours (`danger`, `warn`, `ok`) carry meaning only.
-- Vehicle views: both apps have Overview, Costs and Activity (desktop tabs; mobile tabs Overview, Service types,
-  Activity, Costs) and Fuel (desktop tab; mobile screen). Costs figures come from core `summariseCosts`
+- Vehicle views: both apps have Overview, Costs and Activity (desktop tabs Overview, Costs, Fuel, Activity; mobile
+  tabs Overview, Activity, Costs, Fuel a screen). Overview is one list of what is due and every service type that
+  matters to the vehicle (core `overviewRows`, `maintenance/overview.ts`): filters All, Due, Done before, Never done
+  and a sort Due soonest, Name, Last done, Most spent; due rows offer "Log this service". Costs opens with the year
+  in review (core `summariseYear` / `changeFromLastYear`, `maintenance/year.ts`; a year switcher, Total spent and Fuel
+  spent against the year before, visits, distance, maintenance per 1,000, average consumption, most spent on).
+  Costs figures come from core `summariseCosts`
   (`maintenance/costs.ts`), Activity groups with `groupByMonth` and searches with `visitMatches`; the summary
   cards are Odometer, Total spent, Last service (`formatDaysAgo`) and the status line. Charts use the accent only.
   Empty states: "No visits yet", "No service logs yet", "No logs for this service type yet", "No fill-ups yet".
@@ -97,7 +102,7 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   garage deck" is phone-only (the desktop deck is a grid). Syncing the accent between devices would mean a new
   synced preference (core types, backup schema, sync upgrade).
 - Type: weights 400 to 600, nothing under 12px, tabular figures for numbers. Touch targets 48dp on mobile.
-- Motion (same feel on both apps): pressed things give under the finger (shrink fast, spring back) and
+- Motion (same feel on both apps): pressed things give under the finger (shrink fast to 0.95, spring back) and
   everything is interruptible; things arrive on a decelerating curve and leave faster on an accelerating one;
   pop-ups grow from their trigger; list rows fade in/out while the others glide; tab content fades in; nothing
   moves under reduce motion. Mobile: `src/motion.ts` (springs, durations, row animations), `components/Tap.tsx`
@@ -107,11 +112,27 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   switch: spring thumb that stretches while held; never React Native's Switch), `Skeleton`/`ScreenSkeleton` while a
   screen loads, `SyncIndicator` ("Syncing" beside the app name while syncing or refetching, after 300 ms), Reanimated layout animations in `<LayoutAnimationConfig skipEntering>`. Haptics (`src/haptics.ts`,
   expo-haptics, a no-op on builds without it): selection when something settles or is picked, success on a
-  save, warning on a delete; mutation hooks in `useDatabase.ts` own the save/delete ones. Desktop: motion curves
-  and pop-up/sheet timing in `index.css` (`--motion-*`, not Tailwind's `--ease-*`), buttons press to 0.97,
+  save, warning on a delete; mutation hooks in `useDatabase.ts` own the save/delete ones. Figures roll digit by
+  digit (`RollingNumber`, both apps, 100 ms apart from the right). A wrong entry shakes its field once with the
+  reason under it and a warning tick, never a pop-up (mobile `components/FieldError.tsx` `useFieldErrors`, which also
+  scrolls to the first wrong field and maps core ValidationErrors by field name, falling back to an Alert for a field
+  without a slot; desktop `lib/shake.ts` on `aria-invalid`/destructive fields). A saved visit or fill-up draws a
+  tick (circle then tick, about 470 ms: `SuccessTick` host, mobile `_layout.tsx`, desktop `main.tsx`); starring
+  bursts six dots. Pull to refresh is sync on the garage and vehicle screens (`usePullToSync`; the platform's own
+  pull feel). Arrange: drag a row by its handle (lifts to 105%, others make room in 200 ms; core `moveInGarageTo`,
+  saved once on drop; mobile PanResponder with scroll locked, desktop motion `Reorder`), the arrows stay. Desktop: motion curves
+  and pop-up/sheet timing in `index.css` (`--motion-*`, not Tailwind's `--ease-*`), buttons press to 0.95,
   `lib/motion.ts` `rowMotion` for list rows, `MotionConfig reducedMotion="user"` in main.tsx; the switch springs
   and stretches (`ui/switch.tsx`), settings pickers slide (`PillSelector`, motion `layoutId`), `SyncIndicator` in
   the sidebar.
+- Service types: pickers and the Service types tab search a name or a part of the vehicle (core
+  `searchServiceTypes`: a part that matches keeps all its types; desktop `ServiceTypePicker`, mobile `PickerField`).
+  The tab groups by part, parts fold away (not while searching), one compact row each with core
+  `serviceTypeSummary` ("Every 10,000 km or 365 days · 2 fields").
+- Fuel types (core `fuel/types.ts`): Unleaded, Premium unleaded, Diesel, Premium diesel (Gasoil 50), LPG;
+  `vehicles.fuel_type` (v11) NULL counts as Unleaded (`vehicleFuelType`), forms send it only when picked. The price
+  per litre is one per fuel type for all vehicles (synced preference rows `fuel_price.<type>`, falling back to the
+  old single `fuel_price` row), set in Settings → Preferences → Fuel prices or remembered from a fill-up.
 - Garages and fuel stations: type a new one or pick one used before (`PlaceField` on both apps, chips from core
   `getPlaces` + `matchPlaces`, most used first).
 - Garage deck (mobile home): the starred vehicles (`is_favorite` true, and only those) are big swipeable cards, the
@@ -211,8 +232,14 @@ its connection pool can't keep BEGIN/COMMIT on one connection).
       The form asks for the amount paid and the price per litre (remembered: synced preference row `fuel_price`,
       millionths of the currency per litre, `getFuelPrice`/`setFuelPrice`, first guess the last fill-up's price);
       litres are worked out (`volumeFromCost`) unless typed, which suits fixed-price pumps ("20 dinars of fuel").
+   f. DONE (core tested; UIs typecheck/build; seen in the phone web preview: Overview filters, Service types search and folding, inline errors, Arrange drag, Costs; not yet seen: desktop, the tick, the star burst, pull to sync on a device) — fuel types: migration v11
+      `vehicles.fuel_type` (additive), per-type prices, year in review, the combined Overview, search by part, the
+      Service types tidy-up and the motion pass above.
 
 ## Known open issues
+
+- A v10 app reads only the old single `fuel_price` row, so a price set on v11 (`fuel_price.<type>`) doesn't reach it;
+  v11 still reads the old row as a fallback. Inherent to the rename; it goes away when every device updates.
 
 - A v9 app ignores fill-ups, so its current odometer (and due state) can trail a v10 device's for the same
   vehicle until it updates (inherent to an additive table; it catches up on update).

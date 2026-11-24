@@ -277,6 +277,11 @@ export interface VehicleBase {
   body_type?: string | null;
   /** On the garage deck. null = not chosen: vehicles/garage.ts resolves it the same way on every device. */
   is_favorite?: boolean | null;
+  /**
+   * What it runs on (fuel/types.ts), which picks the fuel price its fill-ups start from. A string: a
+   * newer app may know more types. null = not chosen, which counts as unleaded everywhere.
+   */
+  fuel_type?: string | null;
 }
 
 export interface VehicleCreate extends VehicleBase {}

@@ -16,7 +16,8 @@ import {
   useVehicle,
 } from "@/src/hooks/useDatabase";
 import { Text, TextInput } from "@/components/Themed";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { FieldError, useFieldErrors } from "@/components/FieldError";
 import type { CustomFieldValueCreate } from "@/src/types";
 import { centsToInput, parseMoney, parseWholeNumber } from "@carbaddie/core";
 import { useUnits } from "@/src/hooks/useUnits";
@@ -65,6 +66,9 @@ export default function EditLogScreen() {
     }
   }, [log, units]);
 
+  const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const form = useFieldErrors(scrollRef);
+
   const inputStyle = [
     styles.input,
     { backgroundColor: colors.card, color: colors.text, borderColor: colors.border },
@@ -74,18 +78,15 @@ export default function EditLogScreen() {
   const setYesterday = () => setDate(addDaysISO(todayISO(), -1));
 
   const handleSave = () => {
-    if (!date.trim() || !mileage.trim()) {
-      Alert.alert("Required", "Date and mileage are required.");
-      return;
-    }
+    const problems: Record<string, string> = {};
+    if (!date.trim()) problems.date = "Pick the date";
     const numMileage = parseWholeNumber(mileage);
-    if (numMileage === null) {
-      Alert.alert("Check the odometer", "Enter the odometer reading as a whole number, e.g. 55000.");
-      return;
-    }
+    if (!mileage.trim()) problems.mileage = "Enter the odometer reading";
+    else if (numMileage === null) problems.mileage = "Enter the odometer reading as a whole number, e.g. 55000";
     const costCents = parseMoney(cost);
-    if (costCents === null) {
-      Alert.alert("Invalid cost", "Enter the cost as an amount, e.g. 45.90");
+    if (costCents === null) problems.cost_cents = "Enter the cost as an amount, e.g. 45.90";
+    if (Object.keys(problems).length > 0) {
+      form.fail(problems);
       return;
     }
 
@@ -98,8 +99,8 @@ export default function EditLogScreen() {
         logId: logId!,
         data: {
           date: date.trim(),
-          mileage: units.fromDisplay(numMileage, log?.mileage),
-          cost_cents: costCents,
+          mileage: units.fromDisplay(numMileage!, log?.mileage),
+          cost_cents: costCents!,
           notes: notes.trim() || null,
           service_type_id: serviceTypeId,
           custom_field_values: cfv,
@@ -107,7 +108,7 @@ export default function EditLogScreen() {
       },
       {
         onSuccess: () => router.back(),
-        onError: (err) => Alert.alert("Error", err.message || "Failed to update maintenance log."),
+        onError: (err) => { if (!form.fromError(err)) Alert.alert("Could not save", err.message || "Failed to update maintenance log."); },
       }
     );
   };
@@ -148,7 +149,7 @@ export default function EditLogScreen() {
   }
 
   return (
-    <KeyboardAwareScrollView bottomOffset={24}
+    <KeyboardAwareScrollView bottomOffset={24} ref={scrollRef as never} {...form.scrollProps}
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -187,18 +188,22 @@ export default function EditLogScreen() {
           </Tap>
         </View>
       </View>
-      <DateField label="Log date" value={date} onChange={setDate} min={checks.minDate} max={checks.maxDate} />
+      <FieldError form={form} field="date">
+        <DateField label="Log date" value={date} onChange={(d) => { form.clear("date"); setDate(d); }} min={checks.minDate} max={checks.maxDate} />
+      </FieldError>
 
       {/* Mileage Input */}
       <Text style={[styles.label, { color: colors.text }]}>Odometer ({units.unit}) *</Text>
-      <TextInput
-        style={inputStyle}
-        value={mileage}
-        onChangeText={setMileage}
-        keyboardType="number-pad"
-        placeholder="e.g. 55000"
-        placeholderTextColor={colors.textMuted}
-      />
+      <FieldError form={form} field="mileage">
+        <TextInput
+          style={inputStyle}
+          value={mileage}
+          onChangeText={(t) => { form.clear("mileage"); setMileage(t); }}
+          keyboardType="number-pad"
+          placeholder="e.g. 55000"
+          placeholderTextColor={colors.textMuted}
+        />
+      </FieldError>
       {(() => {
         const warning = checks.odometerWarning(date, mileage, log?.mileage);
         return warning ? <Text style={[styles.warning, { color: colors.warn }]}>{warning}</Text> : null;
@@ -206,26 +211,30 @@ export default function EditLogScreen() {
 
       {/* Cost Input */}
       <Text style={[styles.label, { color: colors.text }]}>Total cost ({units.currency})</Text>
-      <TextInput
-        style={inputStyle}
-        value={cost}
-        onChangeText={setCost}
-        keyboardType="decimal-pad"
-        placeholder="0.00"
-        placeholderTextColor={colors.textMuted}
-      />
+      <FieldError form={form} field="cost_cents">
+        <TextInput
+          style={inputStyle}
+          value={cost}
+          onChangeText={(t) => { form.clear("cost_cents"); setCost(t); }}
+          keyboardType="decimal-pad"
+          placeholder="0.00"
+          placeholderTextColor={colors.textMuted}
+        />
+      </FieldError>
 
       {/* Notes Input */}
       <Text style={[styles.label, { color: colors.text }]}>Notes</Text>
-      <TextInput
-        style={[...inputStyle, styles.textArea]}
-        value={notes}
-        onChangeText={setNotes}
-        multiline
-        numberOfLines={3}
-        placeholder="Observations, parts replaced, technician"
-        placeholderTextColor={colors.textMuted}
-      />
+      <FieldError form={form} field="notes">
+        <TextInput
+          style={[...inputStyle, styles.textArea]}
+          value={notes}
+          onChangeText={setNotes}
+          multiline
+          numberOfLines={3}
+          placeholder="Observations, parts replaced, technician"
+          placeholderTextColor={colors.textMuted}
+        />
+      </FieldError>
 
       {/* Custom Fields */}
       {customFields && customFields.length > 0 && (

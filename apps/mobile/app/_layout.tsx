@@ -1,3 +1,4 @@
+import { SuccessTickHost } from "@/components/SuccessTick";
 import { useFonts } from "expo-font";
 import { Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -125,6 +126,7 @@ function RootLayoutNav() {
             options={{ title: "Edit service type", presentation: "modal" }}
           />
         </Stack>
+        <SuccessTickHost />
       </ThemeProvider>
     </QueryClientProvider>
     </KeyboardProvider>

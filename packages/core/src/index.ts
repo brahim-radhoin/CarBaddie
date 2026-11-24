@@ -134,6 +134,12 @@ export type { FuelFillUp, FuelStats } from "./fuel/consumption";
 export { toISO, parseISO, todayISO, addDaysISO, daysBetweenISO, formatISO, formatMonthISO, formatDaysAgo } from "./dates";
 export { summariseCosts, groupByMonth, visitMatches } from "./maintenance/costs";
 export { matchPlaces } from "./places";
+export { summariseYear, changeFromLastYear } from "./maintenance/year";
+export type { YearSummary } from "./maintenance/year";
+export { overviewRows, OVERVIEW_FILTERS, OVERVIEW_SORTS } from "./maintenance/overview";
+export type { OverviewFilter, OverviewSort, OverviewRow } from "./maintenance/overview";
+export { FUEL_TYPES, DEFAULT_FUEL_TYPE, isFuelTypeId, vehicleFuelType, fuelTypeLabel } from "./fuel/types";
+export type { FuelTypeId } from "./fuel/types";
 export type { CostSummary } from "./maintenance/costs";
 
 export { PALETTES, ACCENTS, DEFAULT_ACCENT, APPEARANCE_SETTING_KEYS, isAccentId, isThemeMode, isOutlineColour, accentColor } from "./theme";
@@ -144,9 +150,9 @@ export type { DueStatus } from "./maintenance/status";
 
 export { BODY_TYPES, DEFAULT_BODY_TYPE, isBodyTypeId, guessBodyType, drawableBodyType } from "./vehicles/body-types";
 export type { BodyTypeId } from "./vehicles/body-types";
-export { moveInGarage, splitGarage } from "./vehicles/garage";
+export { moveInGarage, moveInGarageTo, splitGarage } from "./vehicles/garage";
 export type { Garage } from "./vehicles/garage";
-export { ZONE_IDS, ZONE_LABEL, ZONE_OF_SLUG, isZoneId, serviceTypeZone, groupServiceTypes, zoneStatus, groupByZone } from "./maintenance/zones";
+export { ZONE_IDS, ZONE_LABEL, ZONE_OF_SLUG, isZoneId, serviceTypeZone, groupServiceTypes, searchServiceTypes, serviceTypeSummary, zoneStatus, groupByZone } from "./maintenance/zones";
 export type { ZoneId, DrawnZoneId, ZoneStatus, ZoneService } from "./maintenance/zones";
 export { FRAME, SILHOUETTES, sportSpokes } from "./vehicles/silhouettes";
 export type { Hit, Silhouette, SilhouetteZone } from "./vehicles/silhouettes";

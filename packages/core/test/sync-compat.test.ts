@@ -262,7 +262,7 @@ test("a device that skipped a new table's rows while behind gets them after it u
   // marks the file as read. Simulated by reading it, then losing the table and the version.
   const behind = await device();
   await behind.sync(drive.transport);
-  behind.db.raw.exec("DROP TABLE fuel_entries; PRAGMA user_version = 9");
+  behind.db.raw.exec("DROP TABLE fuel_entries; ALTER TABLE vehicles DROP COLUMN fuel_type; PRAGMA user_version = 9");
   assert.equal((await behind.db.all("SELECT 1 FROM app_settings WHERE key = 'sync.seen'")).length, 1);
 
   // The app update: opening migrates to v10, then the next sync reads the old file again.
@@ -274,7 +274,29 @@ test("a device that skipped a new table's rows while behind gets them after it u
   assert.equal(vehicle.current_mileage, 15000);
 });
 
-for (const name of ["sync-file-v7.json", "sync-file-v8.json", "sync-file-v9.json", "sync-file-v10.json"]) {
+test("migration v11 (fuel type) is additive", () => {
+  assert.equal(MIGRATIONS.find((m) => m.version === 11)?.compat, "additive");
+});
+
+test("a device behind v11 keeps a vehicle's fuel type and sends it back", async () => {
+  const drive = memoryDrive();
+  const ahead = await device();
+  const v = await ahead.repo.createVehicle({ make: "Peugeot", model: "208", fuel_type: "diesel" });
+  await ahead.sync(drive.transport);
+
+  const behind = await device();
+  behind.db.raw.exec("ALTER TABLE vehicles DROP COLUMN fuel_type"); // a v10 device
+  await behind.sync(drive.transport);
+  await behind.repo.updateVehicle(v.id, { model: "208 GT" });
+  await behind.sync(drive.transport);
+
+  await ahead.sync(drive.transport);
+  const after = await ahead.repo.getVehicleById(v.id);
+  assert.equal(after?.model, "208 GT", "the edit arrived");
+  assert.equal(after?.fuel_type, "diesel", "and the fuel type it didn't know survived");
+});
+
+for (const name of ["sync-file-v7.json", "sync-file-v8.json", "sync-file-v9.json", "sync-file-v10.json", "sync-file-v11.json"]) {
   test(`the committed ${name} still applies`, async () => {
     const f = JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
     const drive = memoryDrive();
@@ -285,14 +307,18 @@ for (const name of ["sync-file-v7.json", "sync-file-v8.json", "sync-file-v9.json
     const vehicles = await d.repo.getAllVehicles();
     assert.equal(vehicles.length, 1);
     assert.equal(vehicles[0].make, "Ford");
-    if (name.includes("v10")) {
+    if (name.includes("v11")) {
+      assert.equal(vehicles[0].fuel_type, "diesel");
+      assert.equal(await d.repo.getFuelPrice("diesel"), 2_050_000);
+    }
+    if (name.includes("v10") || name.includes("v11")) {
       assert.deepEqual(vehicles[0].fuel_entries.map((f) => [f.mileage, f.volume_ml, f.cost_cents, f.full_tank]), [
         [120550, 33000, 5900, true],
         [120000, 38000, 6650, true],
       ]);
       assert.equal(vehicles[0].fuel_entries[1].station, "Esso");
     }
-    if (name.includes("v9") || name.includes("v10")) {
+    if (name.includes("v9") || name.includes("v10") || name.includes("v11")) {
       const types = await d.repo.getAllServiceTypes();
       assert.equal(types.find((t) => t.name === "Wheel bearings")?.zone, "wheels");
     }

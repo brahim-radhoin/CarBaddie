@@ -5,6 +5,7 @@ import { openRepository } from "../src/db/open.ts";
 import { parseBackup } from "../src/backup/format.ts";
 import { computeUpcomingMaintenance } from "../src/maintenance/upcoming.ts";
 import { matchPlaces } from "../src/places.ts";
+import { fuelTypeLabel, vehicleFuelType } from "../src/fuel/types.ts";
 import { odometerRecords, ValidationError } from "../src/validation.ts";
 import {
   formatConsumption,
@@ -291,15 +292,41 @@ test("an amount paid at a fixed price gives the litres, and the price is remembe
   for (const bad of ["", "0", "abc", "-1"]) assert.equal(parseFuelPrice(bad, "l"), null, bad);
   assert.equal(volumeFromCost(0, price), null);
 
+  const { db, repo } = await freshRepo();
+  assert.equal(await repo.getFuelPrice("unleaded"), null);
+  await repo.setFuelPrice("unleaded", 2_525_000);
+  await repo.setFuelPrice("diesel", 2_050_000);
+  assert.equal(await repo.getFuelPrice("unleaded"), 2_525_000);
+  assert.equal(await repo.getFuelPrice("diesel"), 2_050_000, "one price per fuel type");
+  assert.equal((await repo.getFuelPrices()).lpg, null);
+  await assert.rejects(repo.setFuelPrice("lpg", 0), ValidationError);
+  await assert.rejects(repo.setFuelPrice("lpg", 2.5), ValidationError);
+  await repo.setFuelPrice("diesel", null);
+  assert.equal(await repo.getFuelPrice("diesel"), null);
+  assert.deepEqual(await repo.getPreferences(), { currency: "USD", distance_unit: "km", volume_unit: "l" }, "rows the other preferences don't see");
+
+  // The single price an earlier version kept counts for every type without its own.
+  await db.run("INSERT INTO preferences (key, value, updated_at, deleted_at, device_id) VALUES ('fuel_price', '1990000', '001700000000000-000000-x', NULL, 'x')");
+  assert.equal(await repo.getFuelPrice("lpg"), 1_990_000);
+  assert.equal(await repo.getFuelPrice("diesel"), null, "a price cleared on purpose stays cleared");
+  assert.equal(await repo.getFuelPrice("unleaded"), 2_525_000);
+  assert.deepEqual(await repo.getFuelPrices(), { unleaded: 2_525_000, unleaded_premium: null, diesel: null, diesel_premium: null, lpg: null }, "settings show only what was set");
+  assert.equal(await repo.getFuelPrice("unleaded"), 2_525_000, "a type's own price wins");
+});
+
+test("a vehicle's fuel type is stored, validated, and unset counts as unleaded", async () => {
   const { repo } = await freshRepo();
-  assert.equal(await repo.getFuelPrice(), null);
-  await repo.setFuelPrice(2_525_000);
-  assert.equal(await repo.getFuelPrice(), 2_525_000);
-  await assert.rejects(repo.setFuelPrice(0), ValidationError);
-  await assert.rejects(repo.setFuelPrice(2.5), ValidationError);
-  await repo.setFuelPrice(null);
-  assert.equal(await repo.getFuelPrice(), null);
-  assert.deepEqual(await repo.getPreferences(), { currency: "USD", distance_unit: "km", volume_unit: "l" }, "a row the other preferences don't see");
+  const v = await repo.createVehicle({ make: "Peugeot", model: "208", fuel_type: "diesel_premium" });
+  assert.equal(v.fuel_type, "diesel_premium");
+  const unset = await repo.createVehicle({ make: "Peugeot", model: "301" });
+  assert.equal(unset.fuel_type, null);
+  assert.equal(vehicleFuelType(unset), "unleaded");
+  assert.equal(fuelTypeLabel("diesel_premium"), "Premium diesel (Gasoil 50)");
+  assert.equal(fuelTypeLabel("hydrogen"), "Fuel", "a type from a newer app still reads");
+  await assert.rejects(repo.createVehicle({ make: "X", model: "Y", fuel_type: "kerosene" }), ValidationError);
+  assert.equal((await repo.updateVehicle(unset.id, { fuel_type: "lpg" })).fuel_type, "lpg");
+  const backup = parseBackup(JSON.parse(JSON.stringify(await repo.exportBackup({}))));
+  assert.deepEqual(backup.vehicles.map((x) => x.fuel_type).sort(), ["diesel_premium", "lpg"]);
 });
 
 test("garages and stations used before are offered, most used first, one entry per name", async () => {

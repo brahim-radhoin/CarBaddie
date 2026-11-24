@@ -18,6 +18,8 @@ import { useNavigate } from "react-router-dom";
 import Papa from "papaparse";
 import { toast } from "sonner";
 import { useUnits } from "../hooks/useUnits";
+import { AnimatePresence, motion } from "motion/react";
+import { rowMotion } from "@/lib/motion";
 
 interface LogHistoryListProps {
   /** Garage visits, newest first; standalone logs are single-item visits. */
@@ -260,11 +262,15 @@ export function LogHistoryList({
 
       {/* Log List */}
       {paginatedLogs.length > 0 ? (
-        <div className="space-y-4">
-          {/* Use space-y for cards */}
-          {paginatedLogs.map((visit) => (
-            <VisitCard key={visit.id} visit={visit} onDeleteLog={onDeleteLog} onDeleteVisit={onDeleteVisit} />
-          ))}
+        <div className="relative space-y-4">
+          {/* A deleted visit fades out and the rest glide up (lib/motion rowMotion) */}
+          <AnimatePresence initial={false} mode="popLayout">
+            {paginatedLogs.map((visit) => (
+              <motion.div key={visit.id} {...rowMotion}>
+                <VisitCard visit={visit} onDeleteLog={onDeleteLog} onDeleteVisit={onDeleteVisit} />
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
       ) : (
         !isLoading && ( // Only show empty states if not loading

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openRepository } from "../src/db/open.ts";
 import { drawableBodyType, guessBodyType, isBodyTypeId } from "../src/vehicles/body-types.ts";
-import { moveInGarage, splitGarage } from "../src/vehicles/garage.ts";
+import { moveInGarage, moveInGarageTo, splitGarage } from "../src/vehicles/garage.ts";
 import { groupByZone, zoneStatus } from "../src/maintenance/zones.ts";
 import { BUILTIN_SERVICE_TYPES } from "../src/service-types/builtin.ts";
 import { ZONE_OF_SLUG } from "../src/maintenance/zones.ts";
@@ -251,4 +251,34 @@ test("every tap target is at least 46 units on a side (about 48dp on a card)", (
       }
     }
   }
+});
+
+test("searching service types matches the part of the vehicle as well as the name", async () => {
+  const { searchServiceTypes } = await import("../src/maintenance/zones.ts");
+  const types = BUILTIN_SERVICE_TYPES.map((b) => ({ name: b.name, slug: b.slug, zone: null }));
+  const brakes = searchServiceTypes(types, "brakes");
+  assert.equal(brakes.length, 1);
+  assert.equal(brakes[0].zone, "wheels");
+  assert.equal(brakes[0].types.length, types.filter((t) => ZONE_OF_SLUG[t.slug] === "wheels").length, "the whole part");
+  const oil = searchServiceTypes(types, "OIL");
+  assert.ok(oil.flatMap((g) => g.types).every((t) => t.name.toLowerCase().includes("oil")));
+  assert.deepEqual(searchServiceTypes(types, "zzz"), []);
+});
+
+test("serviceTypeSummary reads the interval and fields in one line", async () => {
+  const { serviceTypeSummary } = await import("../src/maintenance/zones.ts");
+  const km = (n: number) => `${n.toLocaleString("en-US")} km`;
+  assert.equal(serviceTypeSummary({ recommended_interval_km: 10000, recommended_interval_days: 365, fields: [1, 2] }, km), "Every 10,000 km or 365 days · 2 fields");
+  assert.equal(serviceTypeSummary({ recommended_interval_days: 1, fields: [1] }, km), "Every 1 day · 1 field");
+  assert.equal(serviceTypeSummary({}, km), "No interval");
+});
+
+test("dragging a vehicle moves it to a position in its own group and never across", () => {
+  const list = [v("a", true), v("b", true), v("c", true), v("d", false), v("e", false)];
+  const garage = splitGarage(list);
+  assert.deepEqual(ids(splitGarage(list, moveInGarageTo(garage, "c", 0)!)), [["c", "a", "b"], ["d", "e"]]);
+  assert.deepEqual(ids(splitGarage(list, moveInGarageTo(garage, "a", 9)!)), [["b", "c", "a"], ["d", "e"]], "past the end lands last");
+  assert.deepEqual(ids(splitGarage(list, moveInGarageTo(garage, "e", 0)!)), [["a", "b", "c"], ["e", "d"]]);
+  assert.equal(moveInGarageTo(garage, "b", 1), null, "dropped where it was");
+  assert.equal(moveInGarageTo(garage, "gone", 0), null);
 });

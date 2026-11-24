@@ -46,10 +46,13 @@ export function PickerField({
   const [query, setQuery] = useState("");
   const current = options.find((o) => o.value === value);
   const searchable = options.length > 8;
+  const searchPlaceholder = options.some((o) => o.group) ? "Search by name or part" : "Search";
 
+  // A search matches an option's name or its group (for service types, the part of the vehicle:
+  // "brakes" lists everything in Wheels and brakes), the same rule as core searchServiceTypes.
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+    return q ? options.filter((o) => o.label.toLowerCase().includes(q) || !!o.group?.toLowerCase().includes(q)) : options;
   }, [options, query]);
 
   const close = () => setOpen(false);
@@ -96,7 +99,7 @@ export function PickerField({
                   style={[styles.searchInput, { color: colors.text }]}
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="Search"
+                  placeholder={searchPlaceholder}
                   placeholderTextColor={colors.textMuted}
                   autoCorrect={false}
                   accessibilityLabel={`Search ${title.toLowerCase()}`}

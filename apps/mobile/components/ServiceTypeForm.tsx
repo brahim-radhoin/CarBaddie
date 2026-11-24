@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { FieldError, useFieldErrors } from "@/components/FieldError";
 import React, { useState, useEffect } from "react";
 import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
 import { Tap } from "@/components/Tap";
@@ -44,6 +45,8 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
   const updateMutation = useUpdateServiceType();
   const deleteMutation = useDeleteServiceType();
   const units = useUnits();
+  const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const form = useFieldErrors(scrollRef);
 
   const [name, setName] = useState("");
   const [intervalKm, setIntervalKm] = useState("");
@@ -103,10 +106,8 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
   };
 
   const handleSave = () => {
-    if (!name.trim()) {
-      Alert.alert("Required", "Name is required.");
-      return;
-    }
+    const problems: Record<string, string> = {};
+    if (!name.trim()) problems.name = "Enter a name";
 
     const cleanedFields: CustomFieldCreate[] = fields
       .filter((f) => f.name.trim().length > 0)
@@ -119,8 +120,10 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
 
     const km = intervalKm.trim() ? parseWholeNumber(intervalKm) : null;
     const days = intervalDays.trim() ? parseWholeNumber(intervalDays) : null;
-    if ((intervalKm.trim() && km === null) || (intervalDays.trim() && days === null)) {
-      Alert.alert("Check the interval", "Enter each interval as a whole number, e.g. 10000 or 180.");
+    if (intervalKm.trim() && km === null) problems.recommended_interval_km = "Enter a whole number, e.g. 10000";
+    if (intervalDays.trim() && days === null) problems.recommended_interval_days = "Enter a whole number, e.g. 180";
+    if (Object.keys(problems).length > 0) {
+      form.fail(problems);
       return;
     }
 
@@ -139,13 +142,13 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
         { id: serviceTypeId, data: payload },
         {
           onSuccess: () => router.back(),
-          onError: (err) => Alert.alert("Error", err.message || "Failed to update service type."),
+          onError: (err) => { if (!form.fromError(err)) Alert.alert("Could not save", err.message || "Failed to update service type."); },
         }
       );
     } else {
       addMutation.mutate(payload, {
         onSuccess: () => router.back(),
-        onError: (err) => Alert.alert("Error", err.message || "Failed to create service type."),
+        onError: (err) => { if (!form.fromError(err)) Alert.alert("Could not save", err.message || "Failed to create service type."); },
       });
     }
   };
@@ -186,20 +189,22 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
   }
 
   return (
-    <KeyboardAwareScrollView bottomOffset={24}
+    <KeyboardAwareScrollView bottomOffset={24} ref={scrollRef as never} {...form.scrollProps}
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
       {/* Category Name */}
       <Text style={[styles.label, { color: colors.text }]}>Name *</Text>
-      <TextInput
-        style={inputStyle}
-        value={name}
-        onChangeText={setName}
-        placeholder="e.g. Engine Oil & Filter Change"
-        placeholderTextColor={colors.textMuted}
-      />
+      <FieldError form={form} field="name">
+        <TextInput
+          style={inputStyle}
+          value={name}
+          onChangeText={(t) => { form.clear("name"); setName(t); }}
+          placeholder="e.g. Engine Oil & Filter Change"
+          placeholderTextColor={colors.textMuted}
+        />
+      </FieldError>
 
       {/* Where it sits on the vehicle: its group in lists and its spot on the garage outline */}
       <Text style={[styles.label, { color: colors.text }]}>Part of the vehicle</Text>
@@ -210,25 +215,29 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
       <View style={styles.row}>
         <View style={styles.halfCol}>
           <Text style={[styles.label, { color: colors.text }]}>Interval ({units.unit})</Text>
-          <TextInput
-            style={inputStyle}
-            value={intervalKm}
-            onChangeText={setIntervalKm}
-            keyboardType="number-pad"
-            placeholder="e.g. 10000"
-            placeholderTextColor={colors.textMuted}
-          />
+          <FieldError form={form} field="recommended_interval_km">
+            <TextInput
+              style={inputStyle}
+              value={intervalKm}
+              onChangeText={(t) => { form.clear("recommended_interval_km"); setIntervalKm(t); }}
+              keyboardType="number-pad"
+              placeholder="e.g. 10000"
+              placeholderTextColor={colors.textMuted}
+            />
+          </FieldError>
         </View>
         <View style={styles.halfCol}>
           <Text style={[styles.label, { color: colors.text }]}>Interval (days)</Text>
-          <TextInput
-            style={inputStyle}
-            value={intervalDays}
-            onChangeText={setIntervalDays}
-            keyboardType="number-pad"
-            placeholder="e.g. 180"
-            placeholderTextColor={colors.textMuted}
-          />
+          <FieldError form={form} field="recommended_interval_days">
+            <TextInput
+              style={inputStyle}
+              value={intervalDays}
+              onChangeText={(t) => { form.clear("recommended_interval_days"); setIntervalDays(t); }}
+              keyboardType="number-pad"
+              placeholder="e.g. 180"
+              placeholderTextColor={colors.textMuted}
+            />
+          </FieldError>
         </View>
       </View>
 

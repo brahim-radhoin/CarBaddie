@@ -54,3 +54,15 @@ export function moveInGarage(garage: Garage<GarageVehicle>, id: string, step: -1
   const others = garage.deck.some((v) => v.id === id) ? garage.others : group;
   return [...deck, ...others].map((v) => v.id);
 }
+
+/** Move a vehicle to position `to` in its own group (the deck or the others), as a drag does. The full new order, or null if nothing moves. */
+export function moveInGarageTo(garage: Garage<GarageVehicle>, id: string, to: number): string[] | null {
+  const inDeck = garage.deck.some((v) => v.id === id);
+  const group = inDeck ? [...garage.deck] : [...garage.others];
+  const from = group.findIndex((v) => v.id === id);
+  const target = Math.max(0, Math.min(group.length - 1, to));
+  if (from < 0 || target === from) return null;
+  const [moved] = group.splice(from, 1);
+  group.splice(target, 0, moved);
+  return [...(inDeck ? group : garage.deck), ...(inDeck ? garage.others : group)].map((v) => v.id);
+}

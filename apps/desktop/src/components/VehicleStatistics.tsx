@@ -4,6 +4,8 @@ import { Tooltip as RechartsTooltip, ResponsiveContainer, LineChart, Line, XAxis
 import { Gauge, Calendar, DollarSign, Activity } from "lucide-react";
 import type { VehicleRead } from "../types";
 import { useUnits } from "../hooks/useUnits";
+import { YearInReview } from "./YearInReview";
+import { RollingNumber } from "./RollingNumber";
 
 interface VehicleStatisticsProps {
   vehicle: VehicleRead;
@@ -16,6 +18,7 @@ export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) 
 
   return (
     <div className="space-y-6">
+      <YearInReview vehicle={vehicle} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="kpi-card">
           <div className="flex items-center justify-between text-muted-foreground text-xs">
@@ -23,9 +26,7 @@ export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) 
             <Gauge className="h-3.5 w-3.5 opacity-60" />
           </div>
           <div className="mt-2">
-            <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-              {units.distance(vehicle.current_mileage ?? 0)}
-            </div>
+            <RollingNumber text={units.distance(vehicle.current_mileage ?? 0)} className="font-mono text-xl font-medium text-foreground tracking-tight" />
             <p className="text-xs text-muted-foreground mt-0.5">
               {summary.distance_km != null ? `${units.distance(summary.distance_km)} since you got it` : "Starting odometer not set"}
             </p>
@@ -38,7 +39,7 @@ export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) 
             <DollarSign className="h-3.5 w-3.5 opacity-60" />
           </div>
           <div className="mt-2">
-            <div className="font-mono text-xl font-medium text-foreground tracking-tight">{units.money(summary.total_cents)}</div>
+            <RollingNumber text={units.money(summary.total_cents)} className="font-mono text-xl font-medium text-foreground tracking-tight" />
             <p className="text-xs text-muted-foreground mt-0.5 font-mono">
               {summary.cost_per_km_cents != null ? units.perThousand(summary.cost_per_km_cents) : `${units.money(summary.this_year_cents)} this year`}
             </p>

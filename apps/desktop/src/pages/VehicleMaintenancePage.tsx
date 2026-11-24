@@ -13,10 +13,23 @@ import { LogHistoryList } from "../components/LogHistoryList";
 import { VehicleStatistics } from "../components/VehicleStatistics";
 import { UpdateOdometerPopover } from "../components/UpdateOdometerPopover";
 import { useUnits } from "../hooks/useUnits";
-import { STATUS_LABEL, formatDaysAgo, formatISO, summariseCosts, summariseStatuses, todayISO } from "@carbaddie/core";
+import {
+  OVERVIEW_FILTERS,
+  OVERVIEW_SORTS,
+  STATUS_LABEL,
+  formatDaysAgo,
+  formatISO,
+  overviewRows,
+  summariseCosts,
+  summariseStatuses,
+  todayISO,
+  type OverviewFilter,
+  type OverviewSort,
+} from "@carbaddie/core";
 import { useUpcomingMaintenance } from "../hooks/useUpcomingMaintenance";
 import { VehiclePartsPanel } from "../components/Garage";
 import { FuelSection } from "../components/FuelSection";
+import { RollingNumber } from "../components/RollingNumber";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -25,7 +38,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 // Icons
 import { ChevronRight, Plus } from "lucide-react";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { rowMotion } from "@/lib/motion";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export function VehicleMaintenancePage() {
   const { vehicle } = useOutletContext<VehicleDetailContext>();
@@ -41,6 +56,8 @@ export function VehicleMaintenancePage() {
   const reduceMotion = useReducedMotion();
 
   const [activeTab, setActiveTab] = useState<"dashboard" | "statistics" | "fuel" | "calendar">("dashboard");
+  const [filter, setFilter] = useState<OverviewFilter>("done");
+  const [sort, setSort] = useState<OverviewSort>("due");
   const [dateFilter, setDateFilter] = useState<string | null>(null);
   const historySectionRef = useRef<HTMLDivElement>(null);
 
@@ -58,7 +75,8 @@ export function VehicleMaintenancePage() {
   });
   const overdueCount = upcomingItems.filter((item) => item.status === "Overdue").length;
   const dueSoonCount = upcomingItems.filter((item) => item.status === "Upcoming").length;
-  const dueItems = upcomingItems.filter((item) => item.status === "Overdue" || item.status === "Upcoming");
+  // Due items and every service type in one list, filtered and sorted as on the phone (core overviewRows).
+  const rows = useMemo(() => overviewRows(upcomingItems, serviceTypeSummaries, filter, sort), [upcomingItems, serviceTypeSummaries, filter, sort]);
 
   const handleDeleteLog = async (logId: string) => {
     if (!vehicleId) return;
@@ -128,7 +146,7 @@ export function VehicleMaintenancePage() {
               </div>
               <div className="mt-2">
                 <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-                  {units.toDisplay(vehicle.current_mileage ?? 0).toLocaleString()}
+                  <RollingNumber text={units.toDisplay(vehicle.current_mileage ?? 0).toLocaleString()} />
                   <span className="text-xs font-normal text-muted-foreground ml-1">{units.unit}</span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -143,9 +161,7 @@ export function VehicleMaintenancePage() {
                 Total spent
               </span>
               <div className="mt-2">
-                <div className="font-mono text-xl font-medium text-foreground tracking-tight">
-                  {units.money(costs.total_cents)}
-                </div>
+                <RollingNumber text={units.money(costs.total_cents)} className="font-mono text-xl font-medium text-foreground tracking-tight" />
                 <p className="text-xs text-muted-foreground mt-0.5 font-mono">
                   {units.money(costs.this_year_cents)} this year
                 </p>
@@ -188,96 +204,82 @@ export function VehicleMaintenancePage() {
             </div>
           </div>
 
-          {/* What is due comes first: it is why the app exists */}
-          {dueItems.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-border">
-                <h2 className="text-sm font-medium text-foreground">Due</h2>
-                <span className="text-xs font-mono text-muted-foreground">{dueItems.length} items</span>
-              </div>
-              <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-                {dueItems.map((item) => (
-                  <li key={item.serviceTypeId} className="flex items-center gap-3 px-4 py-3">
-                    <span className={`status-dot ${item.status === "Overdue" ? "bg-destructive" : "bg-warn"}`} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">{item.serviceTypeName}</p>
-                      <p className="text-xs text-muted-foreground">{item.message}</p>
-                    </div>
-                    <span className={item.status === "Overdue" ? "status-overdue" : "status-upcoming"}>
-                      {STATUS_LABEL[item.status]}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 px-3 text-xs"
-                      onClick={() => navigate(`/vehicles/${vehicle.id}/add-log?service_type_id=${encodeURIComponent(item.serviceTypeId)}`)}
-                    >
-                      Log this service
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Service Intervals Grid */}
+          {/* Service types: what is due first, then the rest, with filters and a sort (same as the phone) */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-border">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-border">
               <h2 className="text-sm font-medium text-foreground">Service types</h2>
-              <span className="text-xs font-mono text-muted-foreground">
-                {serviceTypeSummaries.length} items
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <SegmentedControl
+                  label="Show"
+                  compact
+                  options={OVERVIEW_FILTERS.map((f) => ({ value: f.id, label: f.label }))}
+                  value={filter}
+                  onValueChange={(v) => setFilter(v as OverviewFilter)}
+                />
+                <Select value={sort} onValueChange={(v) => setSort(v as OverviewSort)}>
+                  <SelectTrigger className="h-8 w-36 text-xs" aria-label="Sort by">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {OVERVIEW_SORTS.map((o) => (
+                      <SelectItem key={o.id} value={o.id} className="text-xs">{o.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
-            {serviceTypeSummaries.length === 0 ? (
+            {rows.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
-                No service logs yet
+                {filter === "due" ? "Nothing is due" : filter === "done" ? "No service logs yet" : "Nothing to show"}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {serviceTypeSummaries.map((summary) => (
-                  <div
-                    key={summary.service_type_id}
-                    onClick={() => navigate(`/vehicles/${vehicle.id}/history/${summary.service_type_id}`)}
-                    role="button"
-                    tabIndex={0}
-                    className="rounded-lg border border-border bg-card p-3.5 hover:border-foreground/20 hover:bg-accent/20 cursor-pointer transition-colors focus-visible:ring-1 focus-visible:ring-foreground focus-visible:outline-none flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-medium text-foreground truncate">
-                          {summary.service_type_name}
-                        </span>
-                        <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-secondary text-muted-foreground flex-shrink-0">
-                          {summary.log_count} {summary.log_count === 1 ? "log" : "logs"}
-                        </span>
-                      </div>
-
-                      <div className="mt-3 text-xs text-muted-foreground space-y-1">
-                        {summary.last_log_date ? (
-                          <>
-                            <div className="flex items-center justify-between font-mono">
-                              <span>Last:</span>
-                              <span className="text-foreground">{formatISO(summary.last_log_date)}</span>
-                            </div>
-                            <div className="flex items-center justify-between font-mono">
-                              <span>Mileage:</span>
-                              <span className="text-foreground">{summary.last_log_mileage != null ? units.distance(summary.last_log_mileage) : "—"}</span>
-                            </div>
-                          </>
-                        ) : (
-                          <div className="text-muted-foreground/60">No entries logged</div>
+              <ul className="relative divide-y divide-border rounded-lg border border-border bg-card overflow-hidden">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {rows.map((row) => {
+                    const due = row.status === "Overdue" || row.status === "Upcoming";
+                    const dot = row.status === "Overdue" ? "bg-destructive" : row.status === "Upcoming" ? "bg-warn" : row.status === "OK" ? "bg-ok" : "bg-muted-foreground/40";
+                    return (
+                      <motion.li
+                        key={row.serviceTypeId}
+                        {...rowMotion}
+                        className="flex items-center gap-3 px-4 py-3 hover:bg-accent/20 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => navigate(`/vehicles/${vehicle.id}/history/${row.serviceTypeId}`)}
+                        onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) navigate(`/vehicles/${vehicle.id}/history/${row.serviceTypeId}`); }}
+                      >
+                        <span className={`status-dot ${dot}`} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-foreground">{row.name}</p>
+                          {row.status !== "NeverDone" && <p className="text-xs text-muted-foreground">{row.message}</p>}
+                        </div>
+                        {row.logCount > 0 && (
+                          <div className="hidden md:block text-right text-xs font-mono text-muted-foreground tabular-nums">
+                            <p>{row.logCount} {row.logCount === 1 ? "log" : "logs"} · {units.money(row.totalCents)}</p>
+                            {row.lastDate && <p>Last {formatISO(row.lastDate)}{row.lastMileage != null ? ` · ${units.distance(row.lastMileage)}` : ""}</p>}
+                          </div>
                         )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between mt-3 pt-2 border-t border-border/40 text-xs text-muted-foreground">
-                      <span>History</span>
-                      <ChevronRight className="h-3 w-3 opacity-60" />
-                    </div>
-                  </div>
-                ))}
-              </div>
+                        <span className={row.status === "Overdue" ? "status-overdue" : row.status === "Upcoming" ? "status-upcoming" : "text-xs text-muted-foreground"}>
+                          {STATUS_LABEL[row.status]}
+                        </span>
+                        {due ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 px-3 text-xs"
+                            onClick={(e) => { e.stopPropagation(); navigate(`/vehicles/${vehicle.id}/add-log?service_type_id=${encodeURIComponent(row.serviceTypeId)}`); }}
+                          >
+                            Log this service
+                          </Button>
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground opacity-60" />
+                        )}
+                      </motion.li>
+                    );
+                  })}
+                </AnimatePresence>
+              </ul>
             )}
           </div>
 

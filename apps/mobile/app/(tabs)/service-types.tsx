@@ -1,6 +1,7 @@
-import { StyleSheet, SectionList, View, Alert } from "react-native";
+import { StyleSheet, SectionList, View, Alert, Pressable } from "react-native";
 import { Tap } from "@/components/Tap";
-import { groupServiceTypes } from "@carbaddie/core";
+import { searchServiceTypes, serviceTypeSummary } from "@carbaddie/core";
+import { haptic } from "@/src/haptics";
 import { IconButton, Icon } from "@/components/Controls";
 import { useRouter } from "expo-router";
 import { useTheme, type Palette } from "@/src/theme";
@@ -16,6 +17,7 @@ export default function ServiceTypesScreen() {
   const queryClient = useQueryClient();
   const [isSeeding, setIsSeeding] = useState(false);
   const [search, setSearch] = useState("");
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const units = useUnits();
 
   const handleSeedDefaults = () =>
@@ -40,16 +42,24 @@ export default function ServiceTypesScreen() {
   const { data: serviceTypes = [], isLoading } = useServiceTypes();
   const deleteMutation = useDeleteServiceType();
 
-  const filteredTypes = useMemo(() => {
-    if (!search.trim()) return serviceTypes;
-    const q = search.toLowerCase();
-    return serviceTypes.filter((st) => st.name.toLowerCase().includes(q));
-  }, [serviceTypes, search]);
-  // Grouped by the part of the vehicle they belong to, the parts the garage outline shows.
+  // Grouped by the part of the vehicle (the parts the outline shows); the search matches a name or a
+  // part ("brakes" lists Wheels and brakes), as in the pickers. A part can be folded away; a search
+  // opens every part so nothing it found is hidden.
+  const groups = useMemo(() => searchServiceTypes(serviceTypes, search), [serviceTypes, search]);
+  const searching = search.trim().length > 0;
   const sections = useMemo(
-    () => groupServiceTypes(filteredTypes).map((g) => ({ key: g.zone, title: g.label, data: g.types })),
-    [filteredTypes]
+    () => groups.map((g) => ({ key: g.zone, title: g.label, count: g.types.length, data: !searching && collapsed.has(g.zone) ? [] : g.types })),
+    [groups, collapsed, searching]
   );
+  const toggle = (zone: string) => {
+    haptic.selection();
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(zone)) next.delete(zone); else next.add(zone);
+      return next;
+    });
+  };
+  const shownCount = groups.reduce((n, g) => n + g.types.length, 0);
 
   const handleDelete = (id: string, name: string) => {
     Alert.alert("Delete service type", `Delete "${name}"? Existing logs will keep their records.`, [
@@ -58,57 +68,30 @@ export default function ServiceTypesScreen() {
     ]);
   };
 
-  const renderServiceType = ({ item }: { item: ServiceTypeRead }) => (
-    <Tap accessibilityRole="button"
-      style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-      onPress={() => router.push(`/service-type/${item.id}/edit`)}
-      onLongPress={() => handleDelete(item.id, item.name)}
-      activeOpacity={0.7}
-    >
-      <View style={styles.cardTop}>
-        <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
+  const renderServiceType = ({ item, index, section }: { item: ServiceTypeRead; index: number; section: { data: readonly ServiceTypeRead[] } }) => {
+    const first = index === 0;
+    const last = index === section.data.length - 1;
+    return (
+      <Tap accessibilityRole="button"
+        accessibilityHint="Opens this service type. Long press to delete it"
+        style={[
+          styles.row,
+          { backgroundColor: colors.card, borderColor: colors.border },
+          first && styles.rowFirst,
+          last && styles.rowLast,
+          !first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+        ]}
+        onPress={() => router.push(`/service-type/${item.id}/edit`)}
+        onLongPress={() => handleDelete(item.id, item.name)}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
+          <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>{serviceTypeSummary(item, units.distance)}</Text>
+        </View>
         <Icon name="chevron" color={colors.textMuted} size={16} />
-      </View>
-
-      <View style={styles.badgeRow}>
-        {item.recommended_interval_km && (
-          <View style={[styles.badge, { backgroundColor: colors.raised }]}>
-            <Text style={[styles.badgeText, { color: colors.primary }]}>
-              {units.distance(item.recommended_interval_km)}
-            </Text>
-          </View>
-        )}
-        {item.recommended_interval_days && (
-          <View style={[styles.badge, { backgroundColor: colors.raised }]}>
-            <Text style={[styles.badgeText, { color: colors.primary }]}>
-              {item.recommended_interval_days} days
-            </Text>
-          </View>
-        )}
-        {item.fields.length > 0 && (
-          <View style={[styles.badge, { backgroundColor: colors.raised }]}>
-            <Text style={[styles.badgeText, { color: colors.textSecondary }]}>
-              {item.fields.length} field{item.fields.length !== 1 ? "s" : ""}
-            </Text>
-          </View>
-        )}
-        {item.resets?.length > 0 && (
-          <View style={[styles.badge, { backgroundColor: colors.okBg }]}>
-            <Text style={[styles.badgeText, { color: colors.ok }]}>
-              Resets ({item.resets.length})
-            </Text>
-          </View>
-        )}
-        {item.suggestions?.length > 0 && (
-          <View style={[styles.badge, { backgroundColor: colors.warnBg }]}>
-            <Text style={[styles.badgeText, { color: colors.warn }]}>
-              Suggestions ({item.suggestions.length})
-            </Text>
-          </View>
-        )}
-      </View>
-    </Tap>
-  );
+      </Tap>
+    );
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -118,7 +101,8 @@ export default function ServiceTypesScreen() {
           style={[styles.searchInput, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }]}
           value={search}
           onChangeText={setSearch}
-          placeholder="Filter"
+          placeholder="Search by name or part"
+          accessibilityLabel="Search service types by name or part of the vehicle"
           placeholderTextColor={colors.textMuted}
         />
         {search.length > 0 && (
@@ -130,19 +114,34 @@ export default function ServiceTypesScreen() {
         sections={sections}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderServiceType}
-        renderSectionHeader={({ section }) => (
-          <View style={[styles.sectionHeader, { backgroundColor: colors.background }]} accessibilityRole="header">
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
-            <Text style={[styles.sectionCount, { color: colors.textMuted }]}>{section.data.length}</Text>
-          </View>
-        )}
+        renderSectionHeader={({ section }) => {
+          const folded = !searching && collapsed.has(section.key);
+          return (
+            <Pressable
+              onPress={() => toggle(section.key)}
+              disabled={searching}
+              style={[styles.sectionHeader, { backgroundColor: colors.background }]}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: !folded }}
+              accessibilityLabel={`${section.title}, ${section.count} service types`}
+            >
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
+              <Text style={[styles.sectionCount, { color: colors.textMuted }]}>{section.count}</Text>
+              {!searching && (
+                <View style={{ marginLeft: "auto", transform: [{ rotate: folded ? "-90deg" : "0deg" }] }}>
+                  <Icon name="chevronDown" color={colors.textMuted} size={18} />
+                </View>
+              )}
+            </Pressable>
+          );
+        }}
         stickySectionHeadersEnabled
         contentContainerStyle={styles.list}
         ListHeaderComponent={
-          serviceTypes.length > 0 ? (
+          searching && serviceTypes.length > 0 ? (
             <View style={styles.listHeader}>
               <Text style={[styles.countText, { color: colors.textSecondary }]}>
-                {filteredTypes.length} of {serviceTypes.length} service types
+                {shownCount} of {serviceTypes.length} service types
               </Text>
             </View>
           ) : undefined
@@ -193,16 +192,14 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   list: { padding: 16, paddingTop: 6, paddingBottom: 90 },
   listHeader: { marginBottom: 8, paddingHorizontal: 2 },
   countText: { fontSize: 12, fontWeight: "600" },
-  sectionHeader: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingTop: 14, paddingBottom: 8, paddingHorizontal: 2 },
+  sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingTop: 6, paddingHorizontal: 2 },
   sectionTitle: { fontSize: 14, fontWeight: "600" },
   sectionCount: { fontSize: 12 },
-  card: { borderRadius: 14, borderWidth: 1, padding: 16, marginBottom: 10 },
-  cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  name: { fontSize: 16, fontWeight: "600" },
-  arrow: { fontSize: 20 },
-  badgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
-  badge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { fontSize: 12, fontWeight: "600" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: 14, paddingVertical: 8, borderLeftWidth: 1, borderRightWidth: 1 },
+  rowFirst: { borderTopWidth: 1, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
+  rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, marginBottom: 4 },
+  name: { fontSize: 15, fontWeight: "500" },
+  meta: { fontSize: 12, marginTop: 2 },
   fab: {
     position: "absolute",
     right: 20,

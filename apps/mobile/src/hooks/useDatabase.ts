@@ -1,3 +1,4 @@
+import { showSuccess } from "@/components/SuccessTick";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as repo from "../db/repository";
 import { triggerBackgroundCloudPush } from "../services/googleDrive";
@@ -79,18 +80,26 @@ export function usePlaces(kind: "garage" | "station") {
   });
 }
 
-/** The fuel price the fill-up form starts from, millionths of the currency per litre (synced). */
-export function useFuelPrice() {
+/** One fuel type's price, millionths of the currency per litre (synced, shared by its vehicles). */
+export function useFuelPrice(fuelType: string) {
   return useQuery<number | null>({
-    queryKey: queryKeys.fuelPrice(),
-    queryFn: () => repo.getFuelPrice(),
+    queryKey: [...queryKeys.fuelPrice(), fuelType],
+    queryFn: () => repo.getFuelPrice(fuelType),
+  });
+}
+
+/** Every fuel type's price, for Settings. */
+export function useFuelPrices() {
+  return useQuery<Record<string, number | null>>({
+    queryKey: [...queryKeys.fuelPrice(), "all"],
+    queryFn: () => repo.getFuelPrices(),
   });
 }
 
 export function useSetFuelPrice() {
   const qc = useQueryClient();
-  return useMutation<void, Error, number | null>({
-    mutationFn: (price) => repo.setFuelPrice(price),
+  return useMutation<void, Error, { fuelType: string; price: number | null }>({
+    mutationFn: ({ fuelType, price }) => repo.setFuelPrice(fuelType, price),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.fuelPrice() });
       triggerBackgroundCloudPush();
@@ -386,6 +395,7 @@ export function useAddFuelEntry() {
       qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
       triggerBackgroundCloudPush();
       haptic.success();
+      showSuccess();
     },
   });
 }
@@ -398,6 +408,7 @@ export function useUpdateFuelEntry() {
       qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
       triggerBackgroundCloudPush();
       haptic.success();
+      showSuccess();
     },
   });
 }
@@ -441,6 +452,7 @@ function useInvalidateVisits() {
   const qc = useQueryClient();
   return (vehicleId: string, feel: "success" | "warning" = "success") => {
     haptic[feel]();
+    if (feel === "success") showSuccess();
     qc.invalidateQueries({ queryKey: queryKeys.vehicles.all() });
     qc.invalidateQueries({ queryKey: queryKeys.logs.all() }); // includes the visit keys
     qc.invalidateQueries({ queryKey: queryKeys.summaries.forVehicle(vehicleId) });

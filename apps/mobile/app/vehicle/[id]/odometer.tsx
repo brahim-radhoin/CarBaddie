@@ -1,3 +1,4 @@
+import { FieldError, useFieldErrors } from "@/components/FieldError";
 import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
 import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -30,6 +31,7 @@ export default function OdometerScreen() {
   const [date, setDate] = useState(() => localToday());
   const [mileage, setMileage] = useState("");
   const [note, setNote] = useState("");
+  const form = useFieldErrors();
 
   const inputStyle = [styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }];
   const muted = colors.textSecondary;
@@ -41,7 +43,7 @@ export default function OdometerScreen() {
   const handleSave = () => {
     const typed = parseWholeNumber(mileage);
     if (typed === null) {
-      Alert.alert("Check the odometer", `Enter the odometer in ${units.unit} as a whole number, e.g. 55000.`);
+      form.fail({ mileage: `Enter the odometer in ${units.unit} as a whole number, e.g. 55000` });
       return;
     }
     addMutation.mutate(
@@ -52,11 +54,13 @@ export default function OdometerScreen() {
           setNote("");
           setDate(localToday());
         },
-        onError: (err) =>
+        onError: (err) => {
+          if (form.fromError(err)) return;
           Alert.alert(
-            "Error",
+            "Could not save",
             err instanceof ValidationError ? Object.values(err.fieldErrors).flat().join("\n") : err.message || "Failed to save.",
-          ),
+          );
+        },
       },
     );
   };
@@ -85,24 +89,30 @@ export default function OdometerScreen() {
       </View>
 
       <Text style={[styles.label, { color: colors.text }]}>Odometer ({units.unit}) *</Text>
-      <TextInput
-        style={inputStyle}
-        value={mileage}
-        onChangeText={setMileage}
-        keyboardType="number-pad"
-        placeholder={vehicle.current_mileage != null ? String(units.toDisplay(vehicle.current_mileage)) : "e.g. 55000"}
-        placeholderTextColor={muted}
-      />
+      <FieldError form={form} field="mileage">
+        <TextInput
+          style={inputStyle}
+          value={mileage}
+          onChangeText={(t) => { form.clear("mileage"); setMileage(t); }}
+          keyboardType="number-pad"
+          placeholder={vehicle.current_mileage != null ? String(units.toDisplay(vehicle.current_mileage)) : "e.g. 55000"}
+          placeholderTextColor={muted}
+        />
+      </FieldError>
       {(() => {
         const warning = checks.odometerWarning(date, mileage);
         return warning ? <Text style={[styles.warning, { color: colors.warn }]}>{warning}</Text> : null;
       })()}
 
       <Text style={[styles.label, { color: colors.text }]}>Date *</Text>
-      <DateField label="Reading date" value={date} onChange={setDate} min={checks.minDate} max={checks.maxDate} />
+      <FieldError form={form} field="date">
+        <DateField label="Reading date" value={date} onChange={(d) => { form.clear("date"); setDate(d); }} min={checks.minDate} max={checks.maxDate} />
+      </FieldError>
 
       <Text style={[styles.label, { color: colors.text }]}>Note</Text>
-      <TextInput style={inputStyle} value={note} onChangeText={setNote} placeholder="Optional" placeholderTextColor={muted} />
+      <FieldError form={form} field="note">
+        <TextInput style={inputStyle} value={note} onChangeText={setNote} placeholder="Optional" placeholderTextColor={muted} />
+      </FieldError>
 
       <Tap accessibilityRole="button"
         style={[styles.saveBtn, { backgroundColor: colors.primary }]}

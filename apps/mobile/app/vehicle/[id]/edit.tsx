@@ -1,15 +1,16 @@
+import { FieldError, useFieldErrors } from "@/components/FieldError";
 import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
 import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { DateField } from "@/components/DateField";
 import { BodyTypePicker } from "@/components/BodyTypePicker";
-import { Switch } from "react-native";
-import { drawableBodyType, parseWholeNumber, todayISO, vehicleStartDate } from "@carbaddie/core";
+import { FUEL_TYPES, drawableBodyType, parseWholeNumber, todayISO, vehicleFuelType, vehicleStartDate } from "@carbaddie/core";
+import { PickerField } from "@/components/PickerField";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme, type Palette } from "@/src/theme";
 import { useVehicle, useUpdateVehicle, useDeleteVehicle } from "@/src/hooks/useDatabase";
 import { Text, TextInput } from "@/components/Themed";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useUnits } from "@/src/hooks/useUnits";
 
 export default function EditVehicleScreen() {
@@ -30,7 +31,9 @@ export default function EditVehicleScreen() {
   const [acquisitionDate, setAcquisitionDate] = useState("");
   // Only what the user changes is sent, so a type this app can't draw (from a newer app) is kept.
   const [pickedType, setPickedType] = useState<string | null>(null);
+  const [pickedFuel, setPickedFuel] = useState<string | null>(null);
   const bodyType = pickedType ?? (vehicle ? drawableBodyType(vehicle.body_type, vehicle.make) : "car");
+  const fuelType = pickedFuel ?? vehicleFuelType({ fuel_type: vehicle?.fuel_type });
 
   useEffect(() => {
     if (vehicle) {
@@ -43,21 +46,26 @@ export default function EditVehicleScreen() {
     }
   }, [vehicle, units]);
 
+  const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const form = useFieldErrors(scrollRef);
   const inputStyle = [styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }];
   const typedYear = year.trim() ? parseWholeNumber(year) : null;
 
   const handleSave = () => {
     if (!make.trim() || !model.trim()) {
-      Alert.alert("Required", "Make and Model are required.");
+      form.fail({
+        ...(make.trim() ? {} : { make: "Enter the make" }),
+        ...(model.trim() ? {} : { model: "Enter the model" }),
+      });
       return;
     }
     if (year.trim() && typedYear === null) {
-      Alert.alert("Check the year", "Enter the model year as four digits, e.g. 2020.");
+      form.fail({ year: "Enter the model year as four digits, e.g. 2020" });
       return;
     }
     const typedMileage = mileage.trim() ? parseWholeNumber(mileage) : null;
     if (mileage.trim() && typedMileage === null) {
-      Alert.alert("Check the odometer", "Enter the initial mileage as a whole number, e.g. 50000.");
+      form.fail({ initial_mileage: "Enter the initial mileage as a whole number, e.g. 50000" });
       return;
     }
     updateMutation.mutate(
@@ -71,11 +79,12 @@ export default function EditVehicleScreen() {
           initial_mileage: typedMileage != null ? units.fromDisplay(typedMileage, vehicle?.initial_mileage) : null,
           acquisition_date: acquisitionDate.trim() || null,
           ...(pickedType !== null ? { body_type: pickedType } : {}),
+          ...(pickedFuel !== null ? { fuel_type: pickedFuel } : {}),
         },
       },
       {
         onSuccess: () => router.back(),
-        onError: (err) => Alert.alert("Could not save", err.message || "Could not save the vehicle."),
+        onError: (err) => { if (!form.fromError(err)) Alert.alert("Could not save", err.message || "Could not save the vehicle."); },
       }
     );
   };
@@ -95,7 +104,7 @@ export default function EditVehicleScreen() {
                 router.dismissAll();
                 router.replace("/(tabs)");
               },
-              onError: (err) => Alert.alert("Error", err.message || "Failed to delete vehicle."),
+              onError: (err) => { if (!form.fromError(err)) Alert.alert("Error", err.message || "Failed to delete vehicle."); },
             });
           },
         },
@@ -115,35 +124,55 @@ export default function EditVehicleScreen() {
   }
 
   return (
-    <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView ref={scrollRef as never} {...form.scrollProps} bottomOffset={24} keyboardShouldPersistTaps="handled" style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={styles.content}>
       <Text style={[styles.label, { color: colors.text }]}>Make *</Text>
-      <TextInput style={inputStyle} value={make} onChangeText={setMake} />
+      <FieldError form={form} field="make">
+        <TextInput style={inputStyle} value={make} onChangeText={(t) => { form.clear("make"); setMake(t); }} />
+      </FieldError>
 
       <Text style={[styles.label, { color: colors.text }]}>Model *</Text>
-      <TextInput style={inputStyle} value={model} onChangeText={setModel} />
+      <FieldError form={form} field="model">
+        <TextInput style={inputStyle} value={model} onChangeText={(t) => { form.clear("model"); setModel(t); }} />
+      </FieldError>
 
       <Text style={[styles.label, { color: colors.text }]}>Type</Text>
       <BodyTypePicker value={bodyType} onChange={setPickedType} />
 
+      <Text style={[styles.label, { color: colors.text }]}>Fuel type</Text>
+      <PickerField
+        title="Fuel type"
+        value={fuelType}
+        options={FUEL_TYPES.map((t) => ({ value: t.id, label: t.label }))}
+        onChange={(v) => v && setPickedFuel(v)}
+      />
+
       <Text style={[styles.label, { color: colors.text }]}>Year</Text>
-      <TextInput style={inputStyle} value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} placeholder="e.g. 2020" placeholderTextColor={colors.textMuted} />
+      <FieldError form={form} field="year">
+        <TextInput style={inputStyle} value={year} onChangeText={(t) => { form.clear("year"); setYear(t); }} keyboardType="number-pad" maxLength={4} placeholder="e.g. 2020" placeholderTextColor={colors.textMuted} />
+      </FieldError>
 
       <Text style={[styles.label, { color: colors.text }]}>VIN</Text>
-      <TextInput style={inputStyle} value={vin} onChangeText={setVin} autoCapitalize="characters" />
+      <FieldError form={form} field="vin">
+        <TextInput style={inputStyle} value={vin} onChangeText={(t) => { form.clear("vin"); setVin(t); }} autoCapitalize="characters" />
+      </FieldError>
 
       <Text style={[styles.label, { color: colors.text }]}>Initial mileage ({units.unit})</Text>
-      <TextInput style={inputStyle} value={mileage} onChangeText={setMileage} keyboardType="number-pad" />
+      <FieldError form={form} field="initial_mileage">
+        <TextInput style={inputStyle} value={mileage} onChangeText={(t) => { form.clear("initial_mileage"); setMileage(t); }} keyboardType="number-pad" />
+      </FieldError>
 
       <Text style={[styles.label, { color: colors.text }]}>Acquisition date</Text>
-      <DateField
-        label="Acquisition date"
-        value={acquisitionDate}
-        onChange={setAcquisitionDate}
-        placeholder="Optional"
-        allowClear
-        min={vehicleStartDate(typedYear) ?? undefined}
-        max={todayISO()}
-      />
+      <FieldError form={form} field="acquisition_date">
+        <DateField
+          label="Acquisition date"
+          value={acquisitionDate}
+          onChange={(d) => { form.clear("acquisition_date"); setAcquisitionDate(d); }}
+          placeholder="Optional"
+          allowClear
+          min={vehicleStartDate(typedYear) ?? undefined}
+          max={todayISO()}
+        />
+      </FieldError>
 
       <Tap accessibilityRole="button"
         style={[styles.saveBtn, { backgroundColor: colors.primary }]}

@@ -527,6 +527,15 @@ export const MIGRATIONS: readonly Migration[] = [
         CREATE INDEX idx_fuel_entries_vehicle_id ON fuel_entries(vehicle_id);
       `),
   },
+  {
+    // What a vehicle runs on (fuel/types.ts): picks the fuel price its fill-ups start from. NULL
+    // until the user picks one, and NULL counts as unleaded on every device, so no rows are written.
+    version: 11,
+    compat: "additive",
+    description: "vehicles.fuel_type",
+    checkForeignKeys: false,
+    up: (db) => db.exec("ALTER TABLE vehicles ADD COLUMN fuel_type TEXT"),
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

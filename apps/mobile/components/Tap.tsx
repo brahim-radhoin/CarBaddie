@@ -38,7 +38,7 @@ export type TapProps = Omit<PressableProps, "style" | "children"> & {
   children?: ReactNode;
   /** Accepted for TouchableOpacity compatibility; the press feedback is the same everywhere. */
   activeOpacity?: number;
-  /** How far it shrinks when pressed (default 0.97; large cards look better at 0.98). */
+  /** How far it shrinks when pressed (default 0.95; large cards look better at 0.97). */
   scale?: number;
 };
 

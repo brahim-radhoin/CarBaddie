@@ -1,10 +1,12 @@
 // The favourite star, as on the phone (apps/mobile/components/StarButton.tsx): filled in the accent
 // when the vehicle is on the deck, an outline when not; starring pops it. The change shows at once
-// (useSetFavorite updates the list before the write).
-import { motion } from "motion/react";
+// (useSetFavorite updates the list before the write). Starring also bursts six dots out of it.
+import { AnimatePresence, motion } from "motion/react";
 import { Star } from "lucide-react";
 import { useSetFavorite } from "../api";
 import { cn } from "@/lib/utils";
+
+const DOTS = [0, 1, 2, 3, 4, 5].map((i) => (i * Math.PI) / 3 - Math.PI / 2);
 
 export function StarButton({ vehicle, className }: { vehicle: { id: string; make: string; model: string; is_favorite?: boolean | null }; className?: string }) {
   const setFavorite = useSetFavorite();
@@ -21,11 +23,27 @@ export function StarButton({ vehicle, className }: { vehicle: { id: string; make
         setFavorite.mutate({ id: vehicle.id, favorite: !on });
       }}
       className={cn(
-        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-150 hover:bg-accent/60 hover:text-foreground active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-150 hover:bg-accent/60 hover:text-foreground active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         on && "text-brand-accent hover:text-brand-accent",
         className,
       )}
     >
+      {/* initial={false}: a star already on when the page opens doesn't burst */}
+      <AnimatePresence initial={false}>
+        {on && (
+          <motion.span key="burst" className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true" exit={{ opacity: 0 }}>
+            {DOTS.map((a) => (
+              <motion.span
+                key={a}
+                className="absolute h-1 w-1 rounded-full bg-brand-accent"
+                initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
+                animate={{ x: Math.cos(a) * 14, y: Math.sin(a) * 14, opacity: 0, scale: 0.5 }}
+                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+              />
+            ))}
+          </motion.span>
+        )}
+      </AnimatePresence>
       <motion.span
         key={on ? "on" : "off"}
         initial={on ? { scale: 0.6 } : false}

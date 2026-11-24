@@ -1,3 +1,4 @@
+import { FieldError, useFieldErrors, type FieldErrorState } from "@/components/FieldError";
 // The garage visit form (add and edit): a header (date, odometer, shop, notes) and one or more
 // service items, each saved as a maintenance log of the visit.
 import { StyleSheet, View, Alert } from "react-native";
@@ -5,7 +6,7 @@ import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useTheme, type Palette } from "@/src/theme";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode, useMemo } from "react";
+import { useState, type ReactNode, useMemo, useRef } from "react";
 import { Text, TextInput } from "@/components/Themed";
 import { Icon } from "@/components/Controls";
 import { DateField } from "@/components/DateField";
@@ -71,6 +72,8 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
   const { data: serviceTypes = [] } = useServiceTypes();
   const units = useUnits();
   const checks = useHistoryChecks(vehicle, { visitId: initial?.id });
+  const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const form = useFieldErrors(scrollRef);
   const [isSeeding, setIsSeeding] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -122,22 +125,21 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
   const odometerWarning = checks.odometerWarning(date, mileage, initial?.mileage);
 
   const handleSave = async () => {
-    if (!date.trim() || !mileage.trim()) {
-      Alert.alert("Required", "Date and mileage are required.");
-      return;
-    }
+    const problems: Record<string, string> = {};
+    if (!date.trim()) problems.date = "Pick the visit date";
     const numMileage = parseWholeNumber(mileage);
-    if (numMileage === null) {
-      Alert.alert("Check the odometer", "Enter the odometer reading as a whole number, e.g. 55000.");
+    if (!mileage.trim()) problems.mileage = "Enter the odometer reading";
+    else if (numMileage === null) problems.mileage = "Enter the odometer reading as a whole number, e.g. 55000";
+    for (const item of items) {
+      if (parseMoney(item.cost) === null) problems[`cost:${item.key}`] = "Enter the cost as an amount, e.g. 45.90";
+    }
+    if (Object.keys(problems).length > 0) {
+      form.fail(problems);
       return;
     }
     const parsed: ServiceItemUpdate[] = [];
     for (const item of items) {
-      const costCents = parseMoney(item.cost);
-      if (costCents === null) {
-        Alert.alert("Invalid cost", "Enter each cost as an amount, e.g. 45.90");
-        return;
-      }
+      const costCents = parseMoney(item.cost)!;
       const values: CustomFieldValueCreate[] = Object.entries(item.values)
         .filter(([, v]) => v != null && v.trim().length > 0)
         .map(([fieldId, value]) => ({ field_id: fieldId, value }));
@@ -154,13 +156,13 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
       setIsSaving(true);
       await onSubmit({
         date: date.trim(),
-        mileage: units.fromDisplay(numMileage, initial?.mileage),
+        mileage: units.fromDisplay(numMileage!, initial?.mileage),
         shop: shop.trim() || null,
         notes: notes.trim() || null,
         items: parsed,
       });
     } catch (e: any) {
-      Alert.alert("Could not save visit", e.message ?? "Could not save the visit.");
+      if (!form.fromError(e)) Alert.alert("Could not save visit", e.message ?? "Could not save the visit.");
     } finally {
       setIsSaving(false);
     }
@@ -171,7 +173,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
   const total = items.reduce((sum, item) => sum + (parseMoney(item.cost) ?? 0), 0);
 
   return (
-    <KeyboardAwareScrollView bottomOffset={24}
+    <KeyboardAwareScrollView ref={scrollRef as never} {...form.scrollProps} bottomOffset={24}
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
@@ -188,35 +190,43 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
           </Tap>
         </View>
       </View>
-      <DateField label="Visit date" value={date} onChange={setDate} min={checks.minDate} max={checks.maxDate} />
+      <FieldError form={form} field="date">
+        <DateField label="Visit date" value={date} onChange={(d) => { form.clear("date"); setDate(d); }} min={checks.minDate} max={checks.maxDate} />
+      </FieldError>
 
       {/* Mileage Input */}
       <Text style={[styles.label, { color: colors.text }]}>Odometer ({units.unit}) *</Text>
-      <TextInput
-        style={inputStyle}
-        value={mileage}
-        onChangeText={setMileage}
-        keyboardType="number-pad"
-        placeholder={currentOdometer != null ? `e.g. ${units.toDisplay(currentOdometer)} (current)` : "e.g. 55000"}
-        placeholderTextColor={colors.textMuted}
-      />
+      <FieldError form={form} field="mileage">
+        <TextInput
+          style={inputStyle}
+          value={mileage}
+          onChangeText={(t) => { form.clear("mileage"); setMileage(t); }}
+          keyboardType="number-pad"
+          placeholder={currentOdometer != null ? `e.g. ${units.toDisplay(currentOdometer)} (current)` : "e.g. 55000"}
+          placeholderTextColor={colors.textMuted}
+        />
+      </FieldError>
       {odometerWarning && <Text style={[styles.warning, { color: colors.warn }]}>{odometerWarning}</Text>}
 
       {/* Shop */}
       <Text style={[styles.label, { color: colors.text }]}>Shop / Garage</Text>
-      <PlaceField kind="garage" value={shop} onChange={setShop} placeholder="e.g. Main Street Auto" inputStyle={inputStyle} />
+      <FieldError form={form} field="shop">
+        <PlaceField kind="garage" value={shop} onChange={setShop} placeholder="e.g. Main Street Auto" inputStyle={inputStyle} />
+      </FieldError>
 
       {/* Visit notes */}
       <Text style={[styles.label, { color: colors.text }]}>Visit notes</Text>
-      <TextInput
-        style={[...inputStyle, styles.textArea]}
-        value={notes}
-        onChangeText={setNotes}
-        multiline
-        numberOfLines={3}
-        placeholder="Invoice number, recommendations"
-        placeholderTextColor={colors.textMuted}
-      />
+      <FieldError form={form} field="notes">
+        <TextInput
+          style={[...inputStyle, styles.textArea]}
+          value={notes}
+          onChangeText={setNotes}
+          multiline
+          numberOfLines={3}
+          placeholder="Invoice number, recommendations"
+          placeholderTextColor={colors.textMuted}
+        />
+      </FieldError>
 
       {/* Services */}
       <View style={styles.servicesHeader}>
@@ -242,7 +252,11 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
             serviceTypes={serviceTypes}
             currency={units.currency}
             canRemove={items.length > 1}
-            onChange={(patch) => updateItem(item.key, patch)}
+            onChange={(patch) => {
+              if ("cost" in patch) form.clear(`cost:${item.key}`);
+              updateItem(item.key, patch);
+            }}
+            form={form}
             onRemove={() => removeItem(item.key)}
           >
             {index === 0 && suggestedTypes.length > 0 && (
@@ -311,11 +325,12 @@ interface ServiceItemEditorProps {
   canRemove: boolean;
   onChange: (patch: Partial<ItemDraft>) => void;
   onRemove: () => void;
+  form: FieldErrorState;
   children?: ReactNode;
 }
 
 /** One service of the visit: its category, cost, notes and the category's custom fields. */
-function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onChange, onRemove, children }: ServiceItemEditorProps) {
+function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onChange, onRemove, form, children }: ServiceItemEditorProps) {
   const { colors } = useTheme();
 
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -356,14 +371,16 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
       {children}
 
       <Text style={[styles.label, { color: colors.text }]}>Cost ({currency})</Text>
-      <TextInput
-        style={inputStyle}
-        value={item.cost}
-        onChangeText={(cost) => onChange({ cost })}
-        keyboardType="decimal-pad"
-        placeholder="0.00"
-        placeholderTextColor={colors.textMuted}
-      />
+      <FieldError form={form} field={`cost:${item.key}`}>
+        <TextInput
+          style={inputStyle}
+          value={item.cost}
+          onChangeText={(cost) => onChange({ cost })}
+          keyboardType="decimal-pad"
+          placeholder="0.00"
+          placeholderTextColor={colors.textMuted}
+        />
+      </FieldError>
 
       <Text style={[styles.label, { color: colors.text }]}>Notes</Text>
       <TextInput
