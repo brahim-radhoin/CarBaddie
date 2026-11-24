@@ -39,6 +39,7 @@ export default function TabLayout() {
           title: "Vehicles",
           headerRight: () => (
             <View style={{ flexDirection: "row" }}>
+              {vehicleCount > 0 && <IconButton name="chart" label="Garage overview" color={colors.text} onPress={() => router.push("/garage-overview")} />}
               {vehicleCount > 1 && <IconButton name="arrange" label="Arrange garage" color={colors.text} onPress={() => router.push("/arrange")} />}
               <IconButton name="add" label="Add vehicle" color={colors.text} onPress={() => router.push("/vehicle/new")} />
             </View>

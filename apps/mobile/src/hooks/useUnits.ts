@@ -16,6 +16,7 @@ import {
   parseFuelPrice,
   parseVolume,
   toDisplayDistance,
+  toDisplayConsumption,
 } from "@carbaddie/core";
 import { usePreferences } from "./useDatabase";
 
@@ -54,6 +55,8 @@ export function useUnits() {
       parseVolume: (typed: string) => parseVolume(typed, volumeUnit),
       /** litres per 100 km → "6.4 L/100 km" / "36.8 mpg (US)" */
       consumption: (litresPer100Km: number) => formatConsumption(litresPer100Km, volumeUnit),
+      /** litres per 100 km → the number shown (L/100 km, or mpg), for charts */
+      consumptionValue: (litresPer100Km: number) => toDisplayConsumption(litresPer100Km, volumeUnit),
       /** a price typed per L or gal → millionths of the currency per litre, or null */
       parseFuelPrice: (typed: string) => parseFuelPrice(typed, volumeUnit),
       /** millionths per litre → the price per L or gal for an input ("2.525") */

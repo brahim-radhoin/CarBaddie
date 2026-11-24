@@ -162,3 +162,30 @@ export type { ZoneId, DrawnZoneId, ZoneStatus, ZoneService } from "./maintenance
 export { FRAME, SILHOUETTES, sportSpokes } from "./vehicles/silhouettes";
 export type { Hit, Silhouette, SilhouetteZone } from "./vehicles/silhouettes";
 export { ROLL_STAGGER_MS, rollDelays } from "./roll";
+export {
+  lastMonths,
+  monthLabel,
+  monthlyActivity,
+  fuelTrend,
+  drivingPace,
+  projectDueDates,
+  forecastSpending,
+  spendingByZone,
+  spendingByPlace,
+  summariseGarage,
+  garageTimeline,
+  logSummaries,
+} from "./insights";
+export type {
+  InsightVehicle,
+  MonthActivity,
+  FuelTrend,
+  DrivingPace,
+  DueForecast,
+  SpendingForecast,
+  ZoneSpend,
+  ShopSpend,
+  GarageVehicleFigures,
+  GarageSummary,
+  GarageDue,
+} from "./insights";

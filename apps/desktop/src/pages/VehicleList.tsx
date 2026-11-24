@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // lucide-react icons
-import { ArrowUpDown, Plus, Search } from "lucide-react";
+import { ArrowUpDown, BarChart3, Plus, Search } from "lucide-react";
 
 type SortOption = "arranged" | "make_asc" | "make_desc" | "model_asc" | "model_desc" | "newest" | "oldest";
 const sortOptions: { value: SortOption; label: string }[] = [
@@ -76,6 +76,12 @@ export function VehicleList() {
           </p>
         </div>
         <div className="flex gap-2 self-start sm:self-auto">
+          {allVehicles.length > 0 && (
+            <Button variant="outline" onClick={() => navigate("/garage-overview")} className="h-8 px-3 text-xs font-medium gap-1.5">
+              <BarChart3 className="h-3.5 w-3.5" />
+              Overview
+            </Button>
+          )}
           {allVehicles.length > 1 && (
             <Button variant="outline" onClick={() => setArranging(true)} className="h-8 px-3 text-xs font-medium gap-1.5">
               <ArrowUpDown className="h-3.5 w-3.5" />

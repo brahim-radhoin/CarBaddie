@@ -6,6 +6,7 @@ import {
   ValidationError,
   centsToInput,
   computeFuelStats,
+  fuelTrend,
   formatISO,
   fuelPriceOf,
   fuelTypeLabel,
@@ -42,6 +43,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { rowMotion } from "@/lib/motion";
 import { PlaceField } from "./PlaceField";
 import { RollingNumber } from "./RollingNumber";
+import { FuelTrends } from "./Insights";
 import { shakeInvalid } from "@/lib/shake";
 
 
@@ -56,6 +58,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
   const error = editing ? update.error : add.error;
   const { mutate: deleteEntry, isPending: isDeleting } = useDeleteFuelEntry();
   const stats = useMemo(() => computeFuelStats(vehicle.fuel_entries), [vehicle.fuel_entries]);
+  const trend = useMemo(() => fuelTrend(vehicle.fuel_entries), [vehicle.fuel_entries]);
 
   const [date, setDate] = useState(() => localToday());
   const [mileage, setMileage] = useState("");
@@ -201,6 +204,9 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
           </div>
         </div>
       </div>
+
+      {/* Consumption and price over time (core insights.ts fuelTrend), as on the phone */}
+      <FuelTrends trend={trend} units={units} />
 
       <form ref={formRef} onSubmit={handleSubmit} className="rounded-lg border border-border bg-card p-4 space-y-4">
         <div>

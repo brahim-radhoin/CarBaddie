@@ -4,7 +4,7 @@ import { Text } from "@/components/Themed";
 import { Tap } from "@/components/Tap";
 import { TOUCH, useTheme, TEXT } from "@/src/theme";
 
-type IconName = "close" | "check" | "add" | "warning" | "chevron" | "chevronLeft" | "chevronDown" | "calendar" | "search" | "up" | "down" | "arrange";
+type IconName = "close" | "check" | "add" | "warning" | "chevron" | "chevronLeft" | "chevronDown" | "calendar" | "search" | "up" | "down" | "arrange" | "chart";
 
 const SYMBOLS = {
   close: { ios: "xmark", android: "close", web: "close" },
@@ -19,6 +19,7 @@ const SYMBOLS = {
   up: { ios: "arrow.up", android: "arrow_upward", web: "arrow_upward" },
   down: { ios: "arrow.down", android: "arrow_downward", web: "arrow_downward" },
   arrange: { ios: "arrow.up.arrow.down", android: "swap_vert", web: "swap_vert" },
+  chart: { ios: "chart.bar", android: "bar_chart", web: "bar_chart" },
 } as const;
 
 /** One icon set at one size, taking its colour from the text role it sits in. */

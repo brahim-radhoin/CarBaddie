@@ -10,6 +10,7 @@ import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { YearInReview } from "@/components/YearInReview";
 import { RollingNumber } from "@/components/RollingNumber";
 import { FilterChips } from "@/components/FilterChips";
+import { MonthByMonth, PaceAndForecast, WhereMoneyGoes } from "@/components/Insights";
 import { formatISO } from "@/src/dates";
 import {
   OVERVIEW_FILTERS,
@@ -19,8 +20,14 @@ import {
   overviewRows,
   type OverviewFilter,
   type OverviewSort,
+  drivingPace,
+  forecastSpending,
   formatDaysAgo,
   formatFieldValue,
+  monthlyActivity,
+  projectDueDates,
+  spendingByPlace,
+  spendingByZone,
   fuelTypeLabel,
   groupByMonth,
   summariseCosts,
@@ -66,6 +73,20 @@ export default function VehicleDetailScreen() {
     serviceTypeSummaries: summaries,
     allServiceTypes,
   });
+  const insights = useMemo(() => {
+    if (!vehicle) return null;
+    const today = todayISO();
+    const pace = drivingPace(vehicle, today);
+    const due = projectDueDates(upcomingItems, pace, today);
+    return {
+      activity: monthlyActivity(vehicle, today),
+      pace,
+      due,
+      forecast: forecastSpending(vehicle, allServiceTypes, due, pace, today),
+      zones: spendingByZone(vehicle),
+      places: spendingByPlace(visits, vehicle.fuel_entries),
+    };
+  }, [vehicle, upcomingItems, allServiceTypes, visits]);
 
   if (!vehicle) {
     return <ScreenSkeleton />;
@@ -415,6 +436,14 @@ export default function VehicleDetailScreen() {
                     ))
                   )}
                 </View>
+              </>
+            )}
+            {/* Insights (core insights.ts): month by month, pace and the year ahead, where the money goes */}
+            {insights && (
+              <>
+                <MonthByMonth activity={insights.activity} units={units} />
+                <PaceAndForecast pace={insights.pace} activity={insights.activity} due={insights.due} forecast={insights.forecast} units={units} />
+                <WhereMoneyGoes zones={insights.zones} garages={insights.places.garages} stations={insights.places.stations} units={units} />
               </>
             )}
           </View>

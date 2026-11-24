@@ -88,6 +88,18 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   cards are Odometer (unit in the label), Total spent (currency in the label: `currencySymbol` over `formatAmount`,
   so three-decimal amounts fit), Last service (`formatDaysAgo`) and the status line. Charts use the accent only.
   Empty states: "No visits yet", "No service logs yet", "No logs for this service type yet", "No fill-ups yet".
+- Insights (core `insights.ts`, nothing stored, same figures on both apps): the Costs view adds "Month by month"
+  (maintenance and fuel, 12 months, stacked bars), "Your pace" (km a month from the last year's odometer points,
+  `drivingPace`; distance by month; "Coming up" at that pace, `projectDueDates`, never-done services left out;
+  "The next 12 months" expected maintenance, `forecastSpending`: effective interval × the service's average cost
+  here, services never paid for listed as not counted) and "Where the money goes" (`spendingByZone`,
+  `spendingByPlace`: garages and fuel stations). The Fuel view adds consumption and price lines (`fuelTrend`).
+  A garage overview (mobile `app/garage-overview.tsx` from the home header's chart icon; desktop
+  `/garage-overview` from Vehicles → Overview): this year in all, month by month for the garage, by vehicle with
+  cost per 1,000 km (`summariseGarage`), and one "Coming up" list across vehicles (`garageTimeline`, due items
+  from `logSummaries`). Odometer points below the starting odometer are typos and ignored. Charts: the accent,
+  a second series in the accent at 40%.
+- Service types load in four queries (`listServiceTypes`: types, fields, resets, suggestions), not 1 + 3 per type.
 - Due state: the engine's `message` says when, `STATUS_LABEL` / `summariseStatuses` (core
   `maintenance/status.ts`) say which bucket (Overdue, Due soon, On track). A status dot in the status colour
   is the signature, used wherever something is due.
@@ -164,7 +176,10 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   rest between cards glides to the nearest one (`settle` in the garage screen). When the deck changes (a star,
   a sync) the vehicle in view stays in view, by id, and the list is scrolled there (else the card now at its
   place), so the Add visit bar always names the card shown. Starring plays the burst from the tap and saves
-  about 380 ms later (a starred row leaves the other vehicles list at once). There is no deck switch in the
+  about 380 ms later (a starred row leaves the other vehicles list at once). Unstarring the card in view: the deck slides
+  24 px left and fades (180 ms, accelerating), the change is saved, then it slides in from the right and fades
+  up (320 ms, decelerating); `beforeUnstar` on StarButton. (LayoutAnimation can't do it: the list's cells change
+  in a later commit than the one it is set for.) There is no deck switch in the
   vehicle forms (the star replaced it). Desktop deck cards pin Add visit to the bottom so side-by-side cards align. `vehicles.body_type` (a string; unknown kinds pass through) picks the
   outline from `packages/core/src/vehicles/silhouettes.ts` (data both apps can render); `is_favorite` NULL means
   unset: not on the deck, identically on every device (`vehicles/garage.ts`). Service types sit in a part of the vehicle

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, LayoutAnimation, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { Tap } from "@/components/Tap";
 import { Skeleton } from "@/components/Skeleton";
@@ -22,13 +22,11 @@ const SIDE = 16;
  * either way before an end, with no jump to hide (and only the cards near the one in view exist).
  */
 const LOOP_ROUNDS = 400;
-/** The deck gaining or losing a card: neighbours glide on a critically damped spring, the card fades. */
-const DECK_CHANGE = {
-  duration: 450,
-  update: { type: LayoutAnimation.Types.spring, springDamping: 1 },
-  delete: { type: LayoutAnimation.Types.easeIn, property: LayoutAnimation.Properties.opacity, duration: 180 },
-  create: { type: LayoutAnimation.Types.easeOut, property: LayoutAnimation.Properties.opacity, duration: 260 },
-};
+/** Unstarring the card in view: it slides a little left and fades (leave, accelerating), the change is saved,
+ *  then the deck slides in from the right and fades up (arrive, decelerating). */
+const DECK_LEAVE = 180;
+const DECK_ARRIVE = 320;
+const DECK_SHIFT = 24;
 
 type DeckItem = { kind: "vehicle"; vehicle: VehicleRead; key: string } | { kind: "add"; key: string };
 
@@ -100,21 +98,30 @@ export default function GarageScreen() {
   const loopRef = useRef(loop);
   loopRef.current = loop;
   const deckKey = deck.map((v) => v.id).join();
-  // A card leaving or joining the deck moves the others on a smooth spring (no bounce) instead of in one
-  // frame: the card in view fades out and the next one slides into its place. Set during the render that
-  // changes the deck, so it applies to that change. Only when the card in view keeps its place (or left):
-  // when it is pushed along by a change elsewhere, the list is scrolled to keep it still instead.
-  const lastDeckKey = useRef(deckKey);
-  const glide = useRef(false);
-  if (lastDeckKey.current !== deckKey) {
-    const before = lastDeckKey.current ? lastDeckKey.current.split(",") : [];
-    const viewId = viewIdRef.current;
-    const was = viewId ? before.indexOf(viewId) : -1;
-    const now = viewId ? deck.findIndex((v) => v.id === viewId) : -1;
-    glide.current = !loop && !reduceMotion && (now === -1 || now === was);
-    if (glide.current) LayoutAnimation.configureNext(DECK_CHANGE);
-    lastDeckKey.current = deckKey;
-  }
+  // The card in view leaving the deck (its star tapped): -1 gone left, 0 in place, 1 waiting at the right.
+  // The list can't animate its own cells (they change in a later commit), so the deck as a whole does it.
+  const deckFx = useRef(new Animated.Value(0)).current;
+  const leaving = useRef(false);
+  const leaveDeck = useCallback(
+    (commit: () => void) => {
+      leaving.current = true;
+      Animated.timing(deckFx, { toValue: -1, duration: DECK_LEAVE, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
+        commit();
+        // If the change never lands (an error), come back rather than stay hidden.
+        setTimeout(() => {
+          if (leaving.current) {
+            leaving.current = false;
+            Animated.timing(deckFx, { toValue: 0, duration: DECK_ARRIVE, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+          }
+        }, 1500);
+      });
+    },
+    [deckFx],
+  );
+  const deckStyle = {
+    opacity: deckFx.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
+    transform: [{ translateX: deckFx.interpolate({ inputRange: [-1, 0, 1], outputRange: [-DECK_SHIFT, 0, DECK_SHIFT] }) }],
+  };
   useEffect(() => {
     // Stay on the same vehicle if it is still on the deck, else on the card now at its place. The list is
     // moved there too: resetting only the position left the list where it was (on the Add vehicle tile,
@@ -128,7 +135,15 @@ export default function GarageScreen() {
     positionRef.current = p;
     setPosition(p);
     scrollX.setValue(p * interval);
-    const frame = requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: p * interval, animated: glide.current }));
+    const arrive = leaving.current;
+    leaving.current = false;
+    const frame = requestAnimationFrame(() => {
+      listRef.current?.scrollToOffset({ offset: p * interval, animated: false });
+      if (arrive) {
+        deckFx.setValue(1);
+        Animated.timing(deckFx, { toValue: 0, duration: DECK_ARRIVE, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      }
+    });
     return () => cancelAnimationFrame(frame);
     // deck itself changes identity on every refetch; deckKey says when its cards changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -210,7 +225,7 @@ export default function GarageScreen() {
     // `gap` is also added after the list's spacer for cards scrolled away, which shifted every card.)
     const card = (
       <View style={{ width: interval }}>
-        <GarageCard vehicle={item.vehicle} width={cardWidth} height={cardHeight} onSheet={setSheet} />
+        <GarageCard vehicle={item.vehicle} width={cardWidth} height={cardHeight} onSheet={setSheet} beforeUnstar={leaveDeck} />
       </View>
     );
     if (!animate) return card;
@@ -259,6 +274,7 @@ export default function GarageScreen() {
 
       <View style={styles.area} onLayout={(e) => setAreaHeight(e.nativeEvent.layout.height)}>
         {areaHeight > 0 && n > 0 && (
+          <Animated.View style={[styles.deckFx, deckStyle]}>
           <Animated.FlatList overScrollMode="never"
             // A new list when looping starts or stops, or the deck size changes: it opens in the middle again.
             key={loop ? `loop-${n}-${interval}` : "deck"}
@@ -294,6 +310,7 @@ export default function GarageScreen() {
             contentContainerStyle={{ paddingLeft: sidePad, paddingRight: Math.max(0, sidePad - GAP), paddingTop: 6 }}
             renderItem={({ item, index: i }) => renderCard(item, i)}
           />
+          </Animated.View>
         )}
         {several && (
           <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -320,6 +337,7 @@ export default function GarageScreen() {
 }
 
 const styles = StyleSheet.create({
+  deckFx: { flex: 1 },
   screen: { flex: 1 },
   grow: { flexGrow: 1 },
   others: { minHeight: 48, marginHorizontal: SIDE, marginTop: 10, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

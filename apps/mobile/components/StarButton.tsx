@@ -28,7 +28,14 @@ function BurstDot({ angle, burst, distance, color }: { angle: number; burst: Sha
 
 const STAR = "M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z";
 
-export function StarButton({ vehicle, size = 22 }: { vehicle: { id: string; make: string; model: string; is_favorite?: boolean | null }; size?: number }) {
+export function StarButton({
+  vehicle, size = 22, beforeUnstar,
+}: {
+  vehicle: { id: string; make: string; model: string; is_favorite?: boolean | null };
+  size?: number;
+  /** Runs before an unstar is saved and calls `commit` when ready (the deck animates its card out first). */
+  beforeUnstar?: (commit: () => void) => void;
+}) {
   const { colors } = useTheme();
   const reduce = useReducedMotion();
   const setFavorite = useSetFavorite();
@@ -61,7 +68,11 @@ export function StarButton({ vehicle, size = 22 }: { vehicle: { id: string; make
     if (on) {
       clearTimeout(timer.current);
       setStarring(false);
-      if (saved) setFavorite.mutate({ id: vehicle.id, favorite: false });
+      if (saved) {
+        const commit = () => setFavorite.mutate({ id: vehicle.id, favorite: false });
+        if (beforeUnstar && !reduce) beforeUnstar(commit);
+        else commit();
+      }
       return;
     }
     if (reduce) {

@@ -24,7 +24,7 @@ import {
   summariseStatuses,
   todayISO,
   type OverviewFilter,
-  type OverviewSort, fuelTypeLabel, vehicleFuelType } from "@carbaddie/core";
+  type OverviewSort, fuelTypeLabel, vehicleFuelType, drivingPace, forecastSpending, monthlyActivity, projectDueDates, spendingByPlace, spendingByZone } from "@carbaddie/core";
 import { useUpcomingMaintenance } from "../hooks/useUpcomingMaintenance";
 import { VehiclePartsPanel } from "../components/Garage";
 import { FuelSection } from "../components/FuelSection";
@@ -74,6 +74,20 @@ export function VehicleMaintenancePage() {
     distanceUnit: units.unit,
   });
   const overdueCount = upcomingItems.filter((item) => item.status === "Overdue").length;
+  // Insights for the Costs view (core insights.ts), as on the phone.
+  const insights = useMemo(() => {
+    const today = todayISO();
+    const pace = drivingPace(vehicle, today);
+    const due = projectDueDates(upcomingItems, pace, today);
+    return {
+      activity: monthlyActivity(vehicle, today),
+      pace,
+      due,
+      forecast: forecastSpending(vehicle, allServiceTypes, due, pace, today),
+      zones: spendingByZone(vehicle),
+      places: spendingByPlace(visits, vehicle.fuel_entries),
+    };
+  }, [vehicle, upcomingItems, allServiceTypes, visits]);
   const dueSoonCount = upcomingItems.filter((item) => item.status === "Upcoming").length;
   // Due items and every service type in one list, filtered and sorted as on the phone (core overviewRows).
   const rows = useMemo(() => overviewRows(upcomingItems, serviceTypeSummaries, filter, sort), [upcomingItems, serviceTypeSummaries, filter, sort]);
@@ -316,7 +330,7 @@ export function VehicleMaintenancePage() {
       )}
 
       {/* STATISTICS TAB */}
-      {activeTab === "statistics" && <VehicleStatistics vehicle={vehicle} summary={costs} />}
+      {activeTab === "statistics" && <VehicleStatistics vehicle={vehicle} summary={costs} insights={insights} />}
 
       {/* FUEL TAB */}
       {activeTab === "fuel" && <FuelSection vehicle={vehicle} />}

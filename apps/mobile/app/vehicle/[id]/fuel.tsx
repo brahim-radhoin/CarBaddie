@@ -1,4 +1,5 @@
 import { RollingNumber } from "@/components/RollingNumber";
+import { FuelTrends } from "@/components/Insights";
 import { FieldError, useFieldErrors } from "@/components/FieldError";
 // Fuel for one vehicle: consumption figures, a fill-up form, and the fill-ups (newest first).
 // The same words, numbers and order as the desktop's Fuel tab (apps/desktop/src/components/FuelSection.tsx).
@@ -14,6 +15,7 @@ import {
   ValidationError,
   centsToInput,
   computeFuelStats,
+  fuelTrend,
   formatISO,
   fuelPriceOf,
   fuelTypeLabel,
@@ -49,6 +51,7 @@ export default function FuelScreen() {
   const form = useFieldErrors(scrollRef);
   const saving = addMutation.isPending || updateMutation.isPending;
   const stats = useMemo(() => computeFuelStats(vehicle?.fuel_entries ?? []), [vehicle?.fuel_entries]);
+  const trend = useMemo(() => fuelTrend(vehicle?.fuel_entries ?? []), [vehicle?.fuel_entries]);
 
   const [date, setDate] = useState(() => localToday());
   const [mileage, setMileage] = useState("");
@@ -310,6 +313,11 @@ export default function FuelScreen() {
           <Text style={[styles.cancelBtnText, { color: colors.text }]}>Cancel</Text>
         </Tap>
       )}
+
+      {/* Consumption and price over time (core insights.ts fuelTrend) */}
+      <View style={{ marginTop: 24 }}>
+        <FuelTrends trend={trend} units={units} />
+      </View>
 
       <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">Fill-ups ({vehicle.fuel_entries.length})</Text>
       {vehicle.fuel_entries.length === 0 ? (

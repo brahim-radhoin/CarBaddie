@@ -110,6 +110,10 @@ function RootLayoutNav() {
             options={{ title: "Arrange garage" }}
           />
           <Stack.Screen
+            name="garage-overview"
+            options={{ title: "Garage overview" }}
+          />
+          <Stack.Screen
             name="vehicle/new"
             options={{ title: "Add vehicle", presentation: "modal" }}
           />

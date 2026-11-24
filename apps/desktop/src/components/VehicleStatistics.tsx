@@ -1,5 +1,6 @@
 // The Costs view: the same figures as the phone's Costs tab, from core `summariseCosts`.
-import { formatDaysAgo, formatISO, type CostSummary } from "@carbaddie/core";
+import { formatDaysAgo, formatISO, type CostSummary, type DrivingPace, type DueForecast, type MonthActivity, type ShopSpend, type SpendingForecast, type ZoneSpend } from "@carbaddie/core";
+import { MonthByMonth, PaceAndForecast, WhereMoneyGoes } from "./Insights";
 import { Tooltip as RechartsTooltip, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid } from "recharts";
 import { Gauge, Calendar, DollarSign, Activity } from "lucide-react";
 import type { VehicleRead } from "../types";
@@ -10,9 +11,20 @@ import { RollingNumber } from "./RollingNumber";
 interface VehicleStatisticsProps {
   vehicle: VehicleRead;
   summary: CostSummary;
+  /** Month by month, pace and forecast, where the money goes (core insights.ts). */
+  insights?: VehicleInsights | null;
 }
 
-export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) {
+export interface VehicleInsights {
+  activity: MonthActivity[];
+  pace: DrivingPace | null;
+  due: DueForecast[];
+  forecast: SpendingForecast;
+  zones: ZoneSpend[];
+  places: { garages: ShopSpend[]; stations: ShopSpend[] };
+}
+
+export function VehicleStatistics({ vehicle, summary, insights }: VehicleStatisticsProps) {
   const units = useUnits();
   const topTotal = summary.top_service_types[0]?.total_cents ?? 0;
 
@@ -135,6 +147,15 @@ export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) 
             )}
           </div>
         </div>
+      )}
+      {insights && (
+        <>
+          <MonthByMonth activity={insights.activity} units={units} />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <PaceAndForecast pace={insights.pace} activity={insights.activity} due={insights.due} forecast={insights.forecast} units={units} />
+            <WhereMoneyGoes zones={insights.zones} garages={insights.places.garages} stations={insights.places.stations} units={units} />
+          </div>
+        </>
       )}
     </div>
   );

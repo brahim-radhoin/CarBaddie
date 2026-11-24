@@ -52,7 +52,16 @@ export function useGarageData(vehicle: VehicleRead) {
 export type SheetTarget = { vehicle: VehicleRead; zone: ZoneId | "due" | "parts" };
 
 /** A vehicle's big card: outline, odometer, what is due, and the way to log it. */
-export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: VehicleRead; width: number; height: number; onSheet: (t: SheetTarget) => void }) {
+export function GarageCard({
+  vehicle, width, height, onSheet, beforeUnstar,
+}: {
+  vehicle: VehicleRead;
+  width: number;
+  height: number;
+  onSheet: (t: SheetTarget) => void;
+  /** The deck's leaving animation, played before an unstar is saved. */
+  beforeUnstar?: (commit: () => void) => void;
+}) {
   const { colors } = useTheme();
   const router = useRouter();
   const units = useUnits();
@@ -79,7 +88,7 @@ export function GarageCard({ vehicle, width, height, onSheet }: { vehicle: Vehic
             <Text style={[styles.sub, { color: colors.textMuted }]}>{units.unit}</Text>
           </View>
         </Tap>
-          <StarButton vehicle={vehicle} />
+          <StarButton vehicle={vehicle} beforeUnstar={beforeUnstar} />
         </View>
 
         <View style={styles.outline}>

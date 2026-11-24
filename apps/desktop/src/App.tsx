@@ -16,6 +16,7 @@ import { ErrorScreen } from "./components/ErrorScreen";
 import { useDatabaseBootstrap } from "./hooks/useDatabaseBootstrap";
 import { useAutoSync } from "./hooks/useAutoSync";
 import { useReminders } from "./hooks/useReminders";
+import { GarageOverviewPage } from "./pages/GarageOverviewPage";
 
 export default function App() {
   const { status, errorMessage, logs, retry } = useDatabaseBootstrap();
@@ -35,6 +36,7 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route path="/vehicles" element={<VehicleList />} />
+          <Route path="/garage-overview" element={<GarageOverviewPage />} />
           <Route path="/vehicles/new" element={<AddVehiclePage />} />
           <Route path="/settings" element={<SettingsPage />} />
 
