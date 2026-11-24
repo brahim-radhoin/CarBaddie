@@ -362,8 +362,10 @@ const styles = StyleSheet.create({
   summary: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, marginBottom: 4 },
   summaryText: { ...TEXT.caption },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
-  rowName: { ...TEXT.heading },
-  rowMsg: { ...TEXT.caption, flexShrink: 1, marginLeft: "auto" },
+  // When a row is short of room the name gives way, not the due text: "in 63,448 km" cut to "in 63,4…"
+  // hid the part that matters.
+  rowName: { ...TEXT.heading, flexShrink: 1 },
+  rowMsg: { ...TEXT.caption, flexShrink: 0, marginLeft: "auto", maxWidth: "60%" },
   hint: { ...TEXT.caption, marginTop: 16, },
   visitDate: { ...TEXT.label, minWidth: 86 },
   sectionLabel: { ...TEXT.label, marginTop: 12, marginBottom: 2 },

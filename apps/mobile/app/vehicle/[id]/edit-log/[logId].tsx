@@ -19,7 +19,7 @@ import { Text, TextInput } from "@/components/Themed";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { FieldError, useFieldErrors } from "@/components/FieldError";
 import type { CustomFieldValueCreate } from "@/src/types";
-import { centsToInput, parseMoney, parseWholeNumber } from "@carbaddie/core";
+import { centsToInput, defaultServiceTypeId, parseMoney, parseWholeNumber } from "@carbaddie/core";
 import { useUnits } from "@/src/hooks/useUnits";
 import { useHistoryChecks } from "@/src/hooks/useHistoryChecks";
 
@@ -53,7 +53,8 @@ export default function EditLogScreen() {
 
   useEffect(() => {
     if (log) {
-      setServiceTypeId(log.service_type_id ?? null);
+      // A log saved without a type (older phones allowed it) starts on General Repairs: a type is required now.
+      setServiceTypeId(log.service_type_id ?? (defaultServiceTypeId(serviceTypes ?? []) || null));
       setDate(log.date);
       setMileage(String(units.toDisplay(log.mileage)));
       setCost(centsToInput(log.cost_cents));
@@ -65,6 +66,11 @@ export default function EditLogScreen() {
       setFieldValues(fv);
     }
   }, [log, units]);
+  // The types may load after the log: the default still applies to a log without one.
+  const fallbackType = defaultServiceTypeId(serviceTypes ?? []);
+  useEffect(() => {
+    if (log && !log.service_type_id && fallbackType) setServiceTypeId((current) => current ?? fallbackType);
+  }, [log, fallbackType]);
 
   const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
   const form = useFieldErrors(scrollRef);
@@ -83,6 +89,7 @@ export default function EditLogScreen() {
     const numMileage = parseWholeNumber(mileage);
     if (!mileage.trim()) problems.mileage = "Enter the odometer reading";
     else if (numMileage === null) problems.mileage = "Enter the odometer reading as a whole number, e.g. 55000";
+    if (!serviceTypeId) problems.service_type_id = "Pick a service type";
     const costCents = parseMoney(cost);
     if (costCents === null) problems.cost_cents = "Enter the cost as an amount, e.g. 45.90";
     if (Object.keys(problems).length > 0) {
@@ -156,16 +163,20 @@ export default function EditLogScreen() {
     >
       {/* Category selector */}
       <Text style={[styles.label, { color: colors.text }]}>Service type</Text>
-      <PickerField
-        title="Service type"
-        placeholder="Select a service type"
-        value={serviceTypeId}
-        options={serviceTypeOptions(serviceTypes ?? [])}
-        allowClear
-        clearLabel="No service type"
-        onChange={setServiceTypeId}
-        style={styles.chipScroll}
-      />
+      <FieldError form={form} field="service_type_id">
+        <PickerField
+          title="Service type"
+          placeholder="Select a service type"
+          value={serviceTypeId}
+          options={serviceTypeOptions(serviceTypes ?? [])}
+          onChange={(id) => {
+            if (!id) return;
+            form.clear("service_type_id");
+            setServiceTypeId(id);
+          }}
+          style={styles.chipScroll}
+        />
+      </FieldError>
 
       {/* Resets Notice */}
       {resetTypes.length > 0 && (

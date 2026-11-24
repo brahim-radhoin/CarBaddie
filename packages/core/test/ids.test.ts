@@ -46,3 +46,11 @@ test("interval override ids are derived from the vehicle and service type", () =
   assert.equal(intervalOverrideId(v, st), intervalOverrideId(v, st));
   assert.notEqual(intervalOverrideId(v, st), intervalOverrideId(st, v));
 });
+
+test("a new service starts on General Repairs while the device has it", async () => {
+  const { defaultServiceTypeId, builtinServiceTypeId, DEFAULT_SERVICE_TYPE_SLUG, BUILTIN_SERVICE_TYPES: all } = await import("../src/service-types/builtin.ts");
+  const id = builtinServiceTypeId(DEFAULT_SERVICE_TYPE_SLUG);
+  assert.ok(all.some((t) => t.slug === DEFAULT_SERVICE_TYPE_SLUG && t.km === null && t.days === null), "a built-in without an interval");
+  assert.equal(defaultServiceTypeId([{ id: "x" }, { id }]), id);
+  assert.equal(defaultServiceTypeId([{ id: "x" }]), "", "deleted: the form asks for a type");
+});

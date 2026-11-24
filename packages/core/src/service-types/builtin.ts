@@ -120,7 +120,14 @@ export const BUILTIN_SERVICE_TYPES: readonly BuiltinServiceType[] = [
   { slug: "major-service", name: "Major Service (30k / 60k / 90k Mile)", km: 48000, days: 1095 },
   { slug: "minor-service", name: "Minor Service", km: 8000, days: 180 },
   { slug: "multi-point-inspection", name: "Multi-Point Inspection", km: 8000, days: 180 },
+
+  // --- ANYTHING ELSE ---
+  // The default service of a new visit (every service needs a type): repairs that fit no other type.
+  { slug: "general-repairs", name: "General Repairs", km: null, days: null },
 ];
+
+/** The type a new visit's service starts on. */
+export const DEFAULT_SERVICE_TYPE_SLUG = "general-repairs";
 
 /** Logging the key also counts as performing each listed service. */
 export const BUILTIN_RESETS: Readonly<Record<string, readonly string[]>> = {
@@ -149,6 +156,15 @@ export const BUILTIN_SUGGESTIONS: Readonly<Record<string, readonly string[]>> = 
   "engine-air-filter-replacement": ["cabin-air-filter-replacement"],
   "cabin-air-filter-replacement": ["wiper-blade-replacement"],
 };
+
+/**
+ * The id a new service should start on: General Repairs when this device has it (it can be deleted),
+ * else "" so the form asks for a type.
+ */
+export function defaultServiceTypeId(types: readonly { id: string }[]): string {
+  const id = builtinServiceTypeId(DEFAULT_SERVICE_TYPE_SLUG);
+  return types.some((t) => t.id === id) ? id : "";
+}
 
 export function builtinServiceTypeId(slug: string): string {
   return uuidv5(slug, ID_NAMESPACES.builtinServiceType);

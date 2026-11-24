@@ -1,4 +1,5 @@
 import { StyleSheet, FlatList, View, Alert } from "react-native";
+import { formatFieldValue } from "@carbaddie/core";
 import { Tap } from "@/components/Tap";
 import { formatISO } from "@/src/dates";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -36,7 +37,7 @@ export default function ServiceHistoryScreen() {
         <View style={[styles.fieldsRow, { borderTopColor: colors.border }]}>
           {item.custom_field_values.map((cfv) => (
             <Text key={cfv.id} style={[styles.fieldText, { color: colors.textMuted }]}>
-              {cfv.custom_field?.name ?? "Field"}: {cfv.value}{cfv.custom_field?.unit ? ` ${cfv.custom_field.unit}` : ""}
+              {cfv.custom_field?.name ?? "Field"}: {cfv.custom_field ? formatFieldValue(cfv.custom_field, cfv.value) : cfv.value}
             </Text>
           ))}
         </View>

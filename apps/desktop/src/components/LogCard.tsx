@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { formatISO } from "@carbaddie/core";
+import { formatFieldValue, formatISO } from "@carbaddie/core";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -113,9 +113,9 @@ export function LogCard({ log, onDelete }: LogCardProps) {
           {log.custom_field_values.map((cf) => (
             <span
               key={cf.id}
-              className="font-mono text-xs px-2 py-0.5 rounded bg-secondary text-muted-foreground border border-border"
+              className="text-xs px-2 py-0.5 rounded bg-secondary text-muted-foreground border border-border"
             >
-              {cf.custom_field?.name ?? "Field"}: {cf.value} {cf.custom_field?.unit ?? ""}
+              {cf.custom_field?.name ?? "Field"}: {cf.custom_field ? formatFieldValue(cf.custom_field, cf.value) : cf.value}
             </span>
           ))}
         </div>

@@ -86,6 +86,8 @@ export function computeUpcomingMaintenance<TId extends string | number = Id>({
   distanceUnit = "km",
 }: ComputeUpcomingMaintenanceInput<TId>): UpcomingMaintenanceItemData<TId>[] {
   const dist = (km: number) => formatDistance(km, distanceUnit);
+  // "1,456 days" (separators, as distances have), "1 day".
+  const days = (n: number) => `${n.toLocaleString()} ${n === 1 ? "day" : "days"}`;
   if (!vehicle || !allServiceTypes.length) {
     return [];
   }
@@ -175,25 +177,25 @@ export function computeUpcomingMaintenance<TId extends string | number = Id>({
       } else if (overdueByDate || overdueByMileage) {
         status = "Overdue";
         if (overdueByDate && overdueByMileage) {
-          message = `Overdue by ${Math.abs(byDateInfo!.remainingDays)} days and ${dist(Math.abs(byMileageInfo!.remainingKm))}`;
+          message = `Overdue by ${days(Math.abs(byDateInfo!.remainingDays))} and ${dist(Math.abs(byMileageInfo!.remainingKm))}`;
         } else if (overdueByDate) {
-          message = `Overdue by ${Math.abs(byDateInfo!.remainingDays)} days`;
+          message = `Overdue by ${days(Math.abs(byDateInfo!.remainingDays))}`;
         } else {
           message = `Overdue by ${dist(Math.abs(byMileageInfo!.remainingKm))}`;
         }
       } else if (upcomingByDate || upcomingByMileage) {
         status = "Upcoming";
         if (upcomingByDate && upcomingByMileage) {
-          message = `Due in ${byDateInfo!.remainingDays} days or ${dist(byMileageInfo!.remainingKm)}`;
+          message = `Due in ${days(byDateInfo!.remainingDays)} or ${dist(byMileageInfo!.remainingKm)}`;
         } else if (upcomingByDate) {
-          message = `Due in ${byDateInfo!.remainingDays} days`;
+          message = `Due in ${days(byDateInfo!.remainingDays)}`;
         } else {
           message = `Due in ${dist(byMileageInfo!.remainingKm)}`;
         }
       } else {
         status = "OK";
         const dueParts: string[] = [];
-        if (byDateInfo) dueParts.push(`in ${byDateInfo.remainingDays} days`);
+        if (byDateInfo) dueParts.push(`in ${days(byDateInfo.remainingDays)}`);
         if (byMileageInfo) dueParts.push(`in ${dist(byMileageInfo.remainingKm)}`);
         message = dueParts.length ? `Next due ${dueParts.join(" or ")}` : "Up to date";
       }

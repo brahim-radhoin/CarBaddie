@@ -38,6 +38,11 @@ test("a year in review: spent, visits, fuel, distance, cost per km, consumption,
   assert.deepEqual(y.years, [2026, 2025]);
 });
 
+test("a reading below the starting odometer (a typo) doesn't stretch the year's distance", () => {
+  const typo = { ...vehicle, maintenance_logs: [...vehicle.maintenance_logs, log("l5", "2026-04-01", 258, 0, "Battery")] };
+  assert.equal(summariseYear(typo, 2026, 2026).distance_km, 66000 - 57200);
+});
+
 test("an empty year has zeros, not errors; change against last year reads in words", () => {
   const y = summariseYear(vehicle, 2023, 2026);
   assert.deepEqual([y.spent_cents, y.visits, y.distance_km, y.top_service, y.average_l_per_100km], [0, 0, null, null, null]);

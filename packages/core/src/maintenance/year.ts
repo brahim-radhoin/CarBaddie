@@ -56,10 +56,13 @@ export function summariseYear(vehicle: YearVehicle, year: number, currentYear: n
   }
 
   // Distance: from the highest reading before the year (or the first one in it) to the highest in it.
+  // A reading below the starting odometer is a typo (an odometer can't read less than when the vehicle
+  // was got): one visit logged at "258 km" made a year of 142,294 km.
+  const floor = vehicle.initial_mileage ?? 0;
   const points = [
     ...logs, ...vehicle.odometer_readings, ...fills,
     ...(vehicle.acquisition_date && vehicle.initial_mileage != null ? [{ date: vehicle.acquisition_date, mileage: vehicle.initial_mileage }] : []),
-  ];
+  ].filter((p) => p.mileage >= floor);
   const before = points.filter((p) => yearOf(p.date) < year).map((p) => p.mileage);
   const during = points.filter((p) => yearOf(p.date) === year).map((p) => p.mileage);
   let distance: number | null = null;

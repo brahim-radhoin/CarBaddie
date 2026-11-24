@@ -87,12 +87,30 @@ export default function GarageScreen() {
   // A looping list is rebuilt (see its key) when it starts, the deck size changes or the phone turns:
   // it opens on the same card, in the middle of the repeats.
   const opening = loop ? start + Math.min(index, n - 1) : 0;
+  // The vehicle in view, by id, so a change to the deck (a star added or removed, a sync) keeps it in view.
+  const viewIdRef = useRef<string | undefined>(undefined);
+  const deckRef = useRef(deck);
+  const loopRef = useRef(loop);
+  loopRef.current = loop;
+  const deckKey = deck.map((v) => v.id).join();
   useEffect(() => {
-    const p = loop ? start + Math.min(indexRef.current, n - 1) : 0;
+    // Stay on the same vehicle if it is still on the deck, else on the card now at its place. The list is
+    // moved there too: resetting only the position left the list where it was (on the Add vehicle tile,
+    // or between cards) while the Add visit bar named another vehicle.
+    const ids = deck.map((v) => v.id);
+    let i = viewIdRef.current ? ids.indexOf(viewIdRef.current) : -1;
+    if (i < 0) i = Math.max(0, Math.min(indexRef.current, n - 1));
+    const p = loop ? start + i : i;
+    viewIdRef.current = ids[i];
+    deckRef.current = deck;
     positionRef.current = p;
     setPosition(p);
     scrollX.setValue(p * interval);
-  }, [loop, start, n, interval, scrollX]);
+    const frame = requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: p * interval, animated: false }));
+    return () => cancelAnimationFrame(frame);
+    // deck itself changes identity on every refetch; deckKey says when its cards changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deckKey, loop, start, n, interval, scrollX]);
 
   const data: DeckItem[] = useMemo(() => {
     if (loop) return Array.from({ length: n * LOOP_ROUNDS }, (_, i) => ({ kind: "vehicle" as const, vehicle: deck[i % n], key: `${deck[i % n].id}-${i}` }));
@@ -111,6 +129,8 @@ export default function GarageScreen() {
           const p = Math.max(0, Math.round(e.nativeEvent.contentOffset.x / interval));
           if (p !== positionRef.current) {
             positionRef.current = p;
+            const d = deckRef.current;
+            if (d.length > 0 && (loopRef.current || p < d.length)) viewIdRef.current = d[((p % d.length) + d.length) % d.length].id;
             setPosition(p);
             haptic.selection(); // a detent as each card crosses the middle
           }

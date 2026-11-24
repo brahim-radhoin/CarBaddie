@@ -1,5 +1,6 @@
 // Edit a garage visit: its header and its list of services.
 import { ActivityIndicator, Alert, StyleSheet, View } from "react-native";
+import { formatISO } from "@carbaddie/core";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme } from "@/src/theme";
 import { useServiceEvent, useUpdateServiceEvent, useDeleteServiceEvent } from "@/src/hooks/useDatabase";
@@ -30,7 +31,8 @@ export default function EditVisitScreen() {
   }
 
   const handleDelete = () => {
-    Alert.alert("Delete visit", `Delete this visit and its ${visit.items.length} service record(s)?`, [
+    const n = visit.items.length;
+    Alert.alert("Delete this visit?", `${formatISO(visit.date)} and its ${n} ${n === 1 ? "log" : "logs"} will be removed on every synced device.`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",

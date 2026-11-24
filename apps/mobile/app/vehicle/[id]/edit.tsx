@@ -65,7 +65,7 @@ export default function EditVehicleScreen() {
     }
     const typedMileage = mileage.trim() ? parseWholeNumber(mileage) : null;
     if (mileage.trim() && typedMileage === null) {
-      form.fail({ initial_mileage: "Enter the initial mileage as a whole number, e.g. 50000" });
+      form.fail({ initial_mileage: "Enter the starting odometer as a whole number, e.g. 50000" });
       return;
     }
     updateMutation.mutate(
@@ -156,7 +156,7 @@ export default function EditVehicleScreen() {
         <TextInput style={inputStyle} value={vin} onChangeText={(t) => { form.clear("vin"); setVin(t); }} autoCapitalize="characters" />
       </FieldError>
 
-      <Text style={[styles.label, { color: colors.text }]}>Initial mileage ({units.unit})</Text>
+      <Text style={[styles.label, { color: colors.text }]}>Starting odometer ({units.unit})</Text>
       <FieldError form={form} field="initial_mileage">
         <TextInput style={inputStyle} value={mileage} onChangeText={(t) => { form.clear("initial_mileage"); setMileage(t); }} keyboardType="number-pad" />
       </FieldError>

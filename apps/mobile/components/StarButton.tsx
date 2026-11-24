@@ -1,7 +1,9 @@
 // The favourite star: filled in the accent when the vehicle is on the deck, an outline when not.
 // Starring pops it (a quick grow and spring back) and six dots burst out from it; unstarring just empties it. The change shows at
 // once (useSetFavorite updates the list before the write). 48dp target, spoken as a switch.
-import { useEffect, useRef } from "react";
+// Starring plays the burst from the tap and saves when it has played (about 380 ms): in the other
+// vehicles list the starred row leaves at once, which used to take the burst with it.
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
@@ -30,11 +32,20 @@ export function StarButton({ vehicle, size = 22 }: { vehicle: { id: string; make
   const { colors } = useTheme();
   const reduce = useReducedMotion();
   const setFavorite = useSetFavorite();
-  const on = vehicle.is_favorite === true;
+  const saved = vehicle.is_favorite === true;
+  // Starred by this tap but not saved yet: shown filled while the burst plays.
+  const [starring, setStarring] = useState(false);
+  const on = saved || starring;
   const pop = useSharedValue(1);
   const burst = useSharedValue(0);
   const wasOn = useRef(on);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (saved) setStarring(false);
+  }, [saved]);
 
+  // Pop and burst whenever the star turns on: from this tap, or from elsewhere (a sync, the deck).
   useEffect(() => {
     if (on && !wasOn.current && !reduce) {
       pop.value = withSequence(withTiming(1.3, { duration: 110 }), withSpring(1, { damping: 9, stiffness: 260 }));
@@ -46,6 +57,21 @@ export function StarButton({ vehicle, size = 22 }: { vehicle: { id: string; make
     wasOn.current = on;
   }, [on, reduce, pop, burst]);
 
+  const toggle = () => {
+    if (on) {
+      clearTimeout(timer.current);
+      setStarring(false);
+      if (saved) setFavorite.mutate({ id: vehicle.id, favorite: false });
+      return;
+    }
+    if (reduce) {
+      setFavorite.mutate({ id: vehicle.id, favorite: true });
+      return;
+    }
+    setStarring(true);
+    timer.current = setTimeout(() => setFavorite.mutate({ id: vehicle.id, favorite: true }), 380);
+  };
+
   const style = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   const name = `${vehicle.make} ${vehicle.model}`;
   return (
@@ -56,7 +82,7 @@ export function StarButton({ vehicle, size = 22 }: { vehicle: { id: string; make
       accessibilityHint={on ? "Takes it off the garage deck" : "Puts it on the garage deck"}
       hitSlop={4}
       scale={0.85}
-      onPress={() => setFavorite.mutate({ id: vehicle.id, favorite: !on })}
+      onPress={toggle}
       style={{ minWidth: TOUCH, minHeight: TOUCH, alignItems: "center", justifyContent: "center" }}
     >
       <View pointerEvents="none" style={{ position: "absolute", alignItems: "center", justifyContent: "center" }}>

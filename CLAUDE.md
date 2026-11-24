@@ -85,7 +85,8 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   spent against the year before, visits, distance, maintenance per 1,000, average consumption, most spent on).
   Costs figures come from core `summariseCosts`
   (`maintenance/costs.ts`), Activity groups with `groupByMonth` and searches with `visitMatches`; the summary
-  cards are Odometer, Total spent, Last service (`formatDaysAgo`) and the status line. Charts use the accent only.
+  cards are Odometer (unit in the label), Total spent (currency in the label: `currencySymbol` over `formatAmount`,
+  so three-decimal amounts fit), Last service (`formatDaysAgo`) and the status line. Charts use the accent only.
   Empty states: "No visits yet", "No service logs yet", "No logs for this service type yet", "No fill-ups yet".
 - Due state: the engine's `message` says when, `STATUS_LABEL` / `summariseStatuses` (core
   `maintenance/status.ts`) say which bucket (Overdue, Due soon, On track). A status dot in the status colour
@@ -132,12 +133,16 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   without a slot; desktop `lib/shake.ts` on `aria-invalid`/destructive fields). A saved visit or fill-up draws a
   tick (circle then tick, about 470 ms: `SuccessTick` host, mobile `_layout.tsx`, desktop `main.tsx`); starring
   bursts six dots. Pull to refresh is sync on the garage and vehicle screens (`usePullToSync`; the platform's own
-  pull feel). Arrange: drag a row by its handle (lifts to 105%, others make room in 200 ms; core `moveInGarageTo`,
+  pull feel); its spinner only acknowledges the pull (600 ms), the Syncing indicator shows the rest. Arrange: drag a row by its handle (lifts to 105%, others make room in 200 ms; core `moveInGarageTo`,
   saved once on drop; mobile PanResponder with scroll locked, desktop motion `Reorder`), the arrows stay. Desktop: motion curves
   and pop-up/sheet timing in `index.css` (`--motion-*`, not Tailwind's `--ease-*`), buttons press to 0.95,
   `lib/motion.ts` `rowMotion` for list rows, `MotionConfig reducedMotion="user"` in main.tsx; the switch springs
   and stretches (`ui/switch.tsx`), settings pickers slide (`PillSelector`, motion `layoutId`), `SyncIndicator` in
   the sidebar.
+- Every service in a visit has a type (both apps; "Pick a service type" otherwise). A new one starts on the
+  built-in General Repairs (slug `general-repairs`, no interval; core `defaultServiceTypeId`, "" when deleted),
+  and an old service saved without a type gets it when edited. Custom field values read through core
+  `formatFieldValue` (Yes/No, dates, units). Day counts carry separators ("1,456 days").
 - Service types: pickers and the Service types tab search a name or a part of the vehicle (core
   `searchServiceTypes`: a part that matches keeps all its types; desktop `ServiceTypePicker`, mobile `PickerField`).
   The tab groups by part, parts fold away (not while searching), one compact row each with core
@@ -145,7 +150,9 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
 - Fuel types (core `fuel/types.ts`): Unleaded, Premium unleaded, Diesel, Premium diesel (Gasoil 50), LPG;
   `vehicles.fuel_type` (v11) NULL counts as Unleaded (`vehicleFuelType`), forms send it only when picked. The price
   per litre is one per fuel type for all vehicles (synced preference rows `fuel_price.<type>`, falling back to the
-  old single `fuel_price` row), set in Settings → Preferences → Fuel prices or remembered from a fill-up.
+  old single `fuel_price` row), set in Settings → Preferences → Fuel prices or remembered from a fill-up. While
+  that old row holds a price, Fuel prices shows it as "Old price" to correct or clear (`getOldFuelPrice` /
+  `setOldFuelPrice`; cleared is an empty value), since every type without its own still starts from it.
 - Garages and fuel stations: type a new one or pick one used before (`PlaceField` on both apps, chips from core
   `getPlaces` + `matchPlaces`, most used first).
 - Garage deck (mobile home): the starred vehicles (`is_favorite` true, and only those) are big swipeable cards, the
@@ -154,7 +161,10 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   vehicles list and, when nothing is starred, the "Star a vehicle" card (mobile `StarPrompt`, desktop a hint). A
   vehicle created while nothing is starred is starred by core `createVehicle`. The deck loops by default
   (`appearance.loop_deck` "0" = off); with several cards the one in view is centred and a swipe that comes to
-  rest between cards glides to the nearest one (`settle` in the garage screen). There is no deck switch in the
+  rest between cards glides to the nearest one (`settle` in the garage screen). When the deck changes (a star,
+  a sync) the vehicle in view stays in view, by id, and the list is scrolled there (else the card now at its
+  place), so the Add visit bar always names the card shown. Starring plays the burst from the tap and saves
+  about 380 ms later (a starred row leaves the other vehicles list at once). There is no deck switch in the
   vehicle forms (the star replaced it). Desktop deck cards pin Add visit to the bottom so side-by-side cards align. `vehicles.body_type` (a string; unknown kinds pass through) picks the
   outline from `packages/core/src/vehicles/silhouettes.ts` (data both apps can render); `is_favorite` NULL means
   unset: not on the deck, identically on every device (`vehicles/garage.ts`). Service types sit in a part of the vehicle
@@ -248,6 +258,14 @@ its connection pool can't keep BEGIN/COMMIT on one connection).
    f. DONE (core tested; UIs typecheck/build; seen in the phone web preview: Overview filters, Service types search and folding, inline errors, Arrange drag, Costs; not yet seen: desktop, the tick, the star burst, pull to sync on a device) — fuel types: migration v11
       `vehicles.fuel_type` (additive), per-type prices, year in review, the combined Overview, search by part, the
       Service types tidy-up and the motion pass above.
+
+## Next schema change (to-do, do these together in one migration)
+
+- Three-decimal currencies (TND, and others like BHD, KWD, OMR): costs are stored as integer hundredths
+  (`cost_cents`, `*_cents`), so the third decimal can't be kept ("12.500" always ends in 0, 12.345 can't be
+  entered). Store minor units per currency (or thousandths) and convert old rows; inputs (`centsToInput`,
+  `parseMoney`, the "0.00" placeholders) then follow the currency's own decimals. Breaking: older apps would
+  read the amounts wrong.
 
 ## Known open issues
 

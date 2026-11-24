@@ -6,13 +6,16 @@ import { FUEL_TYPES } from "@carbaddie/core";
 import { Text, TextInput } from "@/components/Themed";
 import { useTheme, TEXT } from "@/src/theme";
 import { useUnits } from "@/src/hooks/useUnits";
-import { useFuelPrices, useSetFuelPrice } from "@/src/hooks/useDatabase";
+import { useFuelPrices, useOldFuelPrice, useSetFuelPrice, useSetOldFuelPrice } from "@/src/hooks/useDatabase";
 
 export function FuelPrices() {
   const { colors } = useTheme();
   const units = useUnits();
   const { data: prices = {} } = useFuelPrices();
   const setPrice = useSetFuelPrice();
+  const { data: oldPrice = null } = useOldFuelPrice();
+  const setOldPrice = useSetOldFuelPrice();
+  const unitLabel = `${units.currency}/${units.volumeLabel}`;
   return (
     <View>
       {FUEL_TYPES.map((t) => (
@@ -20,13 +23,31 @@ export function FuelPrices() {
           key={t.id}
           label={t.label}
           stored={prices[t.id] ?? null}
-          unitLabel={`${units.currency}/${units.volumeLabel}`}
+          unitLabel={unitLabel}
           toInput={units.fuelPriceInput}
           parse={units.parseFuelPrice}
           onSave={(price) => setPrice.mutate({ fuelType: t.id, price })}
           colors={colors}
         />
       ))}
+      {/* The single price from before fuel types: every type without its own still starts from it in the
+          fill-up form, so it is shown here while it exists, to correct or clear. */}
+      {oldPrice !== null && (
+        <>
+          <PriceRow
+            label="Old price"
+            stored={oldPrice}
+            unitLabel={unitLabel}
+            toInput={units.fuelPriceInput}
+            parse={units.parseFuelPrice}
+            onSave={(price) => setOldPrice.mutate(price)}
+            colors={colors}
+          />
+          <Text style={[styles.note, { color: colors.textSecondary }]}>
+            From before fuel types. A type without its own price starts from it; clear it if it's wrong
+          </Text>
+        </>
+      )}
     </View>
   );
 }
@@ -74,4 +95,5 @@ const styles = StyleSheet.create({
   label: { ...TEXT.body, flex: 1, },
   input: { ...TEXT.input, width: 96, minHeight: 40, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, textAlign: "right" },
   unit: { ...TEXT.label, width: 58, },
+  note: { ...TEXT.caption, marginTop: -4, marginBottom: 8 },
 });

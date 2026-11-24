@@ -20,10 +20,13 @@ import {
   type OverviewFilter,
   type OverviewSort,
   formatDaysAgo,
+  formatFieldValue,
+  fuelTypeLabel,
   groupByMonth,
   summariseCosts,
   summariseStatuses,
   todayISO,
+  vehicleFuelType,
   visitMatches,
 } from "@carbaddie/core";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -116,7 +119,7 @@ export default function VehicleDetailScreen() {
             {visit.items.flatMap((item) =>
               item.custom_field_values.map((cfv) => (
                 <Text key={cfv.id} style={[styles.cfvBadge, { color: colors.textMuted }]}>
-                  {cfv.custom_field.name}: {cfv.value} {cfv.custom_field.unit ?? ""}
+                  {cfv.custom_field.name}: {formatFieldValue(cfv.custom_field, cfv.value)}
                 </Text>
               ))
             )}
@@ -158,9 +161,15 @@ export default function VehicleDetailScreen() {
         </View>
 
         <View style={styles.specSubRow}>
-          {vehicle.year && <Text style={[styles.specBadge, { color: colors.textMuted }]}>{vehicle.year}</Text>}
-          {vehicle.vin && <Text style={[styles.headerVin, { color: colors.textMuted }]}>VIN {vehicle.vin}</Text>}
-          {vehicle.acquisition_date && <Text style={[styles.headerVin, { color: colors.textMuted }]}>Acquired {formatISO(vehicle.acquisition_date)}</Text>}
+          {/* One line of facts in the app font: year, fuel type, VIN, when it was acquired */}
+          <Text style={[styles.specBadge, figures, { color: colors.textMuted }]}>
+            {[
+              vehicle.year ? String(vehicle.year) : null,
+              fuelTypeLabel(vehicleFuelType(vehicle)),
+              vehicle.vin ? `VIN ${vehicle.vin}` : null,
+              vehicle.acquisition_date ? `Acquired ${formatISO(vehicle.acquisition_date)}` : null,
+            ].filter(Boolean).join(" · ")}
+          </Text>
         </View>
 
         <View style={[styles.kpiRow, { borderTopColor: colors.border }]}>
@@ -178,8 +187,9 @@ export default function VehicleDetailScreen() {
             <RollingNumber text={units.toDisplay(currentMileage).toLocaleString()} style={[styles.kpiValue, figures, { color: colors.text }]} />
           </Pressable>
           <View style={styles.kpi}>
-            <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Total spent</Text>
-            <RollingNumber text={units.money(costs!.total_cents)} style={[styles.kpiValue, figures, { color: colors.text }]} />
+            {/* The currency sits in the label, as the unit does for the odometer, so long amounts fit */}
+            <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Total spent ({units.currencySymbol})</Text>
+            <RollingNumber text={units.amount(costs!.total_cents)} style={[styles.kpiValue, figures, { color: colors.text }]} />
           </View>
           <View style={styles.kpi}>
             <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Last service</Text>
@@ -269,8 +279,8 @@ export default function VehicleDetailScreen() {
                             {STATUS_LABEL[row.status]}
                           </Text>
                         </View>
-                        {/* "Not done yet" already says it; the engine's long line would repeat on every such row */}
-                        {row.status !== "NeverDone" && (
+                        {/* "Not done yet" and "No interval" already say it; the line under would repeat them */}
+                        {row.status !== "NeverDone" && row.status !== "NoInterval" && (
                           <Text style={[styles.urgentMessage, { color: colors.textSecondary, marginBottom: 0 }]}>{row.message}</Text>
                         )}
                         {row.logCount > 0 && (
@@ -430,7 +440,6 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   headerModel: { ...TEXT.title, marginTop: 2 },
   specSubRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
   specBadge: { ...TEXT.label },
-  headerVin: { ...TEXT.label, fontFamily: "SpaceMono" },
   kpiRow: { flexDirection: "row", borderTopWidth: 1, marginTop: 14, paddingTop: 14 },
   kpi: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: 8 },
   // Three figures share the row, so heading size: title size would collide on a narrow phone.
@@ -472,7 +481,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   logNotes: { ...TEXT.caption, marginTop: 4 },
   itemRow: { borderTopWidth: 1, marginTop: 8, paddingTop: 6 },
   cfvRow: { borderTopWidth: 1, marginTop: 8, paddingTop: 6, flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  cfvBadge: { ...TEXT.label, fontFamily: "SpaceMono" },
+  cfvBadge: { ...TEXT.label },
   activityTools: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 14 },
   searchInput: { ...TEXT.input, flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, },
   monthTitle: { ...TEXT.heading },

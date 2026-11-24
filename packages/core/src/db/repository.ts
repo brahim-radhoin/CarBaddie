@@ -1334,6 +1334,25 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       return out;
     },
 
+    /**
+     * The single price an earlier version kept (before fuel types), or null. Every type without its own
+     * price still starts from it in the fill-up form, so Settings shows it while it exists, to correct or clear.
+     */
+    async getOldFuelPrice(): Promise<number | null> {
+      const row = await first<{ value: string }>(
+        "SELECT value FROM preferences WHERE key = ? AND deleted_at IS NULL",
+        [FUEL_PRICE_KEY],
+      );
+      const n = Number(row?.value);
+      return row && Number.isInteger(n) && n > 0 ? n : null;
+    },
+
+    /** Corrects the old single price, or clears it (an empty value, like a cleared type: v10 apps read it too). */
+    async setOldFuelPrice(microPerLitre: number | null): Promise<void> {
+      validateFuelPrice(microPerLitre);
+      await tx(() => writePreference(FUEL_PRICE_KEY, microPerLitre !== null ? String(microPerLitre) : ""));
+    },
+
     async setFuelPrice(fuelType: string, microPerLitre: number | null): Promise<void> {
       validateFuelPrice(microPerLitre);
       const key = `${FUEL_PRICE_KEY}.${fuelType}`;

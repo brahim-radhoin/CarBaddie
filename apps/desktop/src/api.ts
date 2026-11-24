@@ -80,6 +80,22 @@ export function useFuelPrices() {
   });
 }
 
+/** The single price from before fuel types, while it exists (Settings shows it to correct or clear). */
+export function useOldFuelPrice() {
+  return useQuery<number | null>({
+    queryKey: [...queryKeys.fuelPrice(), "old"],
+    queryFn: async () => (await getRepository()).getOldFuelPrice(),
+  });
+}
+
+export function useSetOldFuelPrice() {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, number | null>({
+    mutationFn: async (price) => (await getRepository()).setOldFuelPrice(price),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.fuelPrice() }),
+  });
+}
+
 export function useSetFuelPrice() {
   const queryClient = useQueryClient();
   return useMutation<void, Error, { fuelType: string; price: number | null }>({

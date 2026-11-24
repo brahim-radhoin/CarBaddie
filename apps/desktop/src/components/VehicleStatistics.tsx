@@ -35,11 +35,11 @@ export function VehicleStatistics({ vehicle, summary }: VehicleStatisticsProps) 
 
         <div className="kpi-card">
           <div className="flex items-center justify-between text-muted-foreground text-xs">
-            <span>Total spent</span>
+            <span>Total spent ({units.currencySymbol})</span>
             <DollarSign className="h-3.5 w-3.5 opacity-60" />
           </div>
           <div className="mt-2">
-            <RollingNumber text={units.money(summary.total_cents)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+            <RollingNumber text={units.amount(summary.total_cents)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
             <p className="text-sm text-foreground-secondary mt-0.5 font-mono">
               {summary.cost_per_km_cents != null ? units.perThousand(summary.cost_per_km_cents) : `${units.money(summary.this_year_cents)} this year`}
             </p>

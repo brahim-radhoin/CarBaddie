@@ -24,8 +24,7 @@ import {
   summariseStatuses,
   todayISO,
   type OverviewFilter,
-  type OverviewSort,
-} from "@carbaddie/core";
+  type OverviewSort, fuelTypeLabel, vehicleFuelType } from "@carbaddie/core";
 import { useUpcomingMaintenance } from "../hooks/useUpcomingMaintenance";
 import { VehiclePartsPanel } from "../components/Garage";
 import { FuelSection } from "../components/FuelSection";
@@ -117,8 +116,8 @@ export function VehicleMaintenancePage() {
           value={activeTab}
           onValueChange={(val) => setActiveTab(val as "dashboard" | "statistics" | "fuel" | "calendar")}
         />
-        <div className="hidden sm:block text-xs font-mono text-muted-foreground">
-          {vehicle.vin ? `VIN ${vehicle.vin}` : "No VIN recorded"}
+        <div className="hidden sm:block text-xs text-muted-foreground tabular-nums">
+          {fuelTypeLabel(vehicleFuelType(vehicle))} · {vehicle.vin ? `VIN ${vehicle.vin}` : "No VIN recorded"}
         </div>
       </div>
 
@@ -253,7 +252,7 @@ export function VehicleMaintenancePage() {
                         <div className="min-w-0 flex-1">
                           {/* Name, then what it means, then the details on one line: read top to bottom, left to right (as on the phone) */}
                           <p className="truncate text-lg font-semibold text-foreground">{row.name}</p>
-                          {row.status !== "NeverDone" && <p className="text-sm text-foreground-secondary">{row.message}</p>}
+                          {row.status !== "NeverDone" && row.status !== "NoInterval" && <p className="text-sm text-foreground-secondary">{row.message}</p>}
                           {row.logCount > 0 && (
                             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                               {[

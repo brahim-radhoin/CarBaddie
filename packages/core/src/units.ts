@@ -49,6 +49,41 @@ export function formatMoney(cents: number, currency: string): string {
   }
 }
 
+/**
+ * The amount alone, in the currency's own format ("1,009.000" for TND, "12.50" for USD), for a figure
+ * whose label already names the currency ("Total spent (TND)"). Long amounts then fit beside other figures.
+ */
+export function formatAmount(cents: number, currency: string): string {
+  try {
+    // Formatted with the code, then the code taken out: works where formatToParts is missing too, and keeps
+    // the currency's own decimals either way.
+    const nf = new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "code" });
+    if (typeof nf.formatToParts === "function") {
+      return nf
+        .formatToParts(cents / 100)
+        .filter((p) => p.type !== "currency" && !(p.type === "literal" && p.value.trim() === ""))
+        .map((p) => p.value)
+        .join("")
+        .trim();
+    }
+    return nf.format(cents / 100).replace(currency, "").trim();
+  } catch {
+    return (cents / 100).toFixed(2);
+  }
+}
+
+/** The currency as the amounts show it ("$", "CA$", "€", "TND"), for labels. */
+export function currencySymbol(currency: string): string {
+  try {
+    const part = new Intl.NumberFormat(undefined, { style: "currency", currency })
+      .formatToParts(0)
+      .find((p) => p.type === "currency");
+    return part?.value ?? currency;
+  } catch {
+    return currency;
+  }
+}
+
 /** Cents → the plain number shown in an input ("12.5" → "12.50"; 0 → ""). */
 export function centsToInput(cents: number | null | undefined): string {
   return cents ? (cents / 100).toFixed(2) : "";

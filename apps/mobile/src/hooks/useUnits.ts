@@ -7,6 +7,8 @@ import {
   formatConsumption,
   formatDistance,
   formatMoney,
+  formatAmount,
+  currencySymbol,
   formatUnitPrice,
   formatVolume,
   fromDisplayDistance,
@@ -31,6 +33,10 @@ export function useUnits() {
       unit,
       /** "$12.50" */
       money: (cents: number) => formatMoney(cents, prefs.currency),
+      /** The amount without the currency, for a figure whose label names it ("Total spent (TND)"). */
+      amount: (cents: number) => formatAmount(cents, prefs.currency),
+      /** "$", "€", "TND": for labels. */
+      currencySymbol: currencySymbol(prefs.currency),
       /** "12,345 km" / "7,671 mi" */
       distance: (km: number) => formatDistance(km, unit),
       /** km → number in the shown unit */

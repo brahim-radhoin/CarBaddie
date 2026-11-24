@@ -2,7 +2,7 @@
 // Saved when the field is left; an empty field forgets the price.
 import { useEffect, useState } from "react";
 import { FUEL_TYPES } from "@carbaddie/core";
-import { useFuelPrices, useSetFuelPrice } from "../api";
+import { useFuelPrices, useOldFuelPrice, useSetFuelPrice, useSetOldFuelPrice } from "../api";
 import { useUnits } from "../hooks/useUnits";
 import { Input } from "@/components/ui/input";
 
@@ -10,6 +10,8 @@ export function FuelPrices() {
   const units = useUnits();
   const { data: prices = {} } = useFuelPrices();
   const setPrice = useSetFuelPrice();
+  const { data: oldPrice = null } = useOldFuelPrice();
+  const setOldPrice = useSetOldFuelPrice();
   return (
     <div className="divide-y divide-border/60">
       {FUEL_TYPES.map((t) => (
@@ -24,6 +26,23 @@ export function FuelPrices() {
           onSave={(price) => setPrice.mutate({ fuelType: t.id, price })}
         />
       ))}
+      {/* The single price from before fuel types, as on the phone: shown while it exists, to correct or clear */}
+      {oldPrice !== null && (
+        <div>
+          <PriceRow
+            id="fuel_price_old"
+            label="Old price"
+            stored={oldPrice}
+            unitLabel={`${units.currency}/${units.volumeLabel}`}
+            toInput={units.fuelPriceInput}
+            parse={units.parseFuelPrice}
+            onSave={(price) => setOldPrice.mutate(price)}
+          />
+          <p className="pb-2 text-sm text-foreground-secondary">
+            From before fuel types. A type without its own price starts from it; clear it if it's wrong
+          </p>
+        </div>
+      )}
     </div>
   );
 }

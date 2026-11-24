@@ -269,6 +269,7 @@ test("serviceTypeSummary reads the interval and fields in one line", async () =>
   const { serviceTypeSummary } = await import("../src/maintenance/zones.ts");
   const km = (n: number) => `${n.toLocaleString("en-US")} km`;
   assert.equal(serviceTypeSummary({ recommended_interval_km: 10000, recommended_interval_days: 365, fields: [1, 2] }, km), "Every 10,000 km or 365 days · 2 fields");
+  assert.equal(serviceTypeSummary({ recommended_interval_km: null, recommended_interval_days: 1460, fields: [] }, km), `Every ${(1460).toLocaleString()} days`);
   assert.equal(serviceTypeSummary({ recommended_interval_days: 1, fields: [1] }, km), "Every 1 day · 1 field");
   assert.equal(serviceTypeSummary({}, km), "No interval");
 });

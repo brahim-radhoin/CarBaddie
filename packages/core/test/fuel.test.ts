@@ -312,6 +312,14 @@ test("an amount paid at a fixed price gives the litres, and the price is remembe
   assert.equal(await repo.getFuelPrice("unleaded"), 2_525_000);
   assert.deepEqual(await repo.getFuelPrices(), { unleaded: 2_525_000, unleaded_premium: null, diesel: null, diesel_premium: null, lpg: null }, "settings show only what was set");
   assert.equal(await repo.getFuelPrice("unleaded"), 2_525_000, "a type's own price wins");
+
+  // Settings shows the old price while it exists, to correct or clear.
+  assert.equal(await repo.getOldFuelPrice(), 1_990_000);
+  await repo.setOldFuelPrice(2_100_000);
+  assert.equal(await repo.getFuelPrice("lpg"), 2_100_000, "corrected: types without their own follow");
+  await repo.setOldFuelPrice(null);
+  assert.equal(await repo.getOldFuelPrice(), null);
+  assert.equal(await repo.getFuelPrice("lpg"), null, "cleared: no more first guess from it");
 });
 
 test("a vehicle's fuel type is stored, validated, and unset counts as unleaded", async () => {

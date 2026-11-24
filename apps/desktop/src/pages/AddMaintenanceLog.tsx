@@ -21,7 +21,7 @@ import {
   useUpdateMaintenanceLog,
 } from "../api";
 import { CustomFieldValueCreate, CustomFieldValueRead, Id, ServiceItemUpdate, ServiceTypeRead } from "../types";
-import { centsToInput, fieldValueProblem, parseMoney, parseWholeNumber, todayISO } from "@carbaddie/core";
+import { centsToInput, defaultServiceTypeId, fieldValueProblem, parseMoney, parseWholeNumber, todayISO } from "@carbaddie/core";
 import { useUnits } from "../hooks/useUnits";
 import { useHistoryChecks } from "../hooks/useHistoryChecks";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -111,6 +111,14 @@ export function AddMaintenanceLogPage() {
       setInitialised(true);
     }
   }, [initialised, mode, visitToEdit, logToEdit, serviceTypes, units]);
+
+  // Every service needs a type; one not picked yet starts on General Repairs (core defaultServiceTypeId),
+  // filled in once the types have loaded, as on the phone. Old services saved without a type get it when edited.
+  const fallbackType = defaultServiceTypeId(serviceTypes);
+  useEffect(() => {
+    if (!fallbackType) return;
+    setItems((prev) => (prev.some((i) => !i.serviceTypeId) ? prev.map((i) => (i.serviceTypeId ? i : { ...i, serviceTypeId: fallbackType })) : prev));
+  }, [fallbackType, initialised]);
 
   const mainType = useMemo(() => serviceTypes.find((st) => st.id === items[0]?.serviceTypeId), [serviceTypes, items]);
   const suggestions = useMemo(
@@ -386,7 +394,7 @@ export function AddMaintenanceLogPage() {
               variant="outline"
               size="sm"
               className="h-8 text-xs gap-1.5"
-              onClick={() => setItems((prev) => [...prev, newItem()])}
+              onClick={() => setItems((prev) => [...prev, newItem(fallbackType)])}
             >
               <Plus className="h-3.5 w-3.5" />
               Add service

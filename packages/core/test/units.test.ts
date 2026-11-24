@@ -135,3 +135,14 @@ test("logs from a device still on schema v4 arrive with their cost converted", a
   await a.sync(drive);
   assert.equal((await a.repo.getLogById("old-log"))?.cost_cents, 4510);
 });
+
+test("formatAmount drops the currency but keeps its decimals; currencySymbol names it", async () => {
+  const { formatAmount, currencySymbol, formatMoney } = await import("../src/units.ts");
+  assert.equal(formatAmount(100900, "TND"), formatMoney(100900, "TND").replace(/TND|\s/g, "").trim());
+  assert.match(formatAmount(100900, "TND"), /^1.009.000$/); // three decimals, any separators
+  assert.match(formatAmount(1250, "USD"), /^12.50$/);
+  assert.equal(currencySymbol("USD"), "$");
+  assert.equal(currencySymbol("EUR"), "€");
+  assert.ok(currencySymbol("TND").length > 0);
+  assert.equal(currencySymbol("NOT_A_CODE"), "NOT_A_CODE");
+});

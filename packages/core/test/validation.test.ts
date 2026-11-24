@@ -182,3 +182,13 @@ test("an odometer reading out of step with the others is named, the nearest firs
   assert.equal(odometerRecords(v, { visitId: "e1" }).length, 1);
   assert.equal(odometerRecords(v, { readingId: "r1" }).length, 1);
 });
+
+test("custom field values read as people expect", async () => {
+  const { formatFieldValue } = await import("../src/validation.ts");
+  assert.equal(formatFieldValue({ field_type: "boolean" }, "true"), "Yes");
+  assert.equal(formatFieldValue({ field_type: "boolean" }, "false"), "No");
+  assert.equal(formatFieldValue({ field_type: "number", unit: "L" }, "4"), "4 L");
+  assert.equal(formatFieldValue({ field_type: "text", unit: "Resurfaced, Replaced, Unchanged" }, "Replaced"), "Replaced");
+  assert.match(formatFieldValue({ field_type: "date" }, "2026-11-23"), /2026/);
+  assert.equal(formatFieldValue({ field_type: "text", unit: "mm" }, "0.8"), "0.8 mm");
+});

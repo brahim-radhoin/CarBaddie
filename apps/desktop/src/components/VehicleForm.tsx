@@ -96,7 +96,7 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
     e.preventDefault();
     const initialMileage = formData.initial_mileage.trim() ? parseWholeNumber(formData.initial_mileage) : null;
     if (formData.initial_mileage.trim() && initialMileage === null) {
-      toast.error("Enter the initial mileage as a whole number, e.g. 50000");
+      toast.error("Enter the starting odometer as a whole number, e.g. 50000");
       return;
     }
     const payload: VehicleCreate = {
@@ -259,7 +259,7 @@ export function VehicleForm({ initialData, isSubmitting, backendErrors, onSubmit
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="initial_mileage" className="text-xs font-medium text-muted-foreground">
-                Starting Odometer ({units.unit})
+                Starting odometer ({units.unit})
               </Label>
               <Input
                 id="initial_mileage"

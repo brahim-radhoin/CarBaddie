@@ -267,6 +267,20 @@ export function fieldValueProblem(fieldType: string, value: string): string | nu
   }
 }
 
+/**
+ * A stored custom field value as people read it: yes/no fields "Yes"/"No" (stored "true"/"false"), dates
+ * in the app's format, numbers and text with the field's unit after them. Same on both apps.
+ */
+export function formatFieldValue(field: { field_type: string; unit?: string | null }, value: string): string {
+  const v = value.trim();
+  if (field.field_type === "boolean") return v === "true" ? "Yes" : v === "false" ? "No" : v;
+  if (field.field_type === "date") return parseISO(v) ? formatISO(v) : v;
+  // Some text fields use "unit" to list the expected answers ("Resurfaced, Replaced, Unchanged"): no unit then.
+  const unit = field.unit?.trim();
+  if (unit && !unit.includes(",") && field.field_type !== "date") return `${v} ${unit}`;
+  return v;
+}
+
 /** Checks values against their fields' types. Pass only values the edit adds or changes. */
 export function validateFieldValues(values: readonly { field_id: string; value: string; name: string; field_type: string }[]): void {
   const c = new Checker();

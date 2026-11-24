@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { formatISO } from "@carbaddie/core";
+import { formatFieldValue, formatISO } from "@carbaddie/core";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -121,9 +121,9 @@ export function VisitCard({ visit, onDeleteLog, onDeleteVisit }: VisitCardProps)
                 {item.custom_field_values.map((cf) => (
                   <span
                     key={cf.id}
-                    className="font-mono text-xs px-2 py-0.5 rounded bg-secondary text-muted-foreground border border-border"
+                    className="text-xs px-2 py-0.5 rounded bg-secondary text-muted-foreground border border-border"
                   >
-                    {cf.custom_field?.name ?? "Field"}: {cf.value} {cf.custom_field?.unit ?? ""}
+                    {cf.custom_field?.name ?? "Field"}: {cf.custom_field ? formatFieldValue(cf.custom_field, cf.value) : cf.value}
                   </span>
                 ))}
               </div>
@@ -139,9 +139,9 @@ export function VisitCard({ visit, onDeleteLog, onDeleteVisit }: VisitCardProps)
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent className="text-xs">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-base font-medium">Delete this visit?</AlertDialogTitle>
-            <AlertDialogDescription className="text-xs text-muted-foreground">
-              This action cannot be undone. The visit and its {visit.items.length} service records will be removed from your logs.
+            <AlertDialogTitle className="text-lg font-semibold">Delete this visit?</AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-foreground-secondary">
+              {formatISO(visit.date)} and its {visit.items.length} {visit.items.length === 1 ? "log" : "logs"} will be removed on every synced device.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -151,7 +151,7 @@ export function VisitCard({ visit, onDeleteLog, onDeleteVisit }: VisitCardProps)
               disabled={isDeleting}
               className="h-8 text-xs bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {isDeleting ? "Deleting..." : "Delete visit"}
+              {isDeleting ? "Deleting" : "Delete visit"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

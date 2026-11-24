@@ -58,6 +58,7 @@ export const ZONE_OF_SLUG: Readonly<Record<string, ZoneId>> = {
   "major-service": "whole",
   "minor-service": "whole",
   "multi-point-inspection": "whole",
+  "general-repairs": "whole",
 };
 
 /** The part a service type is in: the one chosen, else its built-in's, else "other". */
@@ -136,7 +137,7 @@ export function serviceTypeSummary(
 ): string {
   const every = [
     type.recommended_interval_km ? formatDistance(type.recommended_interval_km) : null,
-    type.recommended_interval_days ? `${type.recommended_interval_days} ${type.recommended_interval_days === 1 ? "day" : "days"}` : null,
+    type.recommended_interval_days ? `${type.recommended_interval_days.toLocaleString()} ${type.recommended_interval_days === 1 ? "day" : "days"}` : null,
   ].filter(Boolean);
   const parts = [every.length ? `Every ${every.join(" or ")}` : "No interval"];
   const fields = type.fields?.length ?? 0;

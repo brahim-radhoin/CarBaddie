@@ -1,7 +1,10 @@
 // The favourite star, as on the phone (apps/mobile/components/StarButton.tsx): filled in the accent
 // when the vehicle is on the deck, an outline when not; starring pops it. The change shows at once
-// (useSetFavorite updates the list before the write). Starring also bursts six dots out of it.
-import { AnimatePresence, motion } from "motion/react";
+// (useSetFavorite updates the list before the write). Starring also bursts six dots out of it, from the
+// click, and saves once they have flown (about 380 ms): a starred row leaves the other vehicles list at
+// once, which used to take the burst with it.
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Star } from "lucide-react";
 import { useSetFavorite } from "../api";
 import { cn } from "@/lib/utils";
@@ -10,7 +13,15 @@ const DOTS = [0, 1, 2, 3, 4, 5].map((i) => (i * Math.PI) / 3 - Math.PI / 2);
 
 export function StarButton({ vehicle, className }: { vehicle: { id: string; make: string; model: string; is_favorite?: boolean | null }; className?: string }) {
   const setFavorite = useSetFavorite();
-  const on = vehicle.is_favorite === true;
+  const reduce = useReducedMotion();
+  const saved = vehicle.is_favorite === true;
+  const [starring, setStarring] = useState(false);
+  const on = saved || starring;
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (saved) setStarring(false);
+  }, [saved]);
   return (
     <button
       type="button"
@@ -20,7 +31,16 @@ export function StarButton({ vehicle, className }: { vehicle: { id: string; make
       title={on ? "On the deck: click to take it off" : "Click to put it on the deck"}
       onClick={(e) => {
         e.stopPropagation();
-        setFavorite.mutate({ id: vehicle.id, favorite: !on });
+        if (on) {
+          clearTimeout(timer.current);
+          setStarring(false);
+          if (saved) setFavorite.mutate({ id: vehicle.id, favorite: false });
+        } else if (reduce) {
+          setFavorite.mutate({ id: vehicle.id, favorite: true });
+        } else {
+          setStarring(true);
+          timer.current = setTimeout(() => setFavorite.mutate({ id: vehicle.id, favorite: true }), 380);
+        }
       }}
       className={cn(
         "relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-150 hover:bg-accent/60 hover:text-foreground active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

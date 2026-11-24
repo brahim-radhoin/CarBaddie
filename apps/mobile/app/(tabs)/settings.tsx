@@ -258,8 +258,8 @@ export default function SettingsScreen() {
     const conflictCount = analysis.conflicting_vehicles.length;
 
     let message = "";
-    if (newCount > 0) message += `${newCount} new vehicle(s) will be added\n`;
-    if (conflictCount > 0) message += `${conflictCount} existing vehicle(s) will be replaced\n`;
+    if (newCount > 0) message += `${newCount} new ${newCount === 1 ? "vehicle" : "vehicles"} will be added\n`;
+    if (conflictCount > 0) message += `${conflictCount} existing ${conflictCount === 1 ? "vehicle" : "vehicles"} will be replaced\n`;
 
     const performRestore = async () => {
       try {
@@ -583,7 +583,7 @@ export default function SettingsScreen() {
       {/* SECTION 3: DATA MANAGEMENT */}
       <View style={styles.sectionGroup}>
         <Text style={[styles.groupHeader, { color: colors.textMuted }]}>Data and backup</Text>
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, padding: 0 }]}>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, padding: 0, overflow: "hidden" }]}>
           <Tap accessibilityRole="button"
             style={[styles.menuRow, { borderBottomColor: colors.border }]}
             onPress={handleExport}
@@ -622,8 +622,9 @@ export default function SettingsScreen() {
             )}
           </Tap>
 
+          {/* The last row has no line under it: the card's border is the edge (two lines read as a cut-off card) */}
           <Tap accessibilityRole="button"
-            style={styles.menuRow}
+            style={[styles.menuRow, { borderBottomWidth: 0 }]}
             onPress={handleSeedDefaults}
             disabled={isSeeding}
             activeOpacity={0.7}

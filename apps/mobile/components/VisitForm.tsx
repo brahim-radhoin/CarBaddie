@@ -6,7 +6,7 @@ import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useTheme, type Palette, TEXT } from "@/src/theme";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode, useMemo, useRef } from "react";
+import { useEffect, useState, type ReactNode, useMemo, useRef } from "react";
 import { Text, TextInput } from "@/components/Themed";
 import { Icon } from "@/components/Controls";
 import { DateField } from "@/components/DateField";
@@ -18,7 +18,7 @@ import { confirmRestoreDefaults, restoreDefaultServiceTypes } from "@/src/db/see
 import { useUnits } from "@/src/hooks/useUnits";
 import { useHistoryChecks } from "@/src/hooks/useHistoryChecks";
 import { CustomFieldInput } from "@/components/CustomFieldInput";
-import { centsToInput, parseMoney, parseWholeNumber } from "@carbaddie/core";
+import { centsToInput, defaultServiceTypeId, parseMoney, parseWholeNumber } from "@carbaddie/core";
 import type { CustomFieldValueCreate, ServiceEventRead, ServiceItemUpdate, ServiceTypeRead } from "@/src/types";
 
 /** One service item as typed in the form. */
@@ -93,6 +93,14 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
       : [newItem(initialServiceTypeId ?? null)]
   );
 
+  // Every service needs a type; one not picked yet starts on General Repairs (core defaultServiceTypeId),
+  // filled in once the types have loaded. Old services saved without a type get it when edited.
+  const fallbackType = defaultServiceTypeId(serviceTypes);
+  useEffect(() => {
+    if (!fallbackType) return;
+    setItems((prev) => (prev.some((i) => !i.serviceTypeId) ? prev.map((i) => (i.serviceTypeId ? i : { ...i, serviceTypeId: fallbackType })) : prev));
+  }, [fallbackType]);
+
   const handleSeedDefaults = () =>
     confirmRestoreDefaults(async () => {
       try {
@@ -131,6 +139,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
     if (!mileage.trim()) problems.mileage = "Enter the odometer reading";
     else if (numMileage === null) problems.mileage = "Enter the odometer reading as a whole number, e.g. 55000";
     for (const item of items) {
+      if (!item.serviceTypeId) problems[`type:${item.key}`] = "Pick a service type";
       if (parseMoney(item.cost) === null) problems[`cost:${item.key}`] = "Enter the cost as an amount, e.g. 45.90";
     }
     if (Object.keys(problems).length > 0) {
@@ -254,6 +263,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
             canRemove={items.length > 1}
             onChange={(patch) => {
               if ("cost" in patch) form.clear(`cost:${item.key}`);
+              if ("serviceTypeId" in patch) form.clear(`type:${item.key}`);
               updateItem(item.key, patch);
             }}
             form={form}
@@ -297,7 +307,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
       {serviceTypes.length > 0 && (
         <Tap accessibilityRole="button"
           style={[styles.addItemBtn, { borderColor: colors.border }]}
-          onPress={() => setItems((prev) => [...prev, newItem()])}
+          onPress={() => setItems((prev) => [...prev, newItem(fallbackType || null)])}
           activeOpacity={0.7}
         >
           <Text style={[styles.addItemText, { color: colors.primary }]}>Add another service</Text>
@@ -351,16 +361,16 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
         )}
       </View>
 
-      <PickerField
-        title="Service type"
-        placeholder="Select a service type"
-        value={item.serviceTypeId}
-        options={serviceTypeOptions(serviceTypes)}
-        allowClear
-        clearLabel="No service type"
-        onChange={(id) => onChange({ serviceTypeId: id, values: {} })}
-        style={styles.pickerField}
-      />
+      <FieldError form={form} field={`type:${item.key}`}>
+        <PickerField
+          title="Service type"
+          placeholder="Select a service type"
+          value={item.serviceTypeId}
+          options={serviceTypeOptions(serviceTypes)}
+          onChange={(id) => id && onChange({ serviceTypeId: id, values: {} })}
+          style={styles.pickerField}
+        />
+      </FieldError>
 
       {resetTypes.length > 0 && (
         <Text style={[styles.resetNoticeTitle, { color: colors.textSecondary }]}>
