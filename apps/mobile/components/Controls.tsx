@@ -1,5 +1,6 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { SymbolView } from "expo-symbols";
+import Svg, { Path } from "react-native-svg";
 import { Text } from "@/components/Themed";
 import { Tap } from "@/components/Tap";
 import { TOUCH, useTheme, TEXT } from "@/src/theme";
@@ -22,8 +23,25 @@ const SYMBOLS = {
   chart: { ios: "chart.bar", android: "bar_chart", web: "bar_chart" },
 } as const;
 
+/**
+ * Chevrons drawn as plain SVG paths: they repeat down long lists, and a native symbol view per row costs
+ * far more to draw on Android than a path does.
+ */
+const PATHS: Partial<Record<IconName, string>> = {
+  chevron: "M9 6l6 6-6 6",
+  chevronDown: "M6 9l6 6 6-6",
+};
+
 /** One icon set at one size, taking its colour from the text role it sits in. */
 export function Icon({ name, color, size = 18 }: { name: IconName; color: string; size?: number }) {
+  const d = PATHS[name];
+  if (d) {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <Path d={d} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    );
+  }
   return <SymbolView name={SYMBOLS[name]} tintColor={color} size={size} />;
 }
 

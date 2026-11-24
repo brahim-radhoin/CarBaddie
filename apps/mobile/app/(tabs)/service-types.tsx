@@ -131,7 +131,9 @@ export default function ServiceTypesScreen() {
             </Pressable>
           );
         }}
-        stickySectionHeadersEnabled
+        // Not sticky: a sticky header is redrawn over the rows on every scrolled frame (and the pickers,
+        // which scroll smoothly, have none).
+        stickySectionHeadersEnabled={false}
         initialNumToRender={14}
         maxToRenderPerBatch={14}
         contentContainerStyle={styles.list}
@@ -198,9 +200,11 @@ const ServiceTypeRow = memo(function ServiceTypeRow({
   return (
     <Tap accessibilityRole="button"
       accessibilityHint="Opens this service type. Long press to delete it"
+      // A plain card background with hairline separators, like the pickers: rows with borders on some
+      // sides only and rounded ends were very slow to draw on Android while scrolling.
       style={[
         styles.row,
-        { backgroundColor: colors.card, borderColor: colors.border },
+        { backgroundColor: colors.card },
         first && styles.rowFirst,
         last && styles.rowLast,
         !first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
@@ -229,9 +233,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   // Quiet group headers (as in grouped lists on iOS), so the rows lead.
   sectionTitle: { ...TEXT.label },
   sectionCount: { ...TEXT.label },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: 14, paddingVertical: 8, borderLeftWidth: 1, borderRightWidth: 1 },
-  rowFirst: { borderTopWidth: 1, borderTopLeftRadius: 12, borderTopRightRadius: 12 },
-  rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, marginBottom: 4 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: 14, paddingVertical: 8 },
+  rowFirst: { borderTopLeftRadius: 12, borderTopRightRadius: 12 },
+  rowLast: { borderBottomLeftRadius: 12, borderBottomRightRadius: 12, marginBottom: 4 },
   name: { ...TEXT.heading },
   meta: { ...TEXT.label, marginTop: 2 },
   fab: {
