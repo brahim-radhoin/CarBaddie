@@ -216,3 +216,16 @@ test("edits made while another transaction rolls back are kept", async () => {
   assert.equal((await repo.getPreferences()).currency, "USD");
   assert.equal(await repo.getSetting("reminders.enabled"), "false");
 });
+
+test("the service type list (four queries) matches loading each type on its own", async () => {
+  const { repo } = await freshRepo();
+  // A deleted type that others reset or suggest must drop out of their lists, as one by one.
+  const extra = await repo.createServiceType({ name: "Extra", fields: [{ name: "Z", field_type: "text" }, { name: "A", field_type: "number" }] });
+  const oil = builtinServiceTypeId("oil-change");
+  const oilType = (await repo.getServiceTypeById(oil))!;
+  await repo.updateServiceType(oil, { resets: [...oilType.resets, extra.id], suggestions: [...oilType.suggestions, extra.id] });
+  const all = await repo.getAllServiceTypes();
+  for (const t of all) assert.deepEqual(t, await repo.getServiceTypeById(t.id), t.name);
+  await repo.deleteServiceType(extra.id);
+  for (const t of await repo.getAllServiceTypes()) assert.deepEqual(t, await repo.getServiceTypeById(t.id), t.name);
+});

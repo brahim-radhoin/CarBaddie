@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Animated, LayoutAnimation, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { Tap } from "@/components/Tap";
 import { Skeleton } from "@/components/Skeleton";
@@ -22,6 +22,13 @@ const SIDE = 16;
  * either way before an end, with no jump to hide (and only the cards near the one in view exist).
  */
 const LOOP_ROUNDS = 400;
+/** The deck gaining or losing a card: neighbours glide on a critically damped spring, the card fades. */
+const DECK_CHANGE = {
+  duration: 450,
+  update: { type: LayoutAnimation.Types.spring, springDamping: 1 },
+  delete: { type: LayoutAnimation.Types.easeIn, property: LayoutAnimation.Properties.opacity, duration: 180 },
+  create: { type: LayoutAnimation.Types.easeOut, property: LayoutAnimation.Properties.opacity, duration: 260 },
+};
 
 type DeckItem = { kind: "vehicle"; vehicle: VehicleRead; key: string } | { kind: "add"; key: string };
 
@@ -93,6 +100,21 @@ export default function GarageScreen() {
   const loopRef = useRef(loop);
   loopRef.current = loop;
   const deckKey = deck.map((v) => v.id).join();
+  // A card leaving or joining the deck moves the others on a smooth spring (no bounce) instead of in one
+  // frame: the card in view fades out and the next one slides into its place. Set during the render that
+  // changes the deck, so it applies to that change. Only when the card in view keeps its place (or left):
+  // when it is pushed along by a change elsewhere, the list is scrolled to keep it still instead.
+  const lastDeckKey = useRef(deckKey);
+  const glide = useRef(false);
+  if (lastDeckKey.current !== deckKey) {
+    const before = lastDeckKey.current ? lastDeckKey.current.split(",") : [];
+    const viewId = viewIdRef.current;
+    const was = viewId ? before.indexOf(viewId) : -1;
+    const now = viewId ? deck.findIndex((v) => v.id === viewId) : -1;
+    glide.current = !loop && !reduceMotion && (now === -1 || now === was);
+    if (glide.current) LayoutAnimation.configureNext(DECK_CHANGE);
+    lastDeckKey.current = deckKey;
+  }
   useEffect(() => {
     // Stay on the same vehicle if it is still on the deck, else on the card now at its place. The list is
     // moved there too: resetting only the position left the list where it was (on the Add vehicle tile,
@@ -106,7 +128,7 @@ export default function GarageScreen() {
     positionRef.current = p;
     setPosition(p);
     scrollX.setValue(p * interval);
-    const frame = requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: p * interval, animated: false }));
+    const frame = requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: p * interval, animated: glide.current }));
     return () => cancelAnimationFrame(frame);
     // deck itself changes identity on every refetch; deckKey says when its cards changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps

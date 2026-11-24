@@ -168,13 +168,13 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     const resets = await all<{ id: Id }>(
       `SELECT r.reset_id AS id FROM service_type_resets r
        JOIN service_types c ON c.id = r.reset_id AND c.deleted_at IS NULL
-       WHERE r.parent_id = ? AND r.deleted_at IS NULL`,
+       WHERE r.parent_id = ? AND r.deleted_at IS NULL ORDER BY r.rowid`,
       [row.id],
     );
     const suggestions = await all<{ id: Id }>(
       `SELECT s.suggestion_id AS id FROM service_type_suggestions s
        JOIN service_types c ON c.id = s.suggestion_id AND c.deleted_at IS NULL
-       WHERE s.parent_id = ? AND s.deleted_at IS NULL`,
+       WHERE s.parent_id = ? AND s.deleted_at IS NULL ORDER BY s.rowid`,
       [row.id],
     );
     return {
@@ -365,12 +365,57 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     };
   }
 
+  /**
+   * Every live service type with its fields, resets and suggestions, in four queries. (One type at a time
+   * took 1 + 3 per type, 88 in a row for 29 types: each one crosses the bridge on the phone, and the list
+   * reloads after every sync, which made the Service types tab feel heavy.) Same result as buildServiceType.
+   */
   async function listServiceTypes(includeArchivedFields: boolean): Promise<ServiceTypeRead[]> {
-    const types: ServiceTypeRead[] = [];
-    for (const row of await all("SELECT * FROM service_types WHERE deleted_at IS NULL ORDER BY name ASC")) {
-      types.push(await buildServiceType(row, includeArchivedFields));
-    }
-    return types;
+    const rows = await all("SELECT * FROM service_types WHERE deleted_at IS NULL ORDER BY name ASC");
+    const fieldRows = await all(
+      `SELECT id, service_type_id, name, field_type, unit, archived_at FROM custom_fields
+       WHERE deleted_at IS NULL ${includeArchivedFields ? "" : "AND archived_at IS NULL"}
+       ORDER BY archived_at IS NOT NULL, sort_order ASC, name ASC`,
+    );
+    const resetRows = await all<{ parent_id: Id; id: Id }>(
+      `SELECT r.parent_id, r.reset_id AS id FROM service_type_resets r
+       JOIN service_types c ON c.id = r.reset_id AND c.deleted_at IS NULL
+       WHERE r.deleted_at IS NULL ORDER BY r.rowid`,
+    );
+    const suggestionRows = await all<{ parent_id: Id; id: Id }>(
+      `SELECT s.parent_id, s.suggestion_id AS id FROM service_type_suggestions s
+       JOIN service_types c ON c.id = s.suggestion_id AND c.deleted_at IS NULL
+       WHERE s.deleted_at IS NULL ORDER BY s.rowid`,
+    );
+    const group = <T,>(items: readonly T[], key: (t: T) => Id) => {
+      const m = new Map<Id, T[]>();
+      for (const it of items) {
+        const k = key(it);
+        const list = m.get(k);
+        if (list) list.push(it); else m.set(k, [it]);
+      }
+      return m;
+    };
+    const fields = group(fieldRows, (f) => f.service_type_id as Id);
+    const resets = group(resetRows, (r) => r.parent_id);
+    const suggestions = group(suggestionRows, (r) => r.parent_id);
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug ?? null,
+      zone: row.zone ?? null,
+      name: row.name,
+      recommended_interval_km: row.recommended_interval_km,
+      recommended_interval_days: row.recommended_interval_days,
+      fields: (fields.get(row.id) ?? []).map((r) => ({
+        id: r.id,
+        name: r.name,
+        field_type: r.field_type,
+        unit: r.unit,
+        ...(r.archived_at ? { archived: true } : {}),
+      })),
+      resets: (resets.get(row.id) ?? []).map((r) => r.id),
+      suggestions: (suggestions.get(row.id) ?? []).map((r) => r.id),
+    }));
   }
 
   // ==================================================================

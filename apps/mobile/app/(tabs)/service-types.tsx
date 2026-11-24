@@ -8,7 +8,7 @@ import { useTheme, type Palette, TEXT } from "@/src/theme";
 import { useServiceTypes, useDeleteServiceType } from "@/src/hooks/useDatabase";
 import { confirmRestoreDefaults, restoredMessage, restoreDefaultServiceTypes } from "@/src/db/seed";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { Text, TextInput } from "@/components/Themed";
 import type { ServiceTypeRead } from "@/src/types";
 import { useUnits } from "@/src/hooks/useUnits";
@@ -68,30 +68,26 @@ export default function ServiceTypesScreen() {
     ]);
   };
 
-  const renderServiceType = ({ item, index, section }: { item: ServiceTypeRead; index: number; section: { data: readonly ServiceTypeRead[] } }) => {
-    const first = index === 0;
-    const last = index === section.data.length - 1;
-    return (
-      <Tap accessibilityRole="button"
-        accessibilityHint="Opens this service type. Long press to delete it"
-        style={[
-          styles.row,
-          { backgroundColor: colors.card, borderColor: colors.border },
-          first && styles.rowFirst,
-          last && styles.rowLast,
-          !first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
-        ]}
-        onPress={() => router.push(`/service-type/${item.id}/edit`)}
-        onLongPress={() => handleDelete(item.id, item.name)}
-      >
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-          <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>{serviceTypeSummary(item, units.distance)}</Text>
-        </View>
-        <Icon name="chevron" color={colors.textMuted} size={16} />
-      </Tap>
-    );
-  };
+  const open = useCallback((id: string) => router.push(`/service-type/${id}/edit`), [router]);
+  // handleDelete reads only stable things (the mutation's mutate), so a ref keeps the row props stable.
+  const deleteRef = useRef(handleDelete);
+  deleteRef.current = handleDelete;
+  const askDelete = useCallback((id: string, name: string) => deleteRef.current(id, name), []);
+  const renderServiceType = useCallback(
+    ({ item, index, section }: { item: ServiceTypeRead; index: number; section: { data: readonly ServiceTypeRead[] } }) => (
+      <ServiceTypeRow
+        item={item}
+        first={index === 0}
+        last={index === section.data.length - 1}
+        summary={serviceTypeSummary(item, units.distance)}
+        styles={styles}
+        colors={colors}
+        onOpen={open}
+        onDelete={askDelete}
+      />
+    ),
+    [units.distance, styles, colors, open, askDelete],
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -136,6 +132,8 @@ export default function ServiceTypesScreen() {
           );
         }}
         stickySectionHeadersEnabled
+        initialNumToRender={14}
+        maxToRenderPerBatch={14}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           searching && serviceTypes.length > 0 ? (
@@ -183,6 +181,41 @@ export default function ServiceTypesScreen() {
     </View>
   );
 }
+
+/** One row; memoised, so a search keystroke or a fold redraws only the rows that changed. */
+const ServiceTypeRow = memo(function ServiceTypeRow({
+  item, first, last, summary, styles, colors, onOpen, onDelete,
+}: {
+  item: ServiceTypeRead;
+  first: boolean;
+  last: boolean;
+  summary: string;
+  styles: ReturnType<typeof makeStyles>;
+  colors: Palette;
+  onOpen: (id: string) => void;
+  onDelete: (id: string, name: string) => void;
+}) {
+  return (
+    <Tap accessibilityRole="button"
+      accessibilityHint="Opens this service type. Long press to delete it"
+      style={[
+        styles.row,
+        { backgroundColor: colors.card, borderColor: colors.border },
+        first && styles.rowFirst,
+        last && styles.rowLast,
+        !first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+      ]}
+      onPress={() => onOpen(item.id)}
+      onLongPress={() => onDelete(item.id, item.name)}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
+        <Text style={[styles.meta, { color: colors.textMuted }]} numberOfLines={1}>{summary}</Text>
+      </View>
+      <Icon name="chevron" color={colors.textMuted} size={16} />
+    </Tap>
+  );
+});
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
