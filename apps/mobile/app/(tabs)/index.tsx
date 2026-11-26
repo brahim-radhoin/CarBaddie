@@ -138,10 +138,15 @@ export default function GarageScreen() {
     },
     [deckFx],
   );
-  const deckStyle = {
-    opacity: deckFx.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
-    transform: [{ translateX: deckFx.interpolate({ inputRange: [-1, 0, 1], outputRange: [-DECK_SHIFT, 0, DECK_SHIFT] }) }],
-  };
+  // Animated styles are built once: a new interpolation on every render makes the native driver tear down
+  // and rebuild its nodes on the UI thread, which cost a 30 ms frame each time a card crossed the middle.
+  const deckStyle = useMemo(
+    () => ({
+      opacity: deckFx.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
+      transform: [{ translateX: deckFx.interpolate({ inputRange: [-1, 0, 1], outputRange: [-DECK_SHIFT, 0, DECK_SHIFT] }) }],
+    }),
+    [deckFx],
+  );
   useEffect(() => {
     // Stay on the same vehicle if it is still on the deck, else on the card now at its place. The list is
     // moved there too: resetting only the position left the list where it was (on the Add vehicle tile,
@@ -201,6 +206,22 @@ export default function GarageScreen() {
 
   const addVehicle = useCallback(() => router.push("/vehicle/new"), [router]);
 
+  // The dots follow the finger. Dot k is lit at k × interval; when looping, dot 0 also as the round wraps
+  // back to it. Built once per deck (see deckStyle); only under reduce motion do they follow the card in view.
+  const litDot = reduceMotion ? index : -1;
+  const dotStyles = useMemo(() => {
+    const source = (round ?? scrollX) as Animated.Value;
+    return Array.from({ length: n }, (_, k) => {
+      if (reduceMotion) return { opacity: k === litDot ? 1 : 0.3 };
+      const at = k * interval;
+      const wraps = !!round && k === 0;
+      const inputRange = wraps ? [0, interval, (n - 1) * interval, n * interval] : [at - interval, at, at + interval];
+      const lit = wraps ? [1, 0, 0, 1] : [0, 1, 0];
+      const lerp = (outputRange: number[]) => source.interpolate({ inputRange, outputRange, extrapolate: "clamp" });
+      return { opacity: lerp(lit.map((v) => 0.3 + 0.7 * v)), transform: [{ scale: lerp(lit.map((v) => 1 + 0.35 * v)) }] };
+    });
+  }, [round, scrollX, n, interval, reduceMotion, litDot]);
+
   // First load (from the phone's own database, so short): a card-shaped placeholder, not a blank.
   if (isLoading) {
     return (
@@ -228,22 +249,6 @@ export default function GarageScreen() {
     );
   }
 
-
-  const dot = (k: number) => {
-    if (reduceMotion) return { opacity: k === index ? 1 : 0.3 };
-    // The dots follow the finger. Dot k is lit at k × interval; when looping, dot 0 also as the
-    // round wraps back to it.
-    const source: Animated.AnimatedInterpolation<number> | Animated.Value = round ?? scrollX;
-    const lerp = (outputRange: number[]) => (source as Animated.Value).interpolate({ inputRange, outputRange, extrapolate: "clamp" });
-    const at = k * interval;
-    const wraps = !!round && k === 0;
-    const inputRange = wraps ? [0, interval, (n - 1) * interval, n * interval] : [at - interval, at, at + interval];
-    const lit = wraps ? [1, 0, 0, 1] : [0, 1, 0];
-    return {
-      opacity: lerp(lit.map((v) => 0.3 + 0.7 * v)),
-      transform: [{ scale: lerp(lit.map((v) => 1 + 0.35 * v)) }],
-    };
-  };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -325,7 +330,7 @@ export default function GarageScreen() {
         {several && (
           <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {deck.map((v, k) => (
-              <Animated.View key={v.id} style={[styles.dot, { backgroundColor: colors.text }, dot(k)]} />
+              <Animated.View key={v.id} style={[styles.dot, { backgroundColor: colors.text }, dotStyles[k]]} />
             ))}
           </View>
         )}
