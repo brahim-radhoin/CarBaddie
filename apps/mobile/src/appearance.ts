@@ -11,16 +11,19 @@ import {
   isAccentId,
   isOutlineColour,
   isThemeMode,
+  parseDeckFigures,
+  serializeDeckFigures,
   type AccentId,
+  type DeckFigureId,
   type OutlineColour,
   type ThemeMode,
 } from "@carbaddie/core";
 import { getRepository } from "@/src/db/schema";
 
-type State = { mode: ThemeMode; accent: AccentId; outline: OutlineColour; loopDeck: boolean };
+type State = { mode: ThemeMode; accent: AccentId; outline: OutlineColour; loopDeck: boolean; deckFigures: DeckFigureId[] };
 
 // The deck loops unless the user turned it off ("0"); "1" from builds where looping was opt-in still reads as on.
-let state: State = { mode: "system", accent: DEFAULT_ACCENT, outline: "neutral", loopDeck: true };
+let state: State = { mode: "system", accent: DEFAULT_ACCENT, outline: "neutral", loopDeck: true, deckFigures: parseDeckFigures(null) };
 const listeners = new Set<() => void>();
 
 function commit(next: State) {
@@ -41,17 +44,19 @@ function applyNative(mode: ThemeMode) {
 export async function loadAppearance(): Promise<void> {
   try {
     const repo = await getRepository();
-    const [mode, accent, outline, loopDeck] = await Promise.all([
+    const [mode, accent, outline, loopDeck, deckFigures] = await Promise.all([
       repo.getSetting(APPEARANCE_SETTING_KEYS.mode),
       repo.getSetting(APPEARANCE_SETTING_KEYS.accent),
       repo.getSetting(APPEARANCE_SETTING_KEYS.outline),
       repo.getSetting(APPEARANCE_SETTING_KEYS.loopDeck),
+      repo.getSetting(APPEARANCE_SETTING_KEYS.deckFigures),
     ]);
     const next: State = {
       mode: isThemeMode(mode) ? mode : "system",
       accent: isAccentId(accent) ? accent : DEFAULT_ACCENT,
       outline: isOutlineColour(outline) ? outline : "neutral",
       loopDeck: loopDeck !== "0",
+      deckFigures: parseDeckFigures(deckFigures),
     };
     applyNative(next.mode);
     commit(next);
@@ -89,6 +94,19 @@ export function setOutline(outline: OutlineColour) {
 export function setLoopDeck(loopDeck: boolean) {
   commit({ ...state, loopDeck });
   void save(APPEARANCE_SETTING_KEYS.loopDeck, "0", loopDeck);
+}
+
+/** The figures under the outline on the deck cards (up to three, in this order). */
+export function setDeckFigures(deckFigures: DeckFigureId[]) {
+  commit({ ...state, deckFigures });
+  void (async () => {
+    try {
+      const repo = await getRepository();
+      await repo.setSetting(APPEARANCE_SETTING_KEYS.deckFigures, serializeDeckFigures(deckFigures));
+    } catch {
+      // The choice still applies for this session.
+    }
+  })();
 }
 
 export function useAppearance(): State {

@@ -75,7 +75,9 @@ function RootLayoutNav() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="vehicle/[id]/index"
-            options={{ title: "Vehicle" }}
+            // No slide or fade: the page is there at once (its data comes from the garage) and the outline
+            // flying from the card into the corner is the transition (components/Garage.tsx MiniOutline).
+            options={{ title: "Vehicle", animation: "none" }}
           />
           <Stack.Screen
             name="vehicle/[id]/add-log"

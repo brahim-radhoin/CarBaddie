@@ -2,11 +2,12 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Toggle } from "@/components/Toggle";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { haptic } from "@/src/haptics";
-import { ACCENTS, accentColor, type OutlineColour, type ThemeMode } from "@carbaddie/core";
+import { ACCENTS, DECK_FIGURES, MAX_DECK_FIGURES, accentColor, toggleDeckFigure, type OutlineColour, type ThemeMode } from "@carbaddie/core";
+import { Tap } from "@/components/Tap";
 import { Text } from "@/components/Themed";
 import { Icon } from "@/components/Controls";
 import { TOUCH, useTheme, TEXT } from "@/src/theme";
-import { setAccent, setLoopDeck, setMode, setOutline, useAppearance } from "@/src/appearance";
+import { setAccent, setDeckFigures, setLoopDeck, setMode, setOutline, useAppearance } from "@/src/appearance";
 
 const MODES: { value: ThemeMode; label: string }[] = [
   { value: "light", label: "Light" },
@@ -27,7 +28,7 @@ function Segments<T extends string>({ label, options, value, onChange }: { label
 /** Mode, accent and outline colour (the same choices as the desktop Appearance settings), and the deck loop. */
 export function AppearanceCard() {
   const { colors, dark } = useTheme();
-  const { mode, accent, outline, loopDeck } = useAppearance();
+  const { mode, accent, outline, loopDeck, deckFigures } = useAppearance();
   const scheme = dark ? "dark" : "light";
   const accentLabel = ACCENTS.find((a) => a.id === accent)?.label.toLowerCase();
 
@@ -85,6 +86,38 @@ export function AppearanceCard() {
           accessibilityLabel="Loop the garage deck"
         />
       </View>
+
+      <View style={[styles.divider, { borderTopColor: colors.border }]} />
+
+      {/* What fills the space under the outline on each deck card */}
+      <Text style={[styles.label, { color: colors.text }]}>Figures on the deck</Text>
+      <Text style={[styles.desc, { color: colors.textSecondary }]}>
+        Pick up to {MAX_DECK_FIGURES}; they show under the outline in the order you pick them
+      </Text>
+      <View style={styles.figureChips} accessibilityRole="none">
+        {DECK_FIGURES.map((f) => {
+          const at = deckFigures.indexOf(f.id);
+          const on = at >= 0;
+          return (
+            <Tap
+              key={f.id}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={on ? `${f.label}, shown ${at + 1} of ${deckFigures.length}` : f.label}
+              onPress={() => {
+                haptic.selection();
+                setDeckFigures(toggleDeckFigure(deckFigures, f.id));
+              }}
+              style={styles.figureTarget}
+            >
+              <View style={[styles.figureChip, on ? { backgroundColor: colors.raised, borderColor: colors.accent } : { borderColor: colors.border }]}>
+                {on && <Text style={[styles.figureOrder, { color: colors.accent }]}>{at + 1}</Text>}
+                <Text style={[styles.figureChipText, { color: on ? colors.text : colors.textSecondary }]}>{f.label}</Text>
+              </View>
+            </Tap>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -97,6 +130,11 @@ const styles = StyleSheet.create({
   segment: { flex: 1, minHeight: 44, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   segmentText: { ...TEXT.button },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, marginVertical: 16 },
+  figureChips: { flexDirection: "row", flexWrap: "wrap", columnGap: 8 },
+  figureTarget: { minHeight: 48, justifyContent: "center" },
+  figureChip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  figureOrder: { ...TEXT.label },
+  figureChipText: { ...TEXT.caption, fontWeight: "500" },
   swatches: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   switchRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: TOUCH },
   flex: { flex: 1 },

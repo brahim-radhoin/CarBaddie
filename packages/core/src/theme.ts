@@ -93,6 +93,7 @@ export const APPEARANCE_SETTING_KEYS = {
   accent: "appearance.accent",
   outline: "appearance.outline",
   loopDeck: "appearance.loop_deck",
+  deckFigures: "appearance.deck_figures",
 } as const;
 
 /** The vehicle outline's stroke: the text colour, or the accent. Status marks keep their own colours. */

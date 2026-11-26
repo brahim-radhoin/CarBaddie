@@ -5,7 +5,7 @@ import { Text } from "@/components/Themed";
 import { Tap } from "@/components/Tap";
 import { TOUCH, useTheme, TEXT } from "@/src/theme";
 
-type IconName = "close" | "check" | "add" | "warning" | "chevron" | "chevronLeft" | "chevronDown" | "calendar" | "search" | "up" | "down" | "arrange" | "chart";
+type IconName = "close" | "check" | "add" | "warning" | "chevron" | "chevronLeft" | "chevronDown" | "calendar" | "search" | "up" | "down" | "arrange" | "chart" | "forward";
 
 const SYMBOLS = {
   close: { ios: "xmark", android: "close", web: "close" },
@@ -21,6 +21,7 @@ const SYMBOLS = {
   down: { ios: "arrow.down", android: "arrow_downward", web: "arrow_downward" },
   arrange: { ios: "arrow.up.arrow.down", android: "swap_vert", web: "swap_vert" },
   chart: { ios: "chart.bar", android: "bar_chart", web: "bar_chart" },
+  forward: { ios: "arrow.right", android: "arrow_forward", web: "arrow_forward" },
 } as const;
 
 /**
@@ -30,6 +31,7 @@ const SYMBOLS = {
 const PATHS: Partial<Record<IconName, string>> = {
   chevron: "M9 6l6 6-6 6",
   chevronDown: "M6 9l6 6 6-6",
+  forward: "M5 12h14M13 6l6 6-6 6",
 };
 
 /** One icon set at one size, taking its colour from the text role it sits in. */

@@ -167,6 +167,19 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   `setOldFuelPrice`; cleared is an empty value), since every type without its own still starts from it.
 - Garages and fuel stations: type a new one or pick one used before (`PlaceField` on both apps, chips from core
   `getPlaces` + `matchPlaces`, most used first).
+- Deck card (mobile `GarageCard`, memoised): name and star; the outline (parts tappable); one status line; up to
+  three figures chosen per device in Settings → Appearance → "Figures on the deck" (core `deck-figures.ts`:
+  Odometer, Next service, Spent, Last service, Consumption, Fuel, Pace; default the first three; app_settings
+  `appearance.deck_figures`, "" = none); then three categories Due / Parts / Visits (`SegmentedTabs`), one open
+  at a time, every row with a chevron because every row opens something; a footer with a round arrow (bottom
+  right) that opens the vehicle. The vehicle page shows the outline small beside the name (`MiniOutline`):
+  opened from the card, it starts at the card outline's measured spot and size (`src/outlineFlight.ts`), fully
+  opaque, and glides into the corner on the smooth spring; the page itself has no push animation and its data
+  comes from the garage's list at once (`useVehicle` initialData), so there is no empty frame. Tapping it opens
+  it large (`OutlineSheet`), parts tappable. The deck always keeps the dots row, so the card's height doesn't
+  change when a second vehicle is starred.
+  Looping: the deck three times over, every copy built once, moved back to the middle copy after each swipe
+  settles (`recenter`); cells are memoised (`DeckCell`) so a swipe redraws no card.
 - Garage deck (mobile home): the starred vehicles (`is_favorite` true, and only those) are big swipeable cards, the
   rest sit behind one row above them, Add visit is a bar at the bottom for the card in view. A star (`StarButton`,
   both apps; `useSetFavorite` updates the list before the write) stars or unstars from the deck card, the other

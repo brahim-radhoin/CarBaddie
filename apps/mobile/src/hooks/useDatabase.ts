@@ -164,10 +164,15 @@ export function useVehicles() {
 
 export function useVehicle(vehicleId?: string) {
   const id = vehicleId || undefined;
+  const qc = useQueryClient();
   return useQuery<VehicleRead | null>({
     queryKey: queryKeys.vehicles.one(id!),
     queryFn: () => repo.getVehicleById(id!),
     enabled: !!id,
+    // The garage already holds this vehicle (the same record): show it at once instead of a loading frame
+    // between the deck and the vehicle page; the page's own read refreshes it right after.
+    initialData: () => qc.getQueryData<VehicleRead[]>(queryKeys.vehicles.all())?.find((v) => v.id === id),
+    initialDataUpdatedAt: () => qc.getQueryState(queryKeys.vehicles.all())?.dataUpdatedAt,
   });
 }
 

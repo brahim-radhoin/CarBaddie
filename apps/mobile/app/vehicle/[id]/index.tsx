@@ -10,6 +10,7 @@ import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { YearInReview } from "@/components/YearInReview";
 import { RollingNumber } from "@/components/RollingNumber";
 import { FilterChips } from "@/components/FilterChips";
+import { MiniOutline, OutlineSheet, ServicesSheet, type SheetTarget } from "@/components/Garage";
 import { MonthByMonth, PaceAndForecast, WhereMoneyGoes } from "@/components/Insights";
 import { formatISO } from "@/src/dates";
 import {
@@ -63,6 +64,9 @@ export default function VehicleDetailScreen() {
 
   const [activeTab, setActiveTab] = useState<"overview" | "activity" | "costs">("overview");
   const [filter, setFilter] = useState<OverviewFilter>("done");
+  // The small outline in the header opens the big one; a part tapped there opens its services.
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [partSheet, setPartSheet] = useState<SheetTarget | null>(null);
   const [sort, setSort] = useState<OverviewSort>("due");
   const [search, setSearch] = useState("");
   const [newestFirst, setNewestFirst] = useState(true);
@@ -172,8 +176,9 @@ export default function VehicleDetailScreen() {
       refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textMuted} colors={[colors.accent]} progressBackgroundColor={colors.card} />}
     >
       {/* Spec header: identity, then the three numbers, then due state */}
-      <View style={[styles.header, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={[styles.header, { backgroundColor: colors.card, borderColor: colors.border, zIndex: 10 }]}>
         <View style={styles.headerTitleRow}>
+          <MiniOutline vehicle={vehicle} onPress={() => setOutlineOpen(true)} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.headerMake, { color: colors.textMuted }]}>{vehicle.make}</Text>
             <Text style={[styles.headerModel, { color: colors.text }]} accessibilityRole="header">{vehicle.model}</Text>
@@ -452,6 +457,17 @@ export default function VehicleDetailScreen() {
 
       </Animated.View>
 
+      <OutlineSheet
+        vehicle={vehicle}
+        visible={outlineOpen}
+        onClose={() => setOutlineOpen(false)}
+        onZone={(zone) => {
+          setOutlineOpen(false);
+          setTimeout(() => setPartSheet({ vehicle, zone }), 250);
+        }}
+      />
+      <ServicesSheet target={partSheet} onClose={() => setPartSheet(null)} />
+
       {/* Danger Zone */}
       <Tap accessibilityRole="button" style={styles.deleteBtn} onPress={handleDelete} activeOpacity={0.8}>
         <Text style={styles.deleteBtnText}>Delete vehicle</Text>
@@ -464,7 +480,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 16, paddingBottom: 50 },
   header: { borderRadius: 16, borderWidth: 1, padding: 18, marginBottom: 14 },
-  headerTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
+  headerTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
   headerMake: { ...TEXT.label },
   headerModel: { ...TEXT.title, marginTop: 2 },
   specSubRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },

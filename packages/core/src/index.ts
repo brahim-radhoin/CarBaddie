@@ -189,3 +189,5 @@ export type {
   GarageSummary,
   GarageDue,
 } from "./insights";
+export { DECK_FIGURES, DEFAULT_DECK_FIGURES, MAX_DECK_FIGURES, isDeckFigureId, parseDeckFigures, serializeDeckFigures, toggleDeckFigure } from "./vehicles/deck-figures";
+export type { DeckFigureId } from "./vehicles/deck-figures";

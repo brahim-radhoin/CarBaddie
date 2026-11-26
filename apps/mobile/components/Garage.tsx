@@ -1,13 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
-import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
+import Animated, { FadeIn, LayoutAnimationConfig, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from "react-native-reanimated";
+import { setOutlineOrigin, takeOutlineOrigin } from "@/src/outlineFlight";
+import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT, appleSpring } from "@/src/motion";
 import { Tap } from "@/components/Tap";
 import { StarButton } from "@/components/StarButton";
+import { SegmentedTabs } from "@/components/SegmentedTabs";
+import { useAppearance } from "@/src/appearance";
 import { useRouter } from "expo-router";
 import {
   BODY_TYPES,
+  DECK_FIGURES,
   SILHOUETTES,
+  computeFuelStats,
+  daysBetweenISO,
+  drivingPace,
+  formatDaysAgo,
+  todayISO,
+  type DeckFigureId,
+  type UpcomingMaintenanceItemData,
   STATUS_LABEL,
   ZONE_LABEL,
   drawableBodyType,
@@ -51,8 +62,15 @@ export function useGarageData(vehicle: VehicleRead) {
 
 export type SheetTarget = { vehicle: VehicleRead; zone: ZoneId | "due" | "parts" };
 
-/** A vehicle's big card: outline, odometer, what is due, and the way to log it. */
-export function GarageCard({
+type Section = "due" | "parts" | "visits";
+
+/**
+ * A vehicle's big card on the deck. From the top: its name and star; the outline (its parts can be tapped);
+ * one status line; the figures chosen in Settings, Appearance; then three categories (Due, Parts, Visits),
+ * one open at a time, whose rows all show a chevron because they all open something. The round arrow at the
+ * bottom right opens the vehicle. Memoised: a swipe must not redraw the cards around it.
+ */
+export const GarageCard = memo(function GarageCard({
   vehicle, width, height, onSheet, beforeUnstar,
 }: {
   vehicle: VehicleRead;
@@ -65,33 +83,39 @@ export function GarageCard({
   const { colors } = useTheme();
   const router = useRouter();
   const units = useUnits();
+  const { deckFigures } = useAppearance();
   const { bodyType, art, items, groups, due } = useGarageData(vehicle);
   const { data: visits = [] } = useVisitsForVehicle(vehicle.id);
   const upNext = items.filter((i) => i.status === "OK" && i.message.startsWith("Next due"));
   const label = BODY_TYPES.find((t) => t.id === bodyType)?.label ?? "Vehicle";
-  const odometer = vehicle.current_mileage != null ? units.toDisplay(vehicle.current_mileage).toLocaleString() : "—";
-  const open = () => router.push(`/vehicle/${vehicle.id}`);
-  const wholeStatus = zoneStatus(groups.whole);
+  const name = `${vehicle.make} ${vehicle.model}`;
+  const outlineRef = useRef<ComponentRef<typeof View>>(null);
+  // Remember where the outline is, so the vehicle page can fly it from here into its corner.
+  const open = () => {
+    const go = () => router.push(`/vehicle/${vehicle.id}`);
+    const node = outlineRef.current;
+    if (!node) return go();
+    node.measureInWindow((x, y, width, height) => {
+      if (width > 0) setOutlineOrigin(vehicle.id, { x, y, width, height });
+      go();
+    });
+  };
+  const [section, setSection] = useState<Section>("due");
   const zoneOfService = (serviceTypeId: string): ZoneId => (Object.keys(groups) as ZoneId[]).find((z) => groups[z].some((s) => s.serviceTypeId === serviceTypeId)) ?? "other";
+  const parts = ([...Object.keys(art.zones), "whole", "other"] as ZoneId[]).filter((z) => (groups[z]?.length ?? 0) > 0);
 
   return (
     <View style={[styles.card, { width, height, backgroundColor: colors.card, borderColor: colors.border }]}>
       <ScrollView overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={styles.cardBody} nestedScrollEnabled>
         <View style={styles.headRow}>
-        <Tap scale={0.97} accessibilityRole="button" accessibilityLabel={`${vehicle.make} ${vehicle.model}, open`} onPress={open} style={[styles.head, styles.flex]}>
           <View style={styles.flex}>
-            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{vehicle.make} {vehicle.model}</Text>
+            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1} accessibilityRole="header">{name}</Text>
             <Text style={[styles.sub, { color: colors.textMuted }]} numberOfLines={1}>{[vehicle.year, label].filter(Boolean).join(" · ")}</Text>
           </View>
-          <View style={styles.odo}>
-            <Text style={[styles.odoValue, figures, { color: colors.text }]}>{odometer}</Text>
-            <Text style={[styles.sub, { color: colors.textMuted }]}>{units.unit}</Text>
-          </View>
-        </Tap>
           <StarButton vehicle={vehicle} beforeUnstar={beforeUnstar} />
         </View>
 
-        <View style={styles.outline}>
+        <View style={styles.outline} ref={outlineRef} collapsable={false}>
           <VehicleOutline bodyType={bodyType} zones={groups} onZone={(zone) => onSheet({ vehicle, zone })} />
         </View>
 
@@ -100,77 +124,253 @@ export function GarageCard({
           <Text style={[styles.summaryText, { color: colors.textSecondary }]}>{summariseStatuses(items)}</Text>
         </View>
 
-        {due.slice(0, 3).map((item) => (
-          <Tap scale={0.97}
-            key={item.serviceTypeId}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.serviceTypeName}, ${STATUS_LABEL[item.status]}, ${item.message}`}
-            onPress={() => onSheet({ vehicle, zone: zoneOfService(item.serviceTypeId) })}
-            style={styles.row}
-          >
-            <StatusDot status={item.status === "Overdue" ? "overdue" : "soon"} />
-            <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>{item.serviceTypeName}</Text>
-            <Text style={[styles.rowMsg, { color: colors.textSecondary }]} numberOfLines={1}>{item.message}</Text>
-          </Tap>
-        ))}
-        {due.length < 3 && upNext.length > 0 && (
-          <>
-            <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>Coming up</Text>
-            {upNext.slice(0, 3 - due.length).map((item) => (
-              <View key={item.serviceTypeId} style={styles.row} accessible accessibilityLabel={`${item.serviceTypeName}, ${item.message}`}>
-                <StatusDot status="ok" />
-                <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>{item.serviceTypeName}</Text>
-                <Text style={[styles.rowMsg, { color: colors.textSecondary }]} numberOfLines={1}>{item.message.replace(/^Next due /, "")}</Text>
-              </View>
+        {deckFigures.length > 0 && <DeckFigures vehicle={vehicle} figures={deckFigures} due={due} upNext={upNext} />}
+
+        <SegmentedTabs
+          options={[["due", due.length ? `Due ${due.length}` : "Due"], ["parts", "Parts"], ["visits", "Visits"]] as const}
+          value={section}
+          onChange={setSection}
+          label={`${name}: what to show`}
+          style={styles.sections}
+        />
+
+        {section === "due" && (
+          <Animated.View entering={FadeIn.duration(160)}>
+            {due.slice(0, 4).map((item) => (
+              <CardRow
+                key={item.serviceTypeId}
+                dot={item.status === "Overdue" ? "overdue" : "soon"}
+                title={item.serviceTypeName}
+                detail={item.message}
+                onPress={() => onSheet({ vehicle, zone: zoneOfService(item.serviceTypeId) })}
+              />
             ))}
-          </>
-        )}
-        {due.length > 3 && (
-          <Tap scale={0.97} accessibilityRole="button" onPress={() => onSheet({ vehicle, zone: "due" })} style={styles.more}>
-            <Text style={[styles.moreText, { color: colors.accent }]}>All {due.length} due</Text>
-          </Tap>
+            {due.length > 4 && <CardRow title={`All ${due.length} due`} onPress={() => onSheet({ vehicle, zone: "due" })} />}
+            {due.length === 0 && upNext.length > 0 && (
+              <>
+                <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>Nothing due. Coming up</Text>
+                {upNext.slice(0, 3).map((item) => (
+                  <CardRow
+                    key={item.serviceTypeId}
+                    dot="ok"
+                    title={item.serviceTypeName}
+                    detail={item.message.replace(/^Next due /, "")}
+                    onPress={() => onSheet({ vehicle, zone: zoneOfService(item.serviceTypeId) })}
+                  />
+                ))}
+              </>
+            )}
+            {due.length === 0 && upNext.length === 0 && (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>
+                {visits.length === 0 ? "Log a visit and Car Buddy works out what is due and when" : "Nothing due"}
+              </Text>
+            )}
+          </Animated.View>
         )}
 
-        <View style={styles.chips}>
-          <Chip label="Parts" onPress={() => onSheet({ vehicle, zone: "parts" })} />
-          {groups.whole.length > 0 && <Chip label={`Whole vehicle · ${wholeStatus === "overdue" ? "overdue" : wholeStatus === "soon" ? "due soon" : "on track"}`} onPress={() => onSheet({ vehicle, zone: "whole" })} />}
-          {groups.other.length > 0 && <Chip label={`Other · ${groups.other.length}`} onPress={() => onSheet({ vehicle, zone: "other" })} />}
-        </View>
-        {visits.length === 0 && due.length === 0 && upNext.length === 0 && (
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>Log a visit and Car Buddy works out what is due and when.</Text>
+        {section === "parts" && (
+          <Animated.View entering={FadeIn.duration(160)}>
+            {parts.length === 0 ? (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>No service types here yet</Text>
+            ) : (
+              parts.map((z) => (
+                <CardRow
+                  key={z}
+                  dot={zoneStatus(groups[z])}
+                  title={(art.labels as Record<string, string>)[z] ?? ZONE_LABEL[z]}
+                  detail={`${groups[z].length} ${groups[z].length === 1 ? "service type" : "service types"}`}
+                  onPress={() => onSheet({ vehicle, zone: z })}
+                />
+              ))
+            )}
+          </Animated.View>
         )}
-        {visits.length > 0 && (
-          <>
-            <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>Recent visits</Text>
-            {visits.slice(0, 2).map((visit) => (
-              <Tap scale={0.97}
-                key={visit.id}
-                accessibilityRole="button"
-                onPress={() => router.push(visit.standalone ? `/vehicle/${vehicle.id}/edit-log/${visit.id}` : `/vehicle/${vehicle.id}/edit-visit/${visit.id}`)}
-                style={styles.row}
-              >
-                <Text style={[styles.visitDate, figures, { color: colors.textMuted }]}>{formatISO(visit.date)}</Text>
-                <Text style={[styles.rowName, styles.flex, { color: colors.text }]} numberOfLines={1}>{visit.items.map((i) => i.service_type?.name ?? "Service").join(" + ") || "Service"}</Text>
-                <Text style={[styles.rowMsg, figures, { color: colors.textSecondary }]}>{units.money(visit.total_cost_cents)}</Text>
-              </Tap>
-            ))}
-          </>
+
+        {section === "visits" && (
+          <Animated.View entering={FadeIn.duration(160)}>
+            {visits.length === 0 ? (
+              <Text style={[styles.hint, { color: colors.textSecondary }]}>No visits yet</Text>
+            ) : (
+              visits.slice(0, 3).map((visit) => (
+                <CardRow
+                  key={visit.id}
+                  title={visit.items.map((i) => i.service_type?.name ?? "Service").join(" + ") || "Service"}
+                  detail={`${formatISO(visit.date)} · ${units.money(visit.total_cost_cents)}`}
+                  onPress={() => router.push(visit.standalone ? `/vehicle/${vehicle.id}/edit-log/${visit.id}` : `/vehicle/${vehicle.id}/edit-visit/${visit.id}`)}
+                />
+              ))
+            )}
+          </Animated.View>
         )}
       </ScrollView>
+
+      {/* The way into the vehicle: always in the same corner, and it looks like a button. In a footer of its
+          own, outside the scrolling part, so it never covers a row. */}
+      <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
+        <Tap accessibilityRole="button" accessibilityLabel={`Open ${name}`} onPress={open} style={[styles.openButton, { backgroundColor: colors.primary }]}>
+          <Icon name="forward" color={colors.onPrimary} size={22} />
+        </Tap>
+      </View>
+    </View>
+  );
+});
+
+/** A row in a card category: what it is, what it means, and a chevron because it opens something. */
+function CardRow({ title, detail, dot, onPress }: { title: string; detail?: string; dot?: "overdue" | "soon" | "ok" | "none"; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Tap scale={0.97} accessibilityRole="button" accessibilityLabel={detail ? `${title}, ${detail}` : title} onPress={onPress} style={styles.cardRow}>
+      {dot && <StatusDot status={dot} />}
+      <View style={styles.flex}>
+        <Text style={[styles.cardRowTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+        {detail ? <Text style={[styles.cardRowDetail, { color: colors.textSecondary }]} numberOfLines={1}>{detail}</Text> : null}
+      </View>
+      <Icon name="chevron" color={colors.textMuted} size={18} />
+    </Tap>
+  );
+}
+
+/** The chosen figures, side by side: label above, value, then what the value is in. */
+function DeckFigures({
+  vehicle, figures: ids, due, upNext,
+}: {
+  vehicle: VehicleRead;
+  figures: readonly DeckFigureId[];
+  due: readonly UpcomingMaintenanceItemData[];
+  upNext: readonly UpcomingMaintenanceItemData[];
+}) {
+  const { colors } = useTheme();
+  const units = useUnits();
+  const tiles = useMemo(() => {
+    const today = todayISO();
+    const year = today.slice(0, 4);
+    const tile = (id: DeckFigureId): { label: string; value: string; caption: string } => {
+      const label = DECK_FIGURES.find((f) => f.id === id)!.short;
+      switch (id) {
+        case "odometer":
+          return { label, value: vehicle.current_mileage != null ? units.toDisplay(vehicle.current_mileage).toLocaleString() : "-", caption: units.unit };
+        case "next_service": {
+          const next = due[0] ?? upNext[0];
+          if (!next) return { label, value: "-", caption: "Nothing due" };
+          const when = next.status === "Overdue" ? "Now" : next.message.replace(/^(Next due|Due) in /, "In ").replace(/ or in .*$/, "");
+          return { label, value: when, caption: next.serviceTypeName };
+        }
+        case "spent_year": {
+          const cents = vehicle.maintenance_logs.filter((l) => l.date.startsWith(year)).reduce((s, l) => s + l.cost_cents, 0);
+          return { label, value: units.amount(cents), caption: `${units.currencySymbol} this year` };
+        }
+        case "last_service": {
+          const last = vehicle.maintenance_logs.reduce<string | null>((m, l) => (!m || l.date > m ? l.date : m), null);
+          const days = last ? daysBetweenISO(last, today) : null;
+          return { label, value: days != null ? formatDaysAgo(days) : "-", caption: last ? formatISO(last) : "No services yet" };
+        }
+        case "consumption": {
+          const avg = computeFuelStats(vehicle.fuel_entries).average_l_per_100km;
+          return avg != null
+            ? { label, value: units.consumptionValue(avg).toLocaleString(undefined, { maximumFractionDigits: 1 }), caption: units.consumptionLabel }
+            : { label, value: "-", caption: "Needs two full tanks" };
+        }
+        case "fuel_year": {
+          const cents = vehicle.fuel_entries.filter((f) => f.date.startsWith(year)).reduce((s, f) => s + f.cost_cents, 0);
+          return { label, value: units.amount(cents), caption: `${units.currencySymbol} this year` };
+        }
+        case "pace": {
+          const pace = drivingPace(vehicle, today);
+          return pace
+            ? { label, value: units.toDisplay(Math.round(pace.km_per_month)).toLocaleString(), caption: `${units.unit} a month` }
+            : { label, value: "-", caption: "Not enough readings" };
+        }
+      }
+    };
+    return ids.map((id) => ({ id, ...tile(id) }));
+  }, [ids, vehicle, due, upNext, units]);
+  return (
+    <View style={styles.figures}>
+      {tiles.map((t) => (
+        <View key={t.id} style={[styles.figure, { backgroundColor: colors.raised }]} accessible accessibilityLabel={`${t.label}, ${t.value} ${t.caption}`}>
+          <Text style={[styles.figureLabel, { color: colors.textMuted }]} numberOfLines={1}>{t.label}</Text>
+          <Text style={[styles.figureValue, figures, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.value}</Text>
+          <Text style={[styles.figureCaption, { color: colors.textSecondary }]} numberOfLines={1}>{t.caption}</Text>
+        </View>
+      ))}
     </View>
   );
 }
 
-function Chip({ label, onPress }: { label: string; onPress: () => void }) {
+/**
+ * The vehicle's outline, small, in the corner of its page. It arrives shrinking from the size it had on the
+ * deck card, so the drawing reads as the same one getting out of the way; tapping it opens the big one.
+ */
+export function MiniOutline({ vehicle, onPress }: { vehicle: VehicleRead; onPress: () => void }) {
   const { colors } = useTheme();
+  const reduce = useReducedMotion();
+  const { bodyType, groups } = useGarageData(vehicle);
+  // Where the outline was on the card, if the page was opened from there (taken once).
+  const [origin] = useState(() => takeOutlineOrigin(vehicle.id));
+  const flies = !!origin && !reduce;
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const sc = useSharedValue(1);
+  // The tile behind the small outline appears as it lands, so in flight it is the card's drawing alone.
+  const tile = useSharedValue(flies ? 0 : 1);
+  // Hidden only until its own spot is measured (one frame), then shown at the card's spot, fully opaque.
+  const [placed, setPlaced] = useState(!flies);
+  // Once: layout can be reported more than once, and a second start would restart the flight.
+  const started = useRef(false);
+  const fly = () => {
+    if (started.current || !origin || !flies) return;
+    started.current = true;
+    box.current?.measureInWindow((x, y, w, h) => {
+      const drawn = w - MINI_PAD * 2; // the drawing's width inside the tile
+      if (drawn <= 0) return setPlaced(true);
+      tx.value = origin.x + origin.width / 2 - (x + w / 2);
+      ty.value = origin.y + origin.height / 2 - (y + h / 2);
+      sc.value = origin.width / drawn;
+      setPlaced(true);
+      tx.value = withSpring(0, FLIGHT);
+      ty.value = withSpring(0, FLIGHT);
+      sc.value = withSpring(1, FLIGHT);
+      tile.value = withDelay(280, withTiming(1, { duration: 200 }));
+    });
+  };
+  const flight = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: sc.value }] }));
+  const tileStyle = useAnimatedStyle(() => ({ opacity: tile.value }));
   return (
-    <Tap scale={0.97}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={[styles.chip, { backgroundColor: colors.raised, borderColor: colors.border }]}
-    >
-      <Text style={[styles.chipText, { color: colors.text }]}>{label}</Text>
-    </Tap>
+    <View style={[styles.mini, !placed && { opacity: 0 }]} ref={box} collapsable={false} onLayout={fly}>
+      <Animated.View style={flight}>
+        <Tap
+          accessibilityRole="button"
+          accessibilityLabel={`${vehicle.make} ${vehicle.model} outline, open`}
+          accessibilityHint="Shows the outline large, with its parts"
+          onPress={onPress}
+          style={styles.miniBox}
+        >
+          <Animated.View style={[StyleSheet.absoluteFill, styles.miniTile, { backgroundColor: colors.raised }, tileStyle]} />
+          <View pointerEvents="none">
+            <VehicleOutline bodyType={bodyType} zones={groups} />
+          </View>
+        </Tap>
+      </Animated.View>
+    </View>
+  );
+}
+
+const MINI_PAD = 6;
+/** The outline's flight into the corner: Apple's smooth spring, no bounce. */
+const FLIGHT = appleSpring(0.5);
+
+/** The outline large, as on the deck card: tap a part to see its services. */
+export function OutlineSheet({ vehicle, visible, onClose, onZone }: { vehicle: VehicleRead; visible: boolean; onClose: () => void; onZone: (zone: ZoneId) => void }) {
+  const { colors } = useTheme();
+  const { bodyType, groups, items } = useGarageData(vehicle);
+  return (
+    <Sheet visible={visible} title={`${vehicle.make} ${vehicle.model}`} subtitle="Tap a part to see its services" onClose={onClose}>
+      <VehicleOutline bodyType={bodyType} zones={groups} onZone={onZone} />
+      <View style={styles.summary}>
+        <Text style={[styles.summaryText, { color: colors.textSecondary }]}>{summariseStatuses(items)}</Text>
+      </View>
+    </Sheet>
   );
 }
 
@@ -360,7 +560,7 @@ function OtherStatus({ vehicle }: { vehicle: VehicleRead }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { borderRadius: 24, borderWidth: 1, overflow: "hidden" },
-  cardBody: { padding: 16, paddingBottom: 20 },
+  cardBody: { padding: 16, paddingBottom: 12 },
   headRow: { flexDirection: "row", alignItems: "flex-start", gap: 4 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12, minHeight: 48 },
   name: { ...TEXT.title },
@@ -380,9 +580,21 @@ const styles = StyleSheet.create({
   sectionLabel: { ...TEXT.label, marginTop: 12, marginBottom: 2 },
   more: { minHeight: 44, justifyContent: "center", paddingLeft: 18 },
   moreText: { ...TEXT.label },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
-  chip: { minHeight: 44, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, alignItems: "center", justifyContent: "center" },
-  chipText: { ...TEXT.label },
+  sections: { marginTop: 14, marginBottom: 4 },
+  // Above the rest of the page while it flies in from the card.
+  mini: { width: 96, minHeight: 48, zIndex: 10 },
+  miniBox: { paddingHorizontal: MINI_PAD, paddingVertical: 4 },
+  miniTile: { borderRadius: 12 },
+  cardRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56 },
+  cardRowTitle: { ...TEXT.body },
+  cardRowDetail: { ...TEXT.caption },
+  figures: { flexDirection: "row", gap: 8, marginTop: 12 },
+  figure: { flex: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },
+  figureLabel: { ...TEXT.label },
+  figureValue: { ...TEXT.heading, marginTop: 2 },
+  figureCaption: { ...TEXT.label },
+  cardFooter: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  openButton: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   empty: { borderRadius: 24, borderWidth: 1, padding: 20, margin: 16 },
   emptyTitle: { ...TEXT.title, marginTop: 12, textAlign: "center" },
   emptyBody: { ...TEXT.caption, marginTop: 6, textAlign: "center" },

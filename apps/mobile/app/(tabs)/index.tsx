@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { Tap } from "@/components/Tap";
@@ -21,7 +21,12 @@ const SIDE = 16;
  * A looping deck is the deck repeated this many times, opened in the middle: hundreds of swipes
  * either way before an end, with no jump to hide (and only the cards near the one in view exist).
  */
-const LOOP_ROUNDS = 400;
+// Looping: the deck three times over, opened on the middle copy, and quietly moved back to the middle copy
+// after every swipe (the cards are the same, so it doesn't show). 400 copies in a virtualized list built a
+// fresh card (queries, the due engine, the outline) on every swipe, which is what made looping lag.
+const LOOP_ROUNDS = 3;
+/** Height kept under the cards for the dots (shown with two cards or more). */
+const DOTS_ROW = 28;
 /** Unstarring the card in view: it slides a little left and fades (leave, accelerating), the change is saved,
  *  then the deck slides in from the right and fades up (arrive, decelerating). */
 const DECK_LEAVE = 180;
@@ -62,7 +67,8 @@ export default function GarageScreen() {
   const interval = cardWidth + GAP;
   // With several cards the one in view sits in the middle, its neighbours peeking in on both sides.
   const sidePad = several ? Math.round((width - cardWidth) / 2) : SIDE;
-  const cardHeight = Math.max(0, areaHeight - (several ? 28 : 12) - 8);
+  // The row for the dots is kept even with one card, so starring a second vehicle doesn't shrink the card.
+  const cardHeight = Math.max(0, areaHeight - DOTS_ROW - 8);
   const start = loop ? n * Math.floor(LOOP_ROUNDS / 2) : 0;
 
   // The card in view, as a position in the list (it repeats the deck when looping).
@@ -82,7 +88,21 @@ export default function GarageScreen() {
     const end = contentWidth.current - width;
     if (!loop && end > 0 && x >= end - 2) return;
     const target = Math.round(x / interval) * interval;
-    if (Math.abs(target - x) > 1) listRef.current?.scrollToOffset({ offset: target, animated: !reduceMotion });
+    if (Math.abs(target - x) > 1) {
+      listRef.current?.scrollToOffset({ offset: target, animated: !reduceMotion });
+      if (loop) setTimeout(() => recenter(target), reduceMotion ? 0 : 380);
+    } else if (loop) {
+      recenter(target);
+    }
+  };
+  // Back to the same card in the middle copy, without moving anything on screen.
+  const recenter = (x: number) => {
+    const p = Math.round(x / interval);
+    if (p >= n && p < 2 * n) return;
+    const q = (((p % n) + n) % n) + n;
+    positionRef.current = q;
+    scrollX.setValue(q * interval);
+    listRef.current?.scrollToOffset({ offset: q * interval, animated: false });
   };
 
   const index = loop ? ((position % n) + n) % n : Math.min(position, Math.max(0, n - 1));
@@ -179,6 +199,8 @@ export default function GarageScreen() {
   // The dots follow the scroll too: the deck's position within one round of it.
   const round = useMemo(() => (loop ? Animated.modulo(scrollX, n * interval) : null), [loop, scrollX, n, interval]);
 
+  const addVehicle = useCallback(() => router.push("/vehicle/new"), [router]);
+
   // First load (from the phone's own database, so short): a card-shaped placeholder, not a blank.
   if (isLoading) {
     return (
@@ -206,34 +228,6 @@ export default function GarageScreen() {
     );
   }
 
-  const renderCard = (item: DeckItem, i: number) => {
-    if (item.kind === "add") {
-      return (
-        <Tap
-          accessibilityRole="button"
-          accessibilityLabel="Add vehicle"
-          onPress={() => router.push("/vehicle/new")}
-          style={[styles.ghost, { width: Math.round(width * 0.4), height: cardHeight, borderColor: colors.border }]}
-        >
-          <Icon name="add" color={colors.textSecondary} size={24} />
-          <Text style={[styles.ghostText, { color: colors.textSecondary }]}>Add vehicle</Text>
-        </Tap>
-      );
-    }
-    // Each card's slot is exactly one interval wide (the card, then the space after it), so where the
-    // list thinks a card is and where it is drawn are the same: snapping and centring line up. (A flex
-    // `gap` is also added after the list's spacer for cards scrolled away, which shifted every card.)
-    const card = (
-      <View style={{ width: interval }}>
-        <GarageCard vehicle={item.vehicle} width={cardWidth} height={cardHeight} onSheet={setSheet} beforeUnstar={leaveDeck} />
-      </View>
-    );
-    if (!animate) return card;
-    const inputRange = [(i - 1) * interval, i * interval, (i + 1) * interval];
-    const scale = scrollX.interpolate({ inputRange, outputRange: [0.93, 1, 0.93], extrapolate: "clamp" });
-    const opacity = scrollX.interpolate({ inputRange, outputRange: [0.6, 1, 0.6], extrapolate: "clamp" });
-    return <Animated.View style={{ opacity, transform: [{ scale }] }}>{card}</Animated.View>;
-  };
 
   const dot = (k: number) => {
     if (reduceMotion) return { opacity: k === index ? 1 : 0.3 };
@@ -301,14 +295,30 @@ export default function GarageScreen() {
               ? {
                   getItemLayout: (_: unknown, i: number) => ({ length: interval, offset: interval * i, index: i }),
                   initialScrollIndex: opening,
-                  initialNumToRender: 3,
-                  maxToRenderPerBatch: 3,
-                  windowSize: 5,
+                  // Every copy built once and kept: no card is built mid-swipe.
+                  initialNumToRender: n * LOOP_ROUNDS,
+                  maxToRenderPerBatch: n * LOOP_ROUNDS,
+                  windowSize: 2 * LOOP_ROUNDS + 1,
+                  removeClippedSubviews: false,
                 }
               : {})}
             // The trailing space of the last slot replaces the right padding's first GAP.
             contentContainerStyle={{ paddingLeft: sidePad, paddingRight: Math.max(0, sidePad - GAP), paddingTop: 6 }}
-            renderItem={({ item, index: i }) => renderCard(item, i)}
+            renderItem={({ item, index: i }) => (
+              <DeckCell
+                item={item}
+                index={i}
+                interval={interval}
+                cardWidth={cardWidth}
+                cardHeight={cardHeight}
+                ghostWidth={Math.round(width * 0.4)}
+                animate={animate}
+                scrollX={scrollX}
+                onSheet={setSheet}
+                beforeUnstar={leaveDeck}
+                onAdd={addVehicle}
+              />
+            )}
           />
           </Animated.View>
         )}
@@ -335,6 +345,56 @@ export default function GarageScreen() {
     </View>
   );
 }
+
+/**
+ * One slot of the deck. Memoised with stable props, so a swipe (which changes the card in view, and so the
+ * screen) redraws none of the cards. Each slot is exactly one interval wide (the card, then the space after
+ * it), so where the list thinks a card is and where it is drawn are the same: snapping and centring line up.
+ */
+const DeckCell = memo(function DeckCell({
+  item, index, interval, cardWidth, cardHeight, ghostWidth, animate, scrollX, onSheet, beforeUnstar, onAdd,
+}: {
+  item: DeckItem;
+  index: number;
+  interval: number;
+  cardWidth: number;
+  cardHeight: number;
+  ghostWidth: number;
+  animate: boolean;
+  scrollX: Animated.Value;
+  onSheet: (t: SheetTarget | null) => void;
+  beforeUnstar: (commit: () => void) => void;
+  onAdd: () => void;
+}) {
+  const { colors } = useTheme();
+  const motion = useMemo(() => {
+    if (!animate) return null;
+    const inputRange = [(index - 1) * interval, index * interval, (index + 1) * interval];
+    return {
+      opacity: scrollX.interpolate({ inputRange, outputRange: [0.6, 1, 0.6], extrapolate: "clamp" }),
+      transform: [{ scale: scrollX.interpolate({ inputRange, outputRange: [0.93, 1, 0.93], extrapolate: "clamp" }) }],
+    };
+  }, [animate, index, interval, scrollX]);
+  if (item.kind === "add") {
+    return (
+      <Tap
+        accessibilityRole="button"
+        accessibilityLabel="Add vehicle"
+        onPress={onAdd}
+        style={[styles.ghost, { width: ghostWidth, height: cardHeight, borderColor: colors.border }]}
+      >
+        <Icon name="add" color={colors.textSecondary} size={24} />
+        <Text style={[styles.ghostText, { color: colors.textSecondary }]}>Add vehicle</Text>
+      </Tap>
+    );
+  }
+  const card = (
+    <View style={{ width: interval }}>
+      <GarageCard vehicle={item.vehicle} width={cardWidth} height={cardHeight} onSheet={onSheet} beforeUnstar={beforeUnstar} />
+    </View>
+  );
+  return motion ? <Animated.View style={motion}>{card}</Animated.View> : card;
+});
 
 const styles = StyleSheet.create({
   deckFx: { flex: 1 },
