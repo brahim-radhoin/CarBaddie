@@ -189,7 +189,7 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   rest between cards glides to the nearest one (`settle` in the garage screen). When the deck changes (a star,
   a sync) the vehicle in view stays in view, by id, and the list is scrolled there (else the card now at its
   place), so the Add visit bar always names the card shown. Starring plays the burst from the tap and saves
-  about 380 ms later (a starred row leaves the other vehicles list at once). Unstarring the card in view: the deck slides
+  about 380 ms later (a starred row leaves the other vehicles list at once, fading and folding its height away so the rows below and the sheet edge follow; no layout transitions inside a Modal, they start from the wrong place on Android). Unstarring the card in view: the deck slides
   24 px left and fades (180 ms, accelerating), the change is saved, then it slides in from the right and fades
   up (320 ms, decelerating); `beforeUnstar` on StarButton. (LayoutAnimation can't do it: the list's cells change
   in a later commit than the one it is set for.) There is no deck switch in the

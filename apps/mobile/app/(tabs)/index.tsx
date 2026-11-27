@@ -101,7 +101,8 @@ export default function GarageScreen() {
     if (p >= n && p < 2 * n) return;
     const q = (((p % n) + n) % n) + n;
     positionRef.current = q;
-    scrollX.setValue(q * interval);
+    // scrollX is left to follow the scroll event: set here, it could land a frame before the list moves, and
+    // that frame drew the card in view as if it were off-centre (shrunk and dimmed), a flicker at the wrap.
     listRef.current?.scrollToOffset({ offset: q * interval, animated: false });
   };
 
@@ -303,7 +304,8 @@ export default function GarageScreen() {
                   // Every copy built once and kept: no card is built mid-swipe.
                   initialNumToRender: n * LOOP_ROUNDS,
                   maxToRenderPerBatch: n * LOOP_ROUNDS,
-                  windowSize: 2 * LOOP_ROUNDS + 1,
+                  // In screen widths, each side: enough that no card of any copy is ever dropped and rebuilt.
+                  windowSize: 2 * n * LOOP_ROUNDS + 1,
                   removeClippedSubviews: false,
                 }
               : {})}

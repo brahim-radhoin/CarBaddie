@@ -1,8 +1,8 @@
-import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, LayoutAnimationConfig, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from "react-native-reanimated";
 import { setOutlineOrigin, takeOutlineOrigin } from "@/src/outlineFlight";
-import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT, appleSpring } from "@/src/motion";
+import { appleSpring } from "@/src/motion";
 import { Tap } from "@/components/Tap";
 import { StarButton } from "@/components/StarButton";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
@@ -493,6 +493,7 @@ export function OthersSheet({ vehicles, visible, onClose }: { vehicles: VehicleR
     const q = query.trim().toLowerCase();
     return q ? vehicles.filter((v) => `${v.make} ${v.model} ${v.vin ?? ""}`.toLowerCase().includes(q)) : vehicles;
   }, [vehicles, query]);
+  const leaving = useLeaving(shown, query === "");
   return (
     <Sheet visible={visible} title="Other vehicles" subtitle="Star one to put it on the deck" onClose={onClose}>
       {vehicles.length > 5 && (
@@ -505,21 +506,83 @@ export function OthersSheet({ vehicles, visible, onClose }: { vehicles: VehicleR
           accessibilityLabel="Search other vehicles"
         />
       )}
-      {/* A starred vehicle leaves for the deck: its row fades out and the rest close the gap */}
-      <LayoutAnimationConfig skipEntering>
-        {shown.map((v) => (
-          <Animated.View key={v.id} entering={ROW_ENTER} exiting={ROW_EXIT} layout={ROW_LAYOUT}>
-            <VehicleRow
-              vehicle={v}
-              onOpen={() => {
-                onClose();
-                router.push(`/vehicle/${v.id}`);
-              }}
-            />
-          </Animated.View>
-        ))}
-      </LayoutAnimationConfig>
+      {/* A starred vehicle leaves for the deck: its row fades and folds its own height away, so the rows
+          below and the sheet's edge follow it. (Layout transitions inside a Modal start from the wrong place
+          on Android: the list slid in from outside the sheet.) */}
+      {withLeaving(shown, leaving).map(({ item: v, gone }) => (
+        <FoldAway key={v.id} gone={gone}>
+          <VehicleRow
+            vehicle={v}
+            onOpen={() => {
+              onClose();
+              router.push(`/vehicle/${v.id}`);
+            }}
+          />
+        </FoldAway>
+      ))}
     </Sheet>
+  );
+}
+
+const FOLD_MS = 240;
+type Leaving<T> = { item: T; after: string | null };
+
+/**
+ * Rows that just left a list, kept for FOLD_MS so they can fold away, each with the id of the row it
+ * followed. Worked out while rendering (not in an effect), so a leaving row is never missing for a frame.
+ */
+function useLeaving<T extends { id: string }>(items: readonly T[], enabled: boolean): Leaving<T>[] {
+  const reduce = useReducedMotion();
+  const [prev, setPrev] = useState(items);
+  const [leaving, setLeaving] = useState<Leaving<T>[]>([]);
+  if (prev !== items) {
+    setPrev(items);
+    const ids = new Set(items.map((i) => i.id));
+    const left = enabled && !reduce
+      ? prev.flatMap((item, k) => (ids.has(item.id) ? [] : [{ item, after: k > 0 ? prev[k - 1].id : null }]))
+      : [];
+    setLeaving((l) => [...l.filter((x) => !ids.has(x.item.id)), ...left]);
+  }
+  useEffect(() => {
+    if (leaving.length === 0) return;
+    const t = setTimeout(() => setLeaving([]), FOLD_MS);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  return leaving;
+}
+
+/** The list with its leaving rows put back where they were. */
+function withLeaving<T extends { id: string }>(items: readonly T[], leaving: readonly Leaving<T>[]): { item: T; gone: boolean }[] {
+  const out: { item: T; gone: boolean }[] = leaving.filter((l) => l.after === null).map((l) => ({ item: l.item, gone: true }));
+  const placed = new Set(out.map((o) => o.item.id));
+  for (const item of items) {
+    out.push({ item, gone: false });
+    for (const l of leaving) if (l.after === item.id && !placed.has(l.item.id)) { out.push({ item: l.item, gone: true }); placed.add(l.item.id); }
+  }
+  for (const l of leaving) if (!placed.has(l.item.id)) out.push({ item: l.item, gone: true });
+  return out;
+}
+
+/** A row that, once gone, fades and folds its height to nothing (accelerating, as things leave). */
+function FoldAway({ gone, children }: { gone: boolean; children: ReactNode }) {
+  const height = useSharedValue(-1);
+  const left = useSharedValue(1);
+  useEffect(() => {
+    if (gone) left.value = withTiming(0, { duration: FOLD_MS, easing: Easing.inOut(Easing.cubic) });
+  }, [gone, left]);
+  const style = useAnimatedStyle(() =>
+    height.value < 0 || left.value === 1 ? {} : { height: height.value * left.value, opacity: left.value * left.value, overflow: "hidden" },
+  );
+  return (
+    <Animated.View
+      style={style}
+      pointerEvents={gone ? "none" : "auto"}
+      onLayout={(e) => {
+        if (!gone) height.value = e.nativeEvent.layout.height;
+      }}
+    >
+      {children}
+    </Animated.View>
   );
 }
 
