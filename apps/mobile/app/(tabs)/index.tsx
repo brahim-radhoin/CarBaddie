@@ -126,8 +126,9 @@ export default function GarageScreen() {
 
   const index = loop ? ((position % n) + n) % n : Math.min(position, Math.max(0, n - 1));
   const current = deck[index];
+  // The place (0..n-1) of the card in view, kept from the last scroll or deck change. Not worked out from the
+  // position in render: after a star the position still counts the old deck, so it pointed one card too far.
   const indexRef = useRef(index);
-  indexRef.current = index;
   // A looping list is rebuilt (see its key) when it starts, the deck size changes or the phone turns:
   // it opens on the same card, in the middle of the repeats.
   const opening = loop ? start + Math.min(index, n - 1) : 0;
@@ -176,6 +177,7 @@ export default function GarageScreen() {
     const ids = deck.map((v) => v.id);
     let i = viewIdRef.current ? ids.indexOf(viewIdRef.current) : -1;
     if (i < 0) i = Math.max(0, Math.min(indexRef.current, n - 1));
+    indexRef.current = i;
     const p = loop ? start + i : i;
     viewIdRef.current = ids[i];
     deckRef.current = deck;
@@ -219,7 +221,10 @@ export default function GarageScreen() {
           if (p !== positionRef.current) {
             positionRef.current = p;
             const d = deckRef.current;
-            if (d.length > 0 && (loopRef.current || p < d.length)) viewIdRef.current = d[((p % d.length) + d.length) % d.length].id;
+            if (d.length > 0 && (loopRef.current || p < d.length)) {
+              indexRef.current = ((p % d.length) + d.length) % d.length;
+              viewIdRef.current = d[indexRef.current].id;
+            }
             setPosition(p);
             haptic.selection(); // a detent as each card crosses the middle
           }
