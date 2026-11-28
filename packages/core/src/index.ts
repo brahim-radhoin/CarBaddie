@@ -161,7 +161,7 @@ export { ZONE_IDS, ZONE_LABEL, ZONE_OF_SLUG, isZoneId, serviceTypeZone, groupSer
 export type { ZoneId, DrawnZoneId, ZoneStatus, ZoneService } from "./maintenance/zones";
 export { FRAME, SILHOUETTES, sportSpokes } from "./vehicles/silhouettes";
 export type { Hit, Silhouette, SilhouetteZone } from "./vehicles/silhouettes";
-export { ROLL_STAGGER_MS, rollDelays } from "./roll";
+export { ROLL_STAGGER_MS, rollDelays, splitFigure } from "./roll";
 export {
   lastMonths,
   monthLabel,

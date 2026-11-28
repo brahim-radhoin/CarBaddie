@@ -185,7 +185,9 @@ export default function GarageScreen() {
   }, [deckKey, loop, start, n, interval, scrollX]);
 
   const data: DeckItem[] = useMemo(() => {
-    if (loop) return Array.from({ length: n * LOOP_ROUNDS }, (_, i) => ({ kind: "vehicle" as const, vehicle: deck[i % n], key: `${deck[i % n].id}-${i}` }));
+    // Keyed by vehicle and copy, not by place: when a star adds or removes a card, every other card keeps its
+    // key and stays built (keyed by place, all 3 × n cards were rebuilt at once, a 600 ms frame on the phone).
+    if (loop) return Array.from({ length: n * LOOP_ROUNDS }, (_, i) => ({ kind: "vehicle" as const, vehicle: deck[i % n], key: `${deck[i % n].id}-${Math.floor(i / n)}` }));
     return [
       ...deck.map((vehicle): DeckItem => ({ kind: "vehicle", vehicle, key: vehicle.id })),
       ...(several ? [{ kind: "add", key: "add" } as DeckItem] : []),
@@ -285,8 +287,9 @@ export default function GarageScreen() {
         {areaHeight > 0 && n > 0 && (
           <Animated.View style={[styles.deckFx, deckStyle]}>
           <Animated.FlatList overScrollMode="never"
-            // A new list when looping starts or stops, or the deck size changes: it opens in the middle again.
-            key={loop ? `loop-${n}-${interval}` : "deck"}
+            // A new list only when looping starts or stops or the phone turns. A change in the deck's size keeps it
+            // (the effect above moves it to the card in view), so the cards already built stay built.
+            key={loop ? `loop-${interval}` : "deck"}
             horizontal
             data={data}
             keyExtractor={(item) => item.key}
@@ -310,9 +313,11 @@ export default function GarageScreen() {
               ? {
                   getItemLayout: (_: unknown, i: number) => ({ length: interval, offset: interval * i, index: i }),
                   initialScrollIndex: opening,
-                  // Every copy built once and kept: no card is built mid-swipe.
-                  initialNumToRender: n * LOOP_ROUNDS,
-                  maxToRenderPerBatch: n * LOOP_ROUNDS,
+                  // The card in view and its neighbours first, then the rest two at a time, so opening the deck isn't
+                  // one long frame; once built every copy is kept, so none is built mid-swipe.
+                  initialNumToRender: Math.min(n * LOOP_ROUNDS, 3),
+                  maxToRenderPerBatch: 2,
+                  updateCellsBatchingPeriod: 32,
                   // In screen widths, each side: enough that no card of any copy is ever dropped and rebuilt.
                   windowSize: 2 * n * LOOP_ROUNDS + 1,
                   removeClippedSubviews: false,

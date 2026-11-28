@@ -1,13 +1,13 @@
-import { RollingNumber } from "@/components/RollingNumber";
-import { FuelTrends } from "@/components/Insights";
 import { FieldError, useFieldErrors } from "@/components/FieldError";
-// Fuel for one vehicle: consumption figures, a fill-up form, and the fill-ups (newest first).
-// The same words, numbers and order as the desktop's Fuel tab (apps/desktop/src/components/FuelSection.tsx).
+import { Button, Icon } from "@/components/Controls";
+// Fuel for one vehicle, made for logging at the pump: the amount, the price and the odometer, then save.
+// The rest (litres typed by hand, a missed fill-up, the station) sits under More details; the figures and
+// charts are in the vehicle's Stats tab, Fuel ("Fuel stats" below). Then the latest fill-ups.
 import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
 import { Toggle } from "@/components/Toggle";
 import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +15,6 @@ import {
   ValidationError,
   centsToInput,
   computeFuelStats,
-  fuelTrend,
   formatISO,
   fuelPriceOf,
   fuelTypeLabel,
@@ -51,7 +50,9 @@ export default function FuelScreen() {
   const form = useFieldErrors(scrollRef);
   const saving = addMutation.isPending || updateMutation.isPending;
   const stats = useMemo(() => computeFuelStats(vehicle?.fuel_entries ?? []), [vehicle?.fuel_entries]);
-  const trend = useMemo(() => fuelTrend(vehicle?.fuel_entries ?? []), [vehicle?.fuel_entries]);
+  const router = useRouter();
+  const [more, setMore] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const [date, setDate] = useState(() => localToday());
   const [mileage, setMileage] = useState("");
@@ -98,6 +99,7 @@ export default function FuelScreen() {
     setStation("");
     setDate(localToday());
     setPriceTouched(false);
+    setMore(false);
   };
 
   const startEdit = (f: FuelEntryRead) => {
@@ -111,6 +113,7 @@ export default function FuelScreen() {
     setFullTank(f.full_tank);
     setMissed(f.missed_previous);
     setStation(f.station ?? "");
+    setMore(f.missed_previous || !!f.station);
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
 
@@ -128,6 +131,7 @@ export default function FuelScreen() {
       else problems.price = `Enter the price of one ${units.volumeLabel}, or the fuel in ${units.volumeLabel}`;
     }
     if (Object.keys(problems).length > 0) {
+      if (problems.volume_ml) setMore(true);
       form.fail(problems);
       return;
     }
@@ -175,29 +179,8 @@ export default function FuelScreen() {
     ]);
   };
 
-  const last = vehicle.fuel_entries[0];
-  const kpis: [string, string, string][] = [
-    [
-      "Average consumption",
-      stats.average_l_per_100km != null ? units.consumption(stats.average_l_per_100km) : "Not yet",
-      stats.average_l_per_100km != null ? `Over ${units.distance(stats.measured_km)}` : "Needs two full tanks",
-    ],
-    [
-      "Last consumption",
-      stats.last_l_per_100km != null ? units.consumption(stats.last_l_per_100km) : "Not yet",
-      last ? `Last fill-up ${formatISO(last.date)}` : "No fill-ups yet",
-    ],
-    [
-      "Fuel spent",
-      units.money(stats.total_cost_cents),
-      `${units.volume(stats.total_volume_ml)} in ${stats.fill_ups} ${stats.fill_ups === 1 ? "fill-up" : "fill-ups"}`,
-    ],
-    [
-      `Fuel cost per ${units.unit}`,
-      stats.cost_per_km_cents != null ? units.perDistance(stats.cost_per_km_cents) : "Not yet",
-      "From full tank to full tank",
-    ],
-  ];
+  const entries = showAll ? vehicle.fuel_entries : vehicle.fuel_entries.slice(0, RECENT);
+  const openStats = () => router.dismissTo({ pathname: "/vehicle/[id]", params: { id: vehicle.id, tab: "stats", part: "fuel" } });
 
   return (
     <KeyboardAwareScrollView overScrollMode="never"
@@ -208,36 +191,7 @@ export default function FuelScreen() {
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
     >
-      <View style={styles.kpiGrid}>
-        {kpis.map(([label, value, hint]) => (
-          <View key={label} style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]} accessible>
-            <Text style={[styles.kpiLabel, { color: muted }]}>{label}</Text>
-            <RollingNumber text={value} style={[styles.kpiValue, figures, { color: colors.text }]} />
-            <Text style={[styles.kpiHint, { color: colors.textSecondary }]}>{hint}</Text>
-          </View>
-        ))}
-      </View>
-
-      <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">{editing ? `Edit fill-up of ${formatISO(editing.date)}` : "Add fill-up"}</Text>
-      <Text style={[styles.hint, { color: muted }]}>
-        Consumption is measured from one full tank to the next; partial fills count towards the next full tank.
-      </Text>
-
-      <Text style={[styles.label, { color: colors.text }]}>Odometer ({units.unit}) *</Text>
-      <FieldError form={form} field="mileage">
-        <TextInput
-          style={inputStyle}
-          value={mileage}
-          onChangeText={(t) => { form.clear("mileage"); setMileage(t); }}
-          keyboardType="number-pad"
-          placeholder={vehicle.current_mileage != null ? String(units.toDisplay(vehicle.current_mileage)) : "e.g. 55000"}
-          placeholderTextColor={muted}
-        />
-      </FieldError>
-      {(() => {
-        const warning = checks.odometerWarning(date, mileage);
-        return warning ? <Text style={[styles.warning, { color: colors.warn }]}>{warning}</Text> : null;
-      })()}
+      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">{editing ? `Edit fill-up of ${formatISO(editing.date)}` : "Add fill-up"}</Text>
 
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
@@ -264,21 +218,25 @@ export default function FuelScreen() {
           </FieldError>
         </View>
       </View>
+      <Text style={[styles.fieldHint, figures, { color: muted }]}>
+        {volume.trim() ? `${volume.trim()} ${units.volumeLabel} as typed` : workedOut != null ? `${volumeToInput(workedOut, units.volumeUnit)} ${units.volumeLabel} of fuel` : "The fuel is worked out from the amount and the price"}
+      </Text>
 
-      <Text style={[styles.label, { color: colors.text }]}>Fuel ({units.volumeLabel})</Text>
-      <FieldError form={form} field="volume_ml">
+      <Text style={[styles.label, { color: colors.text }]}>Odometer ({units.unit}) *</Text>
+      <FieldError form={form} field="mileage">
         <TextInput
           style={inputStyle}
-          value={volume}
-          onChangeText={(t) => { form.clear("volume_ml"); form.clear("price"); setVolume(t); }}
-          keyboardType="decimal-pad"
-          placeholder={workedOut != null ? volumeToInput(workedOut, units.volumeUnit) : "e.g. 42.5"}
+          value={mileage}
+          onChangeText={(t) => { form.clear("mileage"); setMileage(t); }}
+          keyboardType="number-pad"
+          placeholder={vehicle.current_mileage != null ? String(units.toDisplay(vehicle.current_mileage)) : "e.g. 55000"}
           placeholderTextColor={muted}
         />
       </FieldError>
-      <Text style={[styles.fieldHint, { color: muted }]}>
-        {volume.trim() ? "As typed" : workedOut != null ? "Worked out from the amount and price" : "Worked out, or type it"}
-      </Text>
+      {(() => {
+        const warning = checks.odometerWarning(date, mileage);
+        return warning ? <Text style={[styles.warning, { color: colors.warn }]}>{warning}</Text> : null;
+      })()}
 
       <Text style={[styles.label, { color: colors.text }]}>Date *</Text>
       <FieldError form={form} field="date">
@@ -289,15 +247,37 @@ export default function FuelScreen() {
         <Text style={[styles.switchLabel, { color: colors.text }]}>Full tank</Text>
         <Toggle value={fullTank} onValueChange={setFullTank} accessibilityLabel="Full tank" />
       </View>
-      <View style={[styles.switchRow, { borderColor: colors.border }]}>
-        <Text style={[styles.switchLabel, { color: colors.text }]}>Missed a fill-up before this one</Text>
-        <Toggle value={missed} onValueChange={setMissed} accessibilityLabel="Missed a fill-up before this one" />
-      </View>
 
-      <Text style={[styles.label, { color: colors.text }]}>Station</Text>
-      <FieldError form={form} field="station">
-        <PlaceField kind="station" value={station} onChange={setStation} placeholder="Optional" inputStyle={inputStyle} />
-      </FieldError>
+      <Tap accessibilityRole="button" accessibilityState={{ expanded: more }} onPress={() => setMore(!more)} style={styles.moreBtn}>
+        <Text style={[styles.moreText, { color: colors.text }]}>More details</Text>
+        <Icon name={more ? "chevronDown" : "chevron"} color={colors.textMuted} size={18} />
+      </Tap>
+      {more && (
+        <>
+          <Text style={[styles.label, { color: colors.text }]}>Fuel ({units.volumeLabel})</Text>
+          <FieldError form={form} field="volume_ml">
+            <TextInput
+              style={inputStyle}
+              value={volume}
+              onChangeText={(t) => { form.clear("volume_ml"); form.clear("price"); setVolume(t); }}
+              keyboardType="decimal-pad"
+              placeholder={workedOut != null ? volumeToInput(workedOut, units.volumeUnit) : "e.g. 42.5"}
+              placeholderTextColor={muted}
+            />
+          </FieldError>
+          <Text style={[styles.fieldHint, { color: muted }]}>Type it to use the pump's figure instead</Text>
+
+          <View style={[styles.switchRow, { borderColor: colors.border }]}>
+            <Text style={[styles.switchLabel, { color: colors.text }]}>Missed a fill-up before this one</Text>
+            <Toggle value={missed} onValueChange={setMissed} accessibilityLabel="Missed a fill-up before this one" />
+          </View>
+
+          <Text style={[styles.label, { color: colors.text }]}>Station</Text>
+          <FieldError form={form} field="station">
+            <PlaceField kind="station" value={station} onChange={setStation} placeholder="Optional" inputStyle={inputStyle} />
+          </FieldError>
+        </>
+      )}
 
       <Tap
         accessibilityRole="button"
@@ -314,12 +294,9 @@ export default function FuelScreen() {
         </Tap>
       )}
 
-      {/* Consumption and price over time (core insights.ts fuelTrend) */}
-      <View style={{ marginTop: 24 }}>
-        <FuelTrends trend={trend} units={units} />
-      </View>
+      <Button label="Fuel stats" variant="outline" onPress={openStats} style={styles.statsBtn} />
 
-      <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">Fill-ups ({vehicle.fuel_entries.length})</Text>
+      <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">Latest fill-ups</Text>
       {vehicle.fuel_entries.length === 0 ? (
         <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.emptyText, { color: muted }]}>No fill-ups yet</Text>
@@ -327,7 +304,7 @@ export default function FuelScreen() {
       ) : null}
       <LayoutAnimationConfig skipEntering>
       {vehicle.fuel_entries.length > 0 && (
-        vehicle.fuel_entries.map((f) => {
+        entries.map((f) => {
           const reading = stats.consumption.get(f.id);
           const status = reading != null ? units.consumption(reading) : f.full_tank ? null : "Partial fill";
           return (
@@ -372,20 +349,28 @@ export default function FuelScreen() {
         })
       )}
       </LayoutAnimationConfig>
+      {vehicle.fuel_entries.length > RECENT && (
+        <Button
+          label={showAll ? "Show fewer" : `Show all ${vehicle.fuel_entries.length}`}
+          variant="outline"
+          onPress={() => setShowAll(!showAll)}
+        />
+      )}
     </KeyboardAwareScrollView>
   );
 }
 
+/** Fill-ups listed before "Show all". */
+const RECENT = 5;
+
 const makeStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 20, paddingBottom: 50 },
-  kpiGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  kpiCard: { flexBasis: "47%", flexGrow: 1, borderRadius: 12, borderWidth: 1, padding: 12 },
-  kpiLabel: { ...TEXT.label },
-  kpiValue: { ...TEXT.title, marginTop: 4 },
-  kpiHint: { ...TEXT.caption, marginTop: 2 },
-  sectionTitle: { ...TEXT.heading, marginTop: 28, marginBottom: 6 },
-  hint: { ...TEXT.caption },
+  title: { ...TEXT.title },
+  moreBtn: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 },
+  moreText: { ...TEXT.button },
+  statsBtn: { marginTop: 10 },
+  sectionTitle: { ...TEXT.heading, marginTop: 28, marginBottom: 10 },
   label: { ...TEXT.label, marginBottom: 6, marginTop: 16 },
   input: { ...TEXT.input, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, },
   row: { flexDirection: "row", gap: 12 },

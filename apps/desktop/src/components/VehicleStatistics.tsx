@@ -1,4 +1,4 @@
-// The Costs view: the same figures as the phone's Costs tab, from core `summariseCosts`.
+// The Stats view: the same figures as the phone's Stats tab, from core `summariseCosts`.
 import { formatDaysAgo, formatISO, type CostSummary, type DrivingPace, type DueForecast, type MonthActivity, type ShopSpend, type SpendingForecast, type ZoneSpend } from "@carbaddie/core";
 import { MonthByMonth, PaceAndForecast, WhereMoneyGoes } from "./Insights";
 import { Tooltip as RechartsTooltip, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid } from "recharts";

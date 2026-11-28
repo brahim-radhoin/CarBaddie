@@ -4,7 +4,7 @@ import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { formatISO } from "@/src/dates";
 import { DateField } from "@/components/DateField";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
 import { useTheme, type Palette, TEXT } from "@/src/theme";
@@ -16,9 +16,13 @@ import { useState, useMemo } from "react";
 import { useUnits } from "@/src/hooks/useUnits";
 import { useHistoryChecks } from "@/src/hooks/useHistoryChecks";
 
-/** Add an odometer reading between services, and list / delete the vehicle's readings. */
+/**
+ * Add an odometer reading between services, and list / delete the vehicle's readings. Opened from the deck's
+ * Odometer figure (`?quick=1`) it is a quick update: the field is focused and saving goes back to the deck.
+ */
 export default function OdometerScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, quick } = useLocalSearchParams<{ id: string; quick?: string }>();
+  const router = useRouter();
   const { colors } = useTheme();
 
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -50,6 +54,7 @@ export default function OdometerScreen() {
       { vehicleId: vehicle.id, data: { date: date.trim(), mileage: units.fromDisplay(typed), note: note.trim() || null } },
       {
         onSuccess: () => {
+          if (quick === "1" && router.canGoBack()) return router.back();
           setMileage("");
           setNote("");
           setDate(localToday());
@@ -95,6 +100,7 @@ export default function OdometerScreen() {
           value={mileage}
           onChangeText={(t) => { form.clear("mileage"); setMileage(t); }}
           keyboardType="number-pad"
+          autoFocus={quick === "1"}
           placeholder={vehicle.current_mileage != null ? String(units.toDisplay(vehicle.current_mileage)) : "e.g. 55000"}
           placeholderTextColor={muted}
         />

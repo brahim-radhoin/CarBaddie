@@ -74,7 +74,7 @@ export function VehicleMaintenancePage() {
     distanceUnit: units.unit,
   });
   const overdueCount = upcomingItems.filter((item) => item.status === "Overdue").length;
-  // Insights for the Costs view (core insights.ts), as on the phone.
+  // Insights for the Stats view (core insights.ts), as on the phone.
   const insights = useMemo(() => {
     const today = todayISO();
     const pace = drivingPace(vehicle, today);
@@ -123,7 +123,7 @@ export function VehicleMaintenancePage() {
           label="View mode"
           options={[
             { value: "dashboard", label: "Overview" },
-            { value: "statistics", label: "Costs" },
+            { value: "statistics", label: "Stats" },
             { value: "fuel", label: "Fuel" },
             { value: "calendar", label: "Activity" },
           ]}

@@ -76,19 +76,24 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
 - Primary is ink on light and off-white on dark; the accent only marks focus, selection, links, the main
   chart series and the active menu item, and the vehicle outline when the user picks "Accent" for it.
   Status colours (`danger`, `warn`, `ok`) carry meaning only.
-- Vehicle views: both apps have Overview, Costs and Activity (desktop tabs Overview, Costs, Fuel, Activity; mobile
-  tabs Overview, Activity, Costs, Fuel a screen). Overview is one list of what is due and every service type that
+- Vehicle views: both apps have Overview, Stats (was Costs) and Activity (desktop tabs Overview, Stats, Fuel, Activity;
+  mobile tabs Overview, Activity, Stats, with Fuel a screen). Mobile Stats has four parts in `FilterChips`: Summary
+  (year in review, month by month, where the money goes), Maintenance (the summary cards, spent over time, spent by
+  service type), Fuel (`components/FuelStats.tsx`: the fuel figures and trends), Pace (pace and forecast); the
+  vehicle page opens on a part with `?tab=stats&part=fuel`. The mobile Fuel screen is for logging at the pump only:
+  amount, price, odometer, date, Full tank, then More details (litres, missed fill-up, station), "Fuel stats"
+  (`dismissTo` the vehicle page, Stats, Fuel) and the latest five fill-ups. Overview is one list of what is due and every service type that
   matters to the vehicle (core `overviewRows`, `maintenance/overview.ts`): filter chips (`FilterChips`, both apps;
   lighter than the tabs above) All, Due, Done before (the default), Never done
-  and a sort Due soonest, Name, Last done, Most spent; due rows offer "Log this service". Costs opens with the year
+  and a sort Due soonest, Name, Last done, Most spent; due rows offer "Log this service". Stats opens with the year
   in review (core `summariseYear` / `changeFromLastYear`, `maintenance/year.ts`; a year switcher, Total spent and Fuel
   spent against the year before, visits, distance, maintenance per 1,000, average consumption, most spent on).
-  Costs figures come from core `summariseCosts`
+  Stats figures come from core `summariseCosts`
   (`maintenance/costs.ts`), Activity groups with `groupByMonth` and searches with `visitMatches`; the summary
   cards are Odometer (unit in the label), Total spent (currency in the label: `currencySymbol` over `formatAmount`,
   so three-decimal amounts fit), Last service (`formatDaysAgo`) and the status line. Charts use the accent only.
   Empty states: "No visits yet", "No service logs yet", "No logs for this service type yet", "No fill-ups yet".
-- Insights (core `insights.ts`, nothing stored, same figures on both apps): the Costs view adds "Month by month"
+- Insights (core `insights.ts`, nothing stored, same figures on both apps): the Stats view adds "Month by month"
   (maintenance and fuel, 12 months, stacked bars), "Your pace" (km a month from the last year's odometer points,
   `drivingPace`; distance by month; "Coming up" at that pace, `projectDueDates`, never-done services left out;
   "The next 12 months" expected maintenance, `forecastSpending`: effective interval × the service's average cost
@@ -109,7 +114,8 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   "Total spent" (maintenance only; fuel is "Fuel spent"), "fill-up", "Full tank", "Partial fill", "Missed a fill-up
   before this one", "Average consumption" / "Last consumption", "part of the vehicle" (what service types are grouped by; the outline's parts), "Vehicle outline". Sentence case everywhere, no jargon (telemetry, fleet), no exclamation marks, short UI strings
   end without a period. Nav: Vehicles, Service types, Settings. Settings groups: Sync, Preferences, Appearance,
-  Data and backup, Danger zone.
+  Data and backup, Danger zone (mobile: the Settings tab is one row per group saying where it stands, a sync problem
+  included, each opening `app/settings/[group].tsx`; the groups' code is `components/SettingsGroup.tsx`).
 - Appearance: mode (system, light, dark), accent and vehicle outline colour (Neutral = text colour, Accent) are
   chosen per device. Desktop keeps them in localStorage (applied before first paint as `data-accent` /
   `data-outline` → `--outline`), mobile in app_settings (`appearance.*`, `APPEARANCE_SETTING_KEYS`). "Loop the
@@ -138,7 +144,7 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   expo-haptics, a no-op on builds without it): selection when something settles or is picked, success on a
   save, warning on a delete; mutation hooks in `useDatabase.ts` own the save/delete ones. Figures roll digit by
   digit (`RollingNumber`, both apps): only the digits that change, the rightmost first and 100 ms apart (core
-  `rollDelays`), plain text at rest, and only once the figure is in view (mobile: its screen focused, 400 ms after
+  `rollDelays`; only the numbers lined up from the right, core `splitFigure`; a new leading digit drops in from above and one that goes slides down, fades and folds its width, each on its turn in the cascade, never spinning from 0), plain text at rest; a `delay` staggers a panel's figures top to bottom without waiting (the year in review: the two totals, then each row 120 ms later), and only once the figure is in view (mobile: its screen focused, 400 ms after
   it returns; desktop: in the viewport). A wrong entry shakes its field once with the
   reason under it and a warning tick, never a pop-up (mobile `components/FieldError.tsx` `useFieldErrors`, which also
   scrolls to the first wrong field and maps core ValidationErrors by field name, falling back to an Alert for a field
@@ -168,11 +174,15 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
 - Garages and fuel stations: type a new one or pick one used before (`PlaceField` on both apps, chips from core
   `getPlaces` + `matchPlaces`, most used first).
 - Deck card (mobile `GarageCard`, memoised): name and star; the outline (parts tappable); one status line; up to
-  three figures chosen per device in Settings → Appearance → "Figures on the deck" (core `deck-figures.ts`:
+  three figures chosen per device in Settings → Appearance → "Figures on the deck" (the Odometer one opens a quick odometer update: `vehicle/[id]/odometer?quick=1`, field focused, back to the deck on save) (core `deck-figures.ts`:
   Odometer, Next service, Spent, Last service, Consumption, Fuel, Pace; default the first three; app_settings
   `appearance.deck_figures`, "" = none); then three categories Due / Parts / Visits (`SegmentedTabs`), one open
-  at a time, every row with a chevron because every row opens something; a footer with a round arrow (bottom
-  right) that opens the vehicle. The vehicle page shows the outline small beside the name (`MiniOutline`):
+  at a time, every row with a chevron because every row opens something. The name (a button beside the star) and a
+  round arrow floating at the card's bottom right (no band of its own; the content ends above it) open the vehicle. Card categories fade with an opacity spring
+  (`FadeOnChange`), not a Reanimated entering animation: those stayed invisible on a card rebuilt inside the deck
+  list. Deck cells are keyed by vehicle and copy, so a star builds only the new card's copies, and the list builds
+  three cards first and the rest two at a time. Every icon is an SVG path (`Icon` in `components/Controls.tsx`), no
+  native symbol views outside the tab bar: one per row made long lists stall on Android. The vehicle page shows the outline small beside the name (`MiniOutline`):
   opened from the card, it starts at the card outline's measured spot and size (`src/outlineFlight.ts`), fully
   opaque, and glides into the corner on the smooth spring; the page itself has no push animation and its data
   comes from the garage's list at once (`useVehicle` initialData), so there is no empty frame. Tapping it opens

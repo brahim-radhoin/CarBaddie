@@ -1,6 +1,6 @@
-import { memo, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from "react-native-reanimated";
 import { setOutlineOrigin, takeOutlineOrigin } from "@/src/outlineFlight";
 import { appleSpring } from "@/src/motion";
 import { Tap } from "@/components/Tap";
@@ -67,8 +67,8 @@ type Section = "due" | "parts" | "visits";
 /**
  * A vehicle's big card on the deck. From the top: its name and star; the outline (its parts can be tapped);
  * one status line; the figures chosen in Settings, Appearance; then three categories (Due, Parts, Visits),
- * one open at a time, whose rows all show a chevron because they all open something. The round arrow at the
- * bottom right opens the vehicle. Memoised: a swipe must not redraw the cards around it.
+ * one open at a time, whose rows all show a chevron because they all open something. The name and the round
+ * arrow floating at the bottom right both open the vehicle. Memoised: a swipe must not redraw the cards around it.
  */
 export const GarageCard = memo(function GarageCard({
   vehicle, width, height, onSheet, beforeUnstar,
@@ -108,10 +108,11 @@ export const GarageCard = memo(function GarageCard({
     <View style={[styles.card, { width, height, backgroundColor: colors.card, borderColor: colors.border }]}>
       <ScrollView overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={styles.cardBody} nestedScrollEnabled>
         <View style={styles.headRow}>
-          <View style={styles.flex}>
-            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1} accessibilityRole="header">{name}</Text>
+          {/* The name opens the vehicle too; the star sits beside it, not inside it */}
+          <Tap scale={0.97} accessibilityRole="button" accessibilityLabel={`${name}, open`} onPress={open} style={styles.headPress}>
+            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{name}</Text>
             <Text style={[styles.sub, { color: colors.textMuted }]} numberOfLines={1}>{[vehicle.year, label].filter(Boolean).join(" · ")}</Text>
-          </View>
+          </Tap>
           <StarButton vehicle={vehicle} beforeUnstar={beforeUnstar} />
         </View>
 
@@ -134,8 +135,9 @@ export const GarageCard = memo(function GarageCard({
           style={styles.sections}
         />
 
+        <FadeOnChange value={section}>
         {section === "due" && (
-          <Animated.View entering={FadeIn.duration(160)}>
+          <View>
             {due.slice(0, 4).map((item) => (
               <CardRow
                 key={item.serviceTypeId}
@@ -165,11 +167,11 @@ export const GarageCard = memo(function GarageCard({
                 {visits.length === 0 ? "Log a visit and Car Buddy works out what is due and when" : "Nothing due"}
               </Text>
             )}
-          </Animated.View>
+          </View>
         )}
 
         {section === "parts" && (
-          <Animated.View entering={FadeIn.duration(160)}>
+          <View>
             {parts.length === 0 ? (
               <Text style={[styles.hint, { color: colors.textSecondary }]}>No service types here yet</Text>
             ) : (
@@ -183,11 +185,11 @@ export const GarageCard = memo(function GarageCard({
                 />
               ))
             )}
-          </Animated.View>
+          </View>
         )}
 
         {section === "visits" && (
-          <Animated.View entering={FadeIn.duration(160)}>
+          <View>
             {visits.length === 0 ? (
               <Text style={[styles.hint, { color: colors.textSecondary }]}>No visits yet</Text>
             ) : (
@@ -200,20 +202,40 @@ export const GarageCard = memo(function GarageCard({
                 />
               ))
             )}
-          </Animated.View>
+          </View>
         )}
+        </FadeOnChange>
       </ScrollView>
 
-      {/* The way into the vehicle: always in the same corner, and it looks like a button. In a footer of its
-          own, outside the scrolling part, so it never covers a row. */}
-      <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
-        <Tap accessibilityRole="button" accessibilityLabel={`Open ${name}`} onPress={open} style={[styles.openButton, { backgroundColor: colors.primary }]}>
-          <Icon name="forward" color={colors.onPrimary} size={22} />
-        </Tap>
-      </View>
+      {/* The way into the vehicle: bottom right, under the thumb, and it looks like a button. It floats over
+          the card (no band of its own); the card's content ends above it, so the last row scrolls clear. */}
+      <Tap accessibilityRole="button" accessibilityLabel={`Open ${name}`} onPress={open} style={[styles.openButton, { backgroundColor: colors.primary }]}>
+        <Icon name="forward" color={colors.onPrimary} size={22} />
+      </Tap>
     </View>
   );
 });
+
+/**
+ * A card category's rows fading in when the category changes. A plain opacity spring, not a Reanimated
+ * entering animation: those stayed at opacity 0 on a card rebuilt inside the deck list (a starred vehicle
+ * left its Due rows blank). The first mount shows at once.
+ */
+function FadeOnChange({ value, children }: { value: string; children: ReactNode }) {
+  const reduce = useReducedMotion();
+  const shown = useSharedValue(1);
+  const last = useRef(value);
+  // Before paint, so the new rows don't flash in fully for a frame first.
+  useLayoutEffect(() => {
+    if (last.current === value) return;
+    last.current = value;
+    if (reduce) return;
+    shown.value = 0;
+    shown.value = withTiming(1, { duration: 160, easing: Easing.out(Easing.cubic) });
+  }, [value, reduce, shown]);
+  const style = useAnimatedStyle(() => ({ opacity: shown.value }));
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
 
 /** A row in a card category: what it is, what it means, and a chevron because it opens something. */
 function CardRow({ title, detail, dot, onPress }: { title: string; detail?: string; dot?: "overdue" | "soon" | "ok" | "none"; onPress: () => void }) {
@@ -241,6 +263,7 @@ function DeckFigures({
 }) {
   const { colors } = useTheme();
   const units = useUnits();
+  const router = useRouter();
   const tiles = useMemo(() => {
     const today = todayISO();
     const year = today.slice(0, 4);
@@ -286,13 +309,36 @@ function DeckFigures({
   }, [ids, vehicle, due, upNext, units]);
   return (
     <View style={styles.figures}>
-      {tiles.map((t) => (
-        <View key={t.id} style={[styles.figure, { backgroundColor: colors.raised }]} accessible accessibilityLabel={`${t.label}, ${t.value} ${t.caption}`}>
-          <Text style={[styles.figureLabel, { color: colors.textMuted }]} numberOfLines={1}>{t.label}</Text>
-          <Text style={[styles.figureValue, figures, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.value}</Text>
-          <Text style={[styles.figureCaption, { color: colors.textSecondary }]} numberOfLines={1}>{t.caption}</Text>
-        </View>
-      ))}
+      {tiles.map((t) => {
+        const body = (
+          <>
+            <View style={styles.figureLabelRow}>
+              <Text style={[styles.figureLabel, styles.flex, { color: colors.textMuted }]} numberOfLines={1}>{t.label}</Text>
+              {t.id === "odometer" && <Icon name="chevron" color={colors.textMuted} size={12} />}
+            </View>
+            <Text style={[styles.figureValue, figures, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.value}</Text>
+            <Text style={[styles.figureCaption, { color: colors.textSecondary }]} numberOfLines={1}>{t.caption}</Text>
+          </>
+        );
+        // The odometer opens a quick update (a new reading); the other figures only say what they are.
+        return t.id === "odometer" ? (
+          <Tap
+            key={t.id}
+            scale={0.97}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.label}, ${t.value} ${t.caption}`}
+            accessibilityHint="Update the odometer"
+            onPress={() => router.push({ pathname: "/vehicle/[id]/odometer", params: { id: vehicle.id, quick: "1" } })}
+            style={[styles.figure, { backgroundColor: colors.raised }]}
+          >
+            {body}
+          </Tap>
+        ) : (
+          <View key={t.id} style={[styles.figure, { backgroundColor: colors.raised }]} accessible accessibilityLabel={`${t.label}, ${t.value} ${t.caption}`}>
+            {body}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -623,8 +669,10 @@ function OtherStatus({ vehicle }: { vehicle: VehicleRead }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { borderRadius: 24, borderWidth: 1, overflow: "hidden" },
-  cardBody: { padding: 16, paddingBottom: 12 },
+  // Room under the content for the open arrow, so the last row can scroll clear of it.
+  cardBody: { padding: 16, paddingBottom: 76 },
   headRow: { flexDirection: "row", alignItems: "flex-start", gap: 4 },
+  headPress: { flex: 1, minHeight: 48, justifyContent: "center" },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12, minHeight: 48 },
   name: { ...TEXT.title },
   sub: { ...TEXT.label, marginTop: 2 },
@@ -653,11 +701,11 @@ const styles = StyleSheet.create({
   cardRowDetail: { ...TEXT.caption },
   figures: { flexDirection: "row", gap: 8, marginTop: 12 },
   figure: { flex: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },
+  figureLabelRow: { flexDirection: "row", alignItems: "center", gap: 2 },
   figureLabel: { ...TEXT.label },
   figureValue: { ...TEXT.heading, marginTop: 2 },
   figureCaption: { ...TEXT.label },
-  cardFooter: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  openButton: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  openButton: { position: "absolute", right: 14, bottom: 14, width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
   empty: { borderRadius: 24, borderWidth: 1, padding: 20, margin: 16 },
   emptyTitle: { ...TEXT.title, marginTop: 12, textAlign: "center" },
   emptyBody: { ...TEXT.caption, marginTop: 6, textAlign: "center" },

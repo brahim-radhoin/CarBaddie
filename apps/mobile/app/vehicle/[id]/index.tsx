@@ -12,6 +12,7 @@ import { RollingNumber } from "@/components/RollingNumber";
 import { FilterChips } from "@/components/FilterChips";
 import { MiniOutline, OutlineSheet, ServicesSheet, type SheetTarget } from "@/components/Garage";
 import { MonthByMonth, PaceAndForecast, WhereMoneyGoes } from "@/components/Insights";
+import { FuelStats } from "@/components/FuelStats";
 import { formatISO } from "@/src/dates";
 import {
   OVERVIEW_FILTERS,
@@ -44,12 +45,17 @@ import { useVehicle, useServiceTypeSummaries, useServiceTypes, useDeleteVehicle,
 import { useUpcomingMaintenance } from "@/src/hooks/useUpcomingMaintenance";
 import { ScreenSkeleton } from "@/components/Skeleton";
 import { Text, TextInput } from "@/components/Themed";
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useUnits } from "@/src/hooks/useUnits";
 import type { ServiceEventRead } from "@/src/types";
 
+/** The Stats tab's parts. */
+const STATS_PARTS = [["summary", "Summary"], ["maintenance", "Maintenance"], ["fuel", "Fuel"], ["pace", "Pace"]] as const;
+type StatsPart = (typeof STATS_PARTS)[number][0];
+
 export default function VehicleDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `tab` and `part` open a given place in the page (the fill-up screen's "Fuel stats" comes back here).
+  const { id, tab, part } = useLocalSearchParams<{ id: string; tab?: string; part?: string }>();
   const { colors } = useTheme();
 
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -62,7 +68,12 @@ export default function VehicleDetailScreen() {
   const units = useUnits();
   const pull = usePullToSync();
 
-  const [activeTab, setActiveTab] = useState<"overview" | "activity" | "costs">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "activity" | "stats">("overview");
+  const [statsPart, setStatsPart] = useState<StatsPart>("summary");
+  useEffect(() => {
+    if (tab === "stats") setActiveTab("stats");
+    if (part && STATS_PARTS.some(([k]) => k === part)) setStatsPart(part as StatsPart);
+  }, [tab, part]);
   const [filter, setFilter] = useState<OverviewFilter>("done");
   // The small outline in the header opens the big one; a part tapped there opens its services.
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -246,7 +257,7 @@ export default function VehicleDetailScreen() {
         options={[
           ["overview", "Overview"],
           ["activity", "Activity"],
-          ["costs", "Costs"],
+          ["stats", "Stats"],
         ] as const}
         value={activeTab}
         onChange={setActiveTab}
@@ -377,8 +388,9 @@ export default function VehicleDetailScreen() {
         );
       })()}
 
-      {/* TAB 4: COSTS — the same figures as desktop's Costs tab (core summariseCosts) */}
-      {activeTab === "costs" && costs && (() => {
+      {/* STATS: what it has cost and how it drives, in four parts (the same figures as desktop's Stats tab:
+          core summariseYear, summariseCosts, insights.ts) */}
+      {activeTab === "stats" && costs && (() => {
         const top = costs.top_service_types[0]?.total_cents ?? 0;
         const points = costs.cumulative;
         const max = points[points.length - 1]?.cumulative_cents ?? 0;
@@ -396,60 +408,83 @@ export default function VehicleDetailScreen() {
         ];
         return (
           <View style={styles.tabContent}>
-            <YearInReview vehicle={vehicle} />
-            <View style={styles.costGrid}>
-              {cards.map(([label, value, hint]) => (
-                <View key={label} style={[styles.costCard, { backgroundColor: colors.card, borderColor: colors.border }]} accessible>
-                  <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>{label}</Text>
-                  <RollingNumber text={value} style={[styles.kpiValue, figures, { color: colors.text }]} />
-                  <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>{hint}</Text>
-                </View>
-              ))}
-            </View>
-            {costs.log_count > 0 && (
+            <FilterChips options={STATS_PARTS} value={statsPart} onChange={setStatsPart} label="Show" style={{ marginBottom: 12 }} />
+
+            {statsPart === "summary" && (
               <>
-                <View style={[styles.costPanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <View style={styles.sectionHeaderRow}>
-                    <Text style={[styles.monthTitle, { color: colors.text }]}>Spent over time</Text>
-                    <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>{units.money(costs.this_year_cents)} this year</Text>
-                  </View>
-                  {line && (
-                    <Svg width="100%" height={100} viewBox="0 0 300 100" preserveAspectRatio="none" accessibilityLabel={`Total spent over time, ${units.money(max)} in all`}>
-                      <Polyline points={line} fill="none" stroke={colors.accent} strokeWidth={2} />
-                    </Svg>
-                  )}
-                </View>
-                <View style={[styles.costPanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <View style={styles.sectionHeaderRow}>
-                    <Text style={[styles.monthTitle, { color: colors.text }]}>Spent by service type</Text>
-                    <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>Top {costs.top_service_types.length}</Text>
-                  </View>
-                  {costs.top_service_types.length === 0 ? (
-                    <Text style={[styles.logDetail, { color: colors.textMuted }]}>No costs recorded yet</Text>
-                  ) : (
-                    costs.top_service_types.map((t) => (
-                      <View key={t.service_type_id} style={styles.barRow} accessible>
-                        <View style={styles.logHeader}>
-                          <Text style={[styles.logDetail, { color: colors.text, flex: 1 }]} numberOfLines={1}>{t.name}</Text>
-                          <Text style={[styles.logDetail, figures, { color: colors.text }]}>{units.money(t.total_cents)}</Text>
-                        </View>
-                        <View style={[styles.barTrack, { backgroundColor: colors.raised }]}>
-                          <View style={[styles.barFill, { width: `${(t.total_cents / top) * 100}%`, backgroundColor: colors.accent }]} />
-                        </View>
-                        <Text style={[styles.logDetail, { color: colors.textMuted }]}>{t.log_count} {t.log_count === 1 ? "log" : "logs"}</Text>
-                      </View>
-                    ))
-                  )}
-                </View>
+                <YearInReview vehicle={vehicle} />
+                {insights && <MonthByMonth activity={insights.activity} units={units} />}
+                {insights && <WhereMoneyGoes zones={insights.zones} garages={insights.places.garages} stations={insights.places.stations} units={units} />}
               </>
             )}
-            {/* Insights (core insights.ts): month by month, pace and the year ahead, where the money goes */}
-            {insights && (
+
+            {statsPart === "maintenance" && (
               <>
-                <MonthByMonth activity={insights.activity} units={units} />
-                <PaceAndForecast pace={insights.pace} activity={insights.activity} due={insights.due} forecast={insights.forecast} units={units} />
-                <WhereMoneyGoes zones={insights.zones} garages={insights.places.garages} stations={insights.places.stations} units={units} />
+                <View style={styles.costGrid}>
+                  {cards.map(([label, value, hint]) => (
+                    <View key={label} style={[styles.costCard, { backgroundColor: colors.card, borderColor: colors.border }]} accessible>
+                      <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>{label}</Text>
+                      <RollingNumber text={value} style={[styles.kpiValue, figures, { color: colors.text }]} />
+                      <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>{hint}</Text>
+                    </View>
+                  ))}
+                </View>
+                {costs.log_count === 0 ? (
+                  <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No service logs yet</Text>
+                  </View>
+                ) : (
+                  <>
+                    <View style={[styles.costPanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                      <View style={styles.sectionHeaderRow}>
+                        <Text style={[styles.monthTitle, { color: colors.text }]}>Spent over time</Text>
+                        <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>{units.money(costs.this_year_cents)} this year</Text>
+                      </View>
+                      {line && (
+                        <Svg width="100%" height={100} viewBox="0 0 300 100" preserveAspectRatio="none" accessibilityLabel={`Total spent over time, ${units.money(max)} in all`}>
+                          <Polyline points={line} fill="none" stroke={colors.accent} strokeWidth={2} />
+                        </Svg>
+                      )}
+                    </View>
+                    <View style={[styles.costPanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                      <View style={styles.sectionHeaderRow}>
+                        <Text style={[styles.monthTitle, { color: colors.text }]}>Spent by service type</Text>
+                        <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>Top {costs.top_service_types.length}</Text>
+                      </View>
+                      {costs.top_service_types.length === 0 ? (
+                        <Text style={[styles.logDetail, { color: colors.textMuted }]}>No costs recorded yet</Text>
+                      ) : (
+                        costs.top_service_types.map((t) => (
+                          <View key={t.service_type_id} style={styles.barRow} accessible>
+                            <View style={styles.logHeader}>
+                              <Text style={[styles.logDetail, { color: colors.text, flex: 1 }]} numberOfLines={1}>{t.name}</Text>
+                              <Text style={[styles.logDetail, figures, { color: colors.text }]}>{units.money(t.total_cents)}</Text>
+                            </View>
+                            <View style={[styles.barTrack, { backgroundColor: colors.raised }]}>
+                              <View style={[styles.barFill, { width: `${(t.total_cents / top) * 100}%`, backgroundColor: colors.accent }]} />
+                            </View>
+                            <Text style={[styles.logDetail, { color: colors.textMuted }]}>{t.log_count} {t.log_count === 1 ? "log" : "logs"}</Text>
+                          </View>
+                        ))
+                      )}
+                    </View>
+                  </>
+                )}
               </>
+            )}
+
+            {statsPart === "fuel" && (
+              vehicle.fuel_entries.length === 0 ? (
+                <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No fill-ups yet</Text>
+                </View>
+              ) : (
+                <FuelStats vehicle={vehicle} />
+              )
+            )}
+
+            {statsPart === "pace" && insights && (
+              <PaceAndForecast pace={insights.pace} activity={insights.activity} due={insights.due} forecast={insights.forecast} units={units} />
             )}
           </View>
         );
