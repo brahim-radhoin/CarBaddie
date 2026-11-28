@@ -27,9 +27,7 @@ const SIDE = 16;
 const LOOP_ROUNDS = 3;
 /** The round the looping deck opens in and comes back to after each swipe. */
 const MIDDLE_ROUND = Math.floor(LOOP_ROUNDS / 2);
-/** How long a card's other copies wait before they are drawn, one after the other (see DeckCell). */
-const COPY_DELAY = 250;
-const COPY_STEP = 120;
+
 /** Height kept under the cards for the dots (shown with two cards or more). */
 const DOTS_ROW = 28;
 /** Unstarring the card in view: it slides a little left and fades (leave, accelerating), the change is saved,
@@ -316,6 +314,8 @@ export default function GarageScreen() {
             key={loop ? `loop-${interval}` : "deck"}
             horizontal
             data={data}
+            // Cells see the card in view (DeckCell's `near`); only the two or three whose answer changes re-render.
+            extraData={position}
             keyExtractor={(item) => item.key}
             showsHorizontalScrollIndicator={false}
             snapToInterval={snapInterval}
@@ -360,6 +360,7 @@ export default function GarageScreen() {
                 scrollX={(round ?? scrollX) as Animated.Value}
                 slot={loop ? i % n : i}
                 cycle={loop ? n : 0}
+                near={!loop || Math.abs(i - position) <= 1}
                 onSheet={setSheet}
                 beforeUnstar={leaveDeck}
                 onAdd={addVehicle}
@@ -398,9 +399,11 @@ export default function GarageScreen() {
  * it), so where the list thinks a card is and where it is drawn are the same: snapping and centring line up.
  */
 const DeckCell = memo(function DeckCell({
-  item, slot, cycle, interval, cardWidth, cardHeight, ghostWidth, animate, scrollX, onSheet, beforeUnstar, onAdd,
+  item, slot, cycle, near, interval, cardWidth, cardHeight, ghostWidth, animate, scrollX, onSheet, beforeUnstar, onAdd,
 }: {
   item: DeckItem;
+  /** Next to the card in view (or it): must be drawn. */
+  near: boolean;
   /** Where the card sits: its index, or when looping its place in one round (scrollX is then that round). */
   slot: number;
   /** Cards in one round when looping, else 0. */
@@ -416,17 +419,14 @@ const DeckCell = memo(function DeckCell({
   onAdd: () => void;
 }) {
   const { colors } = useTheme();
-  // A card is heavy to draw. The middle round's copy (the one in view) is drawn at once; the other copies a
-  // moment later, one after the other, so a star (which adds all three) costs one card's frame, not three.
+  // A card is heavy to draw: on Android every SVG in it (the outline, the icons) is rendered into a bitmap on
+  // the main thread and uploaded. After each swipe the deck moves back to the middle round, so only that round
+  // and the card on each side of it are ever seen: those are drawn, the other copies only once the card in view
+  // comes next to them (`near`), and then kept. A star so draws one card, not three.
   const copy = item.kind === "vehicle" ? item.copy : MIDDLE_ROUND;
-  const [built, setBuilt] = useState(copy === MIDDLE_ROUND);
-  useEffect(() => {
-    if (built) return;
-    // One card per step: the round before the middle first, then the one after, each card in deck order.
-    const order = (copy < MIDDLE_ROUND ? 0 : Math.max(1, cycle)) + slot;
-    const t = setTimeout(() => setBuilt(true), COPY_DELAY + order * COPY_STEP);
-    return () => clearTimeout(t);
-  }, [built, copy, cycle, slot]);
+  const edge = (copy === MIDDLE_ROUND - 1 && slot === cycle - 1) || (copy === MIDDLE_ROUND + 1 && slot === 0);
+  const [built, setBuilt] = useState(copy === MIDDLE_ROUND || edge || near);
+  if (near && !built) setBuilt(true);
   const motion = useMemo(() => {
     if (!animate) return null;
     // Looping, the first card is also in view as the round wraps back to 0 (like the first dot).

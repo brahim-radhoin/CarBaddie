@@ -182,8 +182,9 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   at a time, every row with a chevron because every row opens something; a card that leaves the middle goes back to Due, every copy of it (`resetDeckCardTabs`). The name (a button beside the star) and a
   round arrow floating at the card's bottom right (no band of its own; the content ends above it) open the vehicle. Down to the tabs the card stays put and only what is under them scrolls, unless that leaves under 180 px (then the whole card scrolls). The other vehicles row keeps its space when empty, so the deck's height (and every card) never changes on a star. Card categories fade with an opacity spring
   (`FadeOnChange`), not a Reanimated entering animation: those stayed invisible on a card rebuilt inside the deck
-  list. Deck cells are keyed by vehicle and copy, so a star builds only the new card's copies (the middle round's at
-  once, the others after 250 ms, one every 120 ms), and the list builds three cards first and the rest two at a time.
+  list. Deck cells are keyed by vehicle and copy, and only the middle round's copies plus one card each side
+  are drawn; another copy is drawn once the card in view comes next to it, then kept (`near`; on Android every SVG is
+  rendered into a bitmap on the main thread, so a card is costly). A star so draws one card, and the list builds three cards first and the rest two at a time.
   When the deck changes the list moves in a layout effect, in the same frame (a frame later it showed a shrunk card, then jumped). Every icon is an SVG path (`Icon` in `components/Controls.tsx`), no
   native symbol views outside the tab bar: one per row made long lists stall on Android. The vehicle page shows the outline small beside the name (`MiniOutline`):
   opened from the card, it starts at the card outline's measured spot and size (`src/outlineFlight.ts`), fully
