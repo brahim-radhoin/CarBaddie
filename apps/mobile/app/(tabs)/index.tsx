@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Animated, Easing, PixelRatio, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { Tap } from "@/components/Tap";
 import { Skeleton } from "@/components/Skeleton";
@@ -63,10 +63,19 @@ export default function GarageScreen() {
   const loop = loopDeck && several;
   // Depth while swiping: the card in view full size, its neighbours a little smaller and dimmer.
   const animate = several && !reduceMotion;
-  const cardWidth = several ? Math.round(width * 0.86) : width - SIDE * 2;
-  const interval = cardWidth + GAP;
+  // Measured in whole pixels: Android snaps by a whole number of pixels (it drops the fraction), so a card
+  // laid out at a fractional width drifted off the snap point a little more with every card along, and each
+  // swipe ended off-centre and had to glide back.
+  const density = PixelRatio.get();
+  const toPx = (dp: number) => Math.round(dp * density);
+  const cardPx = toPx(several ? width * 0.86 : width - SIDE * 2);
+  const intervalPx = cardPx + toPx(GAP);
+  const cardWidth = cardPx / density;
+  const interval = intervalPx / density;
   // With several cards the one in view sits in the middle, its neighbours peeking in on both sides.
-  const sidePad = several ? Math.round((width - cardWidth) / 2) : SIDE;
+  const sidePad = (several ? Math.round((toPx(width) - cardPx) / 2) : toPx(SIDE)) / density;
+  // Half a pixel over, so float rounding can't truncate it to one pixel short.
+  const snapInterval = (intervalPx + 0.5) / density;
   // The row for the dots is kept even with one card, so starring a second vehicle doesn't shrink the card.
   const cardHeight = Math.max(0, areaHeight - DOTS_ROW - 8);
   const start = loop ? n * Math.floor(LOOP_ROUNDS / 2) : 0;
@@ -282,7 +291,7 @@ export default function GarageScreen() {
             data={data}
             keyExtractor={(item) => item.key}
             showsHorizontalScrollIndicator={false}
-            snapToInterval={interval}
+            snapToInterval={snapInterval}
             snapToAlignment="start"
             decelerationRate="fast"
             disableIntervalMomentum
@@ -314,13 +323,14 @@ export default function GarageScreen() {
             renderItem={({ item, index: i }) => (
               <DeckCell
                 item={item}
-                index={i}
                 interval={interval}
                 cardWidth={cardWidth}
                 cardHeight={cardHeight}
                 ghostWidth={Math.round(width * 0.4)}
                 animate={animate}
-                scrollX={scrollX}
+                scrollX={(round ?? scrollX) as Animated.Value}
+                slot={loop ? i % n : i}
+                cycle={loop ? n : 0}
                 onSheet={setSheet}
                 beforeUnstar={leaveDeck}
                 onAdd={addVehicle}
@@ -359,10 +369,13 @@ export default function GarageScreen() {
  * it), so where the list thinks a card is and where it is drawn are the same: snapping and centring line up.
  */
 const DeckCell = memo(function DeckCell({
-  item, index, interval, cardWidth, cardHeight, ghostWidth, animate, scrollX, onSheet, beforeUnstar, onAdd,
+  item, slot, cycle, interval, cardWidth, cardHeight, ghostWidth, animate, scrollX, onSheet, beforeUnstar, onAdd,
 }: {
   item: DeckItem;
-  index: number;
+  /** Where the card sits: its index, or when looping its place in one round (scrollX is then that round). */
+  slot: number;
+  /** Cards in one round when looping, else 0. */
+  cycle: number;
   interval: number;
   cardWidth: number;
   cardHeight: number;
@@ -376,12 +389,13 @@ const DeckCell = memo(function DeckCell({
   const { colors } = useTheme();
   const motion = useMemo(() => {
     if (!animate) return null;
-    const inputRange = [(index - 1) * interval, index * interval, (index + 1) * interval];
-    return {
-      opacity: scrollX.interpolate({ inputRange, outputRange: [0.6, 1, 0.6], extrapolate: "clamp" }),
-      transform: [{ scale: scrollX.interpolate({ inputRange, outputRange: [0.93, 1, 0.93], extrapolate: "clamp" }) }],
-    };
-  }, [animate, index, interval, scrollX]);
+    // Looping, the first card is also in view as the round wraps back to 0 (like the first dot).
+    const wraps = cycle > 0 && slot === 0;
+    const inputRange = wraps ? [0, interval, (cycle - 1) * interval, cycle * interval] : [(slot - 1) * interval, slot * interval, (slot + 1) * interval];
+    const near = wraps ? [1, 0, 0, 1] : [0, 1, 0];
+    const lerp = (lo: number) => scrollX.interpolate({ inputRange, outputRange: near.map((v) => lo + (1 - lo) * v), extrapolate: "clamp" });
+    return { opacity: lerp(0.6), transform: [{ scale: lerp(0.93) }] };
+  }, [animate, slot, cycle, interval, scrollX]);
   if (item.kind === "add") {
     return (
       <Tap

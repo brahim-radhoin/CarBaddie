@@ -186,7 +186,7 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   vehicles list and, when nothing is starred, the "Star a vehicle" card (mobile `StarPrompt`, desktop a hint). A
   vehicle created while nothing is starred is starred by core `createVehicle`. The deck loops by default
   (`appearance.loop_deck` "0" = off); with several cards the one in view is centred and a swipe that comes to
-  rest between cards glides to the nearest one (`settle` in the garage screen). When the deck changes (a star,
+  rest between cards glides to the nearest one (`settle` in the garage screen). Card widths, gap and padding are whole pixels (Android truncates `snapToInterval` to whole pixels, so fractional widths drifted off-centre card by card); looping cards ease by their place in one round (`Animated.modulo`), so moving back to the middle copy changes nothing drawn. When the deck changes (a star,
   a sync) the vehicle in view stays in view, by id, and the list is scrolled there (else the card now at its
   place), so the Add visit bar always names the card shown. Starring plays the burst from the tap and saves
   about 380 ms later (a starred row leaves the other vehicles list at once, fading and folding its height away so the rows below and the sheet edge follow; no layout transitions inside a Modal, they start from the wrong place on Android). Unstarring the card in view: the deck slides
