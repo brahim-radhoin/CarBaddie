@@ -2,7 +2,6 @@ import { StyleSheet, Pressable, View, Alert, RefreshControl } from "react-native
 import { usePullToSync } from "@/src/hooks/usePullToSync";
 import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import Svg, { Polyline } from "react-native-svg";
 import Animated, { FadeIn, LayoutAnimationConfig } from "react-native-reanimated";
 import { PickerField } from "@/components/PickerField";
 import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
@@ -11,7 +10,7 @@ import { YearInReview } from "@/components/YearInReview";
 import { RollingNumber } from "@/components/RollingNumber";
 import { FilterChips } from "@/components/FilterChips";
 import { MiniOutline, OutlineSheet, ServicesSheet, type SheetTarget } from "@/components/Garage";
-import { MonthByMonth, PaceAndForecast, WhereMoneyGoes } from "@/components/Insights";
+import { MonthByMonth, PaceAndForecast, SpentByYear, WhereMoneyGoes } from "@/components/Insights";
 import { FuelStats } from "@/components/FuelStats";
 import { formatISO } from "@/src/dates";
 import {
@@ -29,6 +28,7 @@ import {
   monthlyActivity,
   projectDueDates,
   spendingByPlace,
+  spendingByYear,
   spendingByZone,
   fuelTypeLabel,
   groupByMonth,
@@ -45,9 +45,12 @@ import { useVehicle, useServiceTypeSummaries, useServiceTypes, useDeleteVehicle,
 import { useUpcomingMaintenance } from "@/src/hooks/useUpcomingMaintenance";
 import { ScreenSkeleton } from "@/components/Skeleton";
 import { Text, TextInput } from "@/components/Themed";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo, type ComponentRef } from "react";
 import { useUnits } from "@/src/hooks/useUnits";
 import type { ServiceEventRead } from "@/src/types";
+
+/** Activity shows this many visits, and this many more each time the list is scrolled near its end. */
+const VISIT_PAGE = 20;
 
 /** The Stats tab's parts. */
 const STATS_PARTS = [["summary", "Summary"], ["maintenance", "Maintenance"], ["fuel", "Fuel"], ["pace", "Pace"]] as const;
@@ -81,6 +84,11 @@ export default function VehicleDetailScreen() {
   const [sort, setSort] = useState<OverviewSort>("due");
   const [search, setSearch] = useState("");
   const [newestFirst, setNewestFirst] = useState(true);
+  // Activity draws its visits a page at a time as the list is scrolled, so a long history stays light.
+  const [visitLimit, setVisitLimit] = useState(VISIT_PAGE);
+  useEffect(() => setVisitLimit(VISIT_PAGE), [search, newestFirst, activeTab]);
+  const scrollRef = useRef<ComponentRef<typeof KeyboardAwareScrollView>>(null);
+  const tabsY = useRef(0);
   const costs = useMemo(() => (vehicle ? summariseCosts(vehicle, todayISO()) : null), [vehicle]);
 
   const upcomingItems = useUpcomingMaintenance({
@@ -100,6 +108,7 @@ export default function VehicleDetailScreen() {
       forecast: forecastSpending(vehicle, allServiceTypes, due, pace, today),
       zones: spendingByZone(vehicle),
       places: spendingByPlace(visits, vehicle.fuel_entries),
+      years: spendingByYear(vehicle, today),
     };
   }, [vehicle, upcomingItems, allServiceTypes, visits]);
 
@@ -128,7 +137,7 @@ export default function VehicleDetailScreen() {
           <Text style={[styles.logService, { color: colors.text, flex: 1 }]} numberOfLines={full ? undefined : 1}>
             {visit.items.map((item) => item.service_type?.name ?? "Service").join(" + ") || "Service"}
           </Text>
-          <Text style={[styles.logCost, { color: colors.primary }]}>{units.money(visit.total_cost_cents)}</Text>
+          <Text style={[styles.logCost, { color: colors.primary }]}>{units.money(visit.total_cost_milli)}</Text>
         </View>
         <View style={styles.logMeta}>
           <Text style={[styles.logDetail, { color: colors.textMuted }]}>{formatISO(visit.date)}</Text>
@@ -145,7 +154,7 @@ export default function VehicleDetailScreen() {
             <View key={item.id} style={[styles.itemRow, { borderTopColor: colors.border }]}>
               <View style={styles.logHeader}>
                 <Text style={[styles.logDetail, { color: colors.text }]}>{item.service_type?.name ?? "Service"}</Text>
-                <Text style={[styles.logDetail, { color: colors.textMuted }]}>{units.money(item.cost_cents)}</Text>
+                <Text style={[styles.logDetail, { color: colors.textMuted }]}>{units.money(item.cost_milli)}</Text>
               </View>
               {item.notes && <Text style={[styles.logNotes, { color: colors.textSecondary }]}>{item.notes}</Text>}
             </View>
@@ -180,6 +189,15 @@ export default function VehicleDetailScreen() {
 
   return (
     <KeyboardAwareScrollView overScrollMode="never"
+      ref={scrollRef}
+      scrollEventThrottle={100}
+      onScroll={(e) => {
+        if (activeTab !== "activity") return;
+        const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+        if (contentSize.height - layoutMeasurement.height - contentOffset.y < 800) {
+          setVisitLimit((n) => (n < visits.length ? n + VISIT_PAGE : n));
+        }
+      }}
       bottomOffset={24}
       keyboardShouldPersistTaps="handled"
       style={[styles.container, { backgroundColor: colors.background }]}
@@ -226,7 +244,7 @@ export default function VehicleDetailScreen() {
           <View style={styles.kpi}>
             {/* The currency sits in the label, as the unit does for the odometer, so long amounts fit */}
             <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Total spent ({units.currencySymbol})</Text>
-            <RollingNumber text={units.amount(costs!.total_cents)} style={[styles.kpiValue, figures, { color: colors.text }]} />
+            <RollingNumber text={units.amount(costs!.total_milli)} style={[styles.kpiValue, figures, { color: colors.text }]} />
           </View>
           <View style={styles.kpi}>
             <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>Last service</Text>
@@ -236,12 +254,24 @@ export default function VehicleDetailScreen() {
           </View>
         </View>
 
-        <View style={[styles.statusRow, { borderTopColor: colors.border }]} accessible>
+        {/* Opens the Overview's Due list */}
+        <Pressable
+          style={({ pressed }) => [styles.statusRow, { borderTopColor: colors.border }, pressed && { backgroundColor: colors.raised }]}
+          onPress={() => {
+            setActiveTab("overview");
+            setFilter("due");
+            scrollRef.current?.scrollTo({ y: Math.max(0, tabsY.current - 8), animated: true });
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={summariseStatuses(upcomingItems)}
+          accessibilityHint="Shows what is due"
+        >
           <StatusDot status={overdueItems.length > 0 ? "overdue" : dueSoonItems.length > 0 ? "soon" : "ok"} />
           <Text style={[styles.statusText, { color: colors.textSecondary }]}>
             {summariseStatuses(upcomingItems)}
           </Text>
-        </View>
+          <Icon name="chevron" color={colors.textMuted} size={14} />
+        </Pressable>
       </View>
 
       <Button label="Add visit" onPress={() => router.push(`/vehicle/${id}/add-log`)} style={styles.primaryAction} />
@@ -253,6 +283,7 @@ export default function VehicleDetailScreen() {
       />
 
       {/* Tab switcher: a pill that slides, then the tab's content fades in */}
+      <View onLayout={(e) => { tabsY.current = e.nativeEvent.layout.y; }} />
       <SegmentedTabs
         options={[
           ["overview", "Overview"],
@@ -325,7 +356,7 @@ export default function VehicleDetailScreen() {
                             {[
                               row.lastDate ? `Last ${formatISO(row.lastDate)}${row.lastMileage != null ? ` at ${units.distance(row.lastMileage)}` : ""}` : null,
                               `${row.logCount} ${row.logCount === 1 ? "log" : "logs"}`,
-                              units.money(row.totalCents),
+                              units.money(row.totalMilli),
                             ].filter(Boolean).join(" · ")}
                           </Text>
                         )}
@@ -345,7 +376,7 @@ export default function VehicleDetailScreen() {
       {/* TAB 3: ACTIVITY — visits by month, searchable (desktop's Activity tab) */}
       {activeTab === "activity" && (() => {
         const matching = visits.filter((visit) => visitMatches(visit, search));
-        const groups = groupByMonth(newestFirst ? matching : [...matching].reverse());
+        const groups = groupByMonth((newestFirst ? matching : [...matching].reverse()).slice(0, visitLimit));
         return (
           <View style={styles.tabContent}>
             <View style={styles.activityTools}>
@@ -391,18 +422,13 @@ export default function VehicleDetailScreen() {
       {/* STATS: what it has cost and how it drives, in four parts (the same figures as desktop's Stats tab:
           core summariseYear, summariseCosts, insights.ts) */}
       {activeTab === "stats" && costs && (() => {
-        const top = costs.top_service_types[0]?.total_cents ?? 0;
-        const points = costs.cumulative;
-        const max = points[points.length - 1]?.cumulative_cents ?? 0;
-        const line = points.length > 1 && max > 0
-          ? points.map((p, i) => `${(i / (points.length - 1)) * 300},${100 - (p.cumulative_cents / max) * 96 - 2}`).join(" ")
-          : null;
+        const top = costs.top_service_types[0]?.total_milli ?? 0;
         const cards: [string, string, string][] = [
           ["Odometer", units.distance(vehicle.current_mileage ?? 0),
             costs.distance_km != null ? `${units.distance(costs.distance_km)} since you got it` : "Starting odometer not set"],
-          ["Total spent", units.money(costs.total_cents),
-            costs.cost_per_km_cents != null ? units.perThousand(costs.cost_per_km_cents) : `${units.money(costs.this_year_cents)} this year`],
-          ["Service logs", String(costs.log_count), `${units.money(costs.average_cents)} on average`],
+          ["Total spent", units.money(costs.total_milli),
+            costs.cost_per_km_milli != null ? units.perThousand(costs.cost_per_km_milli) : `${units.money(costs.this_year_milli)} this year`],
+          ["Service logs", String(costs.log_count), `${units.money(costs.average_milli)} on average`],
           ["Last service", costs.days_since_last_service != null ? formatDaysAgo(costs.days_since_last_service) : "No services yet",
             costs.last_service_date ? formatISO(costs.last_service_date) : "No service logs yet"],
         ];
@@ -435,17 +461,7 @@ export default function VehicleDetailScreen() {
                   </View>
                 ) : (
                   <>
-                    <View style={[styles.costPanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                      <View style={styles.sectionHeaderRow}>
-                        <Text style={[styles.monthTitle, { color: colors.text }]}>Spent over time</Text>
-                        <Text style={[styles.logDetail, figures, { color: colors.textMuted }]}>{units.money(costs.this_year_cents)} this year</Text>
-                      </View>
-                      {line && (
-                        <Svg width="100%" height={100} viewBox="0 0 300 100" preserveAspectRatio="none" accessibilityLabel={`Total spent over time, ${units.money(max)} in all`}>
-                          <Polyline points={line} fill="none" stroke={colors.accent} strokeWidth={2} />
-                        </Svg>
-                      )}
-                    </View>
+                    {insights && <SpentByYear years={insights.years} units={units} />}
                     <View style={[styles.costPanel, { backgroundColor: colors.card, borderColor: colors.border }]}>
                       <View style={styles.sectionHeaderRow}>
                         <Text style={[styles.monthTitle, { color: colors.text }]}>Spent by service type</Text>
@@ -458,10 +474,10 @@ export default function VehicleDetailScreen() {
                           <View key={t.service_type_id} style={styles.barRow} accessible>
                             <View style={styles.logHeader}>
                               <Text style={[styles.logDetail, { color: colors.text, flex: 1 }]} numberOfLines={1}>{t.name}</Text>
-                              <Text style={[styles.logDetail, figures, { color: colors.text }]}>{units.money(t.total_cents)}</Text>
+                              <Text style={[styles.logDetail, figures, { color: colors.text }]}>{units.money(t.total_milli)}</Text>
                             </View>
                             <View style={[styles.barTrack, { backgroundColor: colors.raised }]}>
-                              <View style={[styles.barFill, { width: `${(t.total_cents / top) * 100}%`, backgroundColor: colors.accent }]} />
+                              <View style={[styles.barFill, { width: `${(t.total_milli / top) * 100}%`, backgroundColor: colors.accent }]} />
                             </View>
                             <Text style={[styles.logDetail, { color: colors.textMuted }]}>{t.log_count} {t.log_count === 1 ? "log" : "logs"}</Text>
                           </View>
@@ -526,7 +542,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   kpiValue: { ...TEXT.heading },
   kpiLabelRow: { flexDirection: "row", alignItems: "center", gap: 2, marginBottom: 2 },
   kpiLabel: { ...TEXT.label, marginBottom: 2 },
-  statusRow: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, marginTop: 12, paddingTop: 12 },
+  statusRow: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, marginTop: 12, paddingTop: 12, minHeight: 48 },
   statusText: { ...TEXT.caption, flex: 1 },
   primaryAction: { marginBottom: 16 },
   urgentAction: { alignSelf: "flex-end" },

@@ -13,7 +13,7 @@ export function VehicleCard({ vehicle }: VehicleCardProps) {
   const units = useUnits();
 
   const logs = vehicle.maintenance_logs ?? [];
-  const totalCostCents = logs.reduce((sum, l) => sum + l.cost_cents, 0);
+  const totalCostMilli = logs.reduce((sum, l) => sum + l.cost_milli, 0);
   const currentMileage = vehicle.current_mileage;
 
   return (
@@ -45,7 +45,7 @@ export function VehicleCard({ vehicle }: VehicleCardProps) {
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Total spent</dt>
-          <dd className="mt-0.5 text-base font-medium tabular-nums text-foreground">{units.money(totalCostCents)}</dd>
+          <dd className="mt-0.5 text-base font-medium tabular-nums text-foreground">{units.money(totalCostMilli)}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Logs</dt>

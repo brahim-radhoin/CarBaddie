@@ -65,12 +65,12 @@ test("a visit is created, edited and deleted with its items and their values", a
     shop: "  Joe's Garage ",
     notes: "Annual service",
     items: [
-      { service_type_id: OIL, cost_cents: 5000, custom_field_values: [{ field_id: grade.id, value: "0W-20" }] },
-      { service_type_id: FILTER, cost_cents: 1250, notes: "OEM filter" },
+      { service_type_id: OIL, cost_milli: 5000, custom_field_values: [{ field_id: grade.id, value: "0W-20" }] },
+      { service_type_id: FILTER, cost_milli: 1250, notes: "OEM filter" },
     ],
   });
   assert.equal(visit.shop, "Joe's Garage");
-  assert.equal(visit.total_cost_cents, 6250);
+  assert.equal(visit.total_cost_milli, 6250);
   assert.deepEqual(visit.items.map((i) => [i.service_type_id, i.date, i.mileage, i.event_id]), [
     [OIL, "2025-06-01", 95000, visit.id],
     [FILTER, "2025-06-01", 95000, visit.id],
@@ -80,9 +80,9 @@ test("a visit is created, edited and deleted with its items and their values", a
   assert.equal((await repo.getVehicleById(v.id))!.maintenance_logs.length, 2);
 
   // A standalone log is listed as a visit of its own, by date.
-  const single = await repo.createMaintenanceLog(v.id, { date: "2025-07-01", mileage: 96000, cost_cents: 900, service_type_id: TIRES });
+  const single = await repo.createMaintenanceLog(v.id, { date: "2025-07-01", mileage: 96000, cost_milli: 900, service_type_id: TIRES });
   const visits = await repo.getVisitsForVehicle(v.id);
-  assert.deepEqual(visits.map((x) => [x.id, x.standalone ?? false, x.items.length, x.total_cost_cents]), [
+  assert.deepEqual(visits.map((x) => [x.id, x.standalone ?? false, x.items.length, x.total_cost_milli]), [
     [single.id, true, 1, 900],
     [visit.id, false, 2, 6250],
   ]);
@@ -95,13 +95,13 @@ test("a visit is created, edited and deleted with its items and their values", a
     mileage: 95010,
     shop: "",
     items: [
-      { id: oilItem.id, service_type_id: OIL, cost_cents: 5500, custom_field_values: [{ field_id: grade.id, value: "5W-30" }] },
-      { service_type_id: TIRES, cost_cents: 0 },
+      { id: oilItem.id, service_type_id: OIL, cost_milli: 5500, custom_field_values: [{ field_id: grade.id, value: "5W-30" }] },
+      { service_type_id: TIRES, cost_milli: 0 },
     ],
   });
   assert.equal(edited.shop, null);
   assert.equal(edited.notes, "Annual service", "fields left out are kept");
-  assert.deepEqual(edited.items.map((i) => [i.service_type_id, i.cost_cents, i.date, i.mileage]), [
+  assert.deepEqual(edited.items.map((i) => [i.service_type_id, i.cost_milli, i.date, i.mileage]), [
     [OIL, 5500, "2025-06-02", 95010],
     [TIRES, 0, "2025-06-02", 95010],
   ]);
@@ -123,10 +123,10 @@ test("a visit is created, edited and deleted with its items and their values", a
   assert.equal(n, 0, "values of deleted items are tombstoned");
 
   // Deleting a visit's last item deletes the visit; deleting the vehicle deletes its visits.
-  const two = await repo.createServiceEvent(v.id, { date: "2025-08-01", mileage: 97000, items: [{ service_type_id: OIL, cost_cents: 1 }] });
+  const two = await repo.createServiceEvent(v.id, { date: "2025-08-01", mileage: 97000, items: [{ service_type_id: OIL, cost_milli: 1 }] });
   await repo.deleteMaintenanceLog(two.items[0].id);
   assert.equal(await repo.getServiceEvent(two.id), null);
-  const three = await repo.createServiceEvent(v.id, { date: "2025-09-01", mileage: 98000, items: [{ service_type_id: OIL, cost_cents: 1 }] });
+  const three = await repo.createServiceEvent(v.id, { date: "2025-09-01", mileage: 98000, items: [{ service_type_id: OIL, cost_milli: 1 }] });
   await repo.deleteVehicle(v.id);
   assert.equal(await repo.getServiceEvent(three.id), null);
 });
@@ -140,10 +140,10 @@ test("visit edits are validated", async () => {
     return true;
   });
   await assert.rejects(
-    repo.createServiceEvent(v.id, { date: "2025-01-01", mileage: 1, items: [{ service_type_id: OIL, cost_cents: 1.5 }] }),
-    (e: unknown) => e instanceof ValidationError && "items.0.cost_cents" in e.fieldErrors,
+    repo.createServiceEvent(v.id, { date: "2025-01-01", mileage: 1, items: [{ service_type_id: OIL, cost_milli: 1.5 }] }),
+    (e: unknown) => e instanceof ValidationError && "items.0.cost_milli" in e.fieldErrors,
   );
-  const visit = await repo.createServiceEvent(v.id, { date: "2025-01-01", mileage: 1, items: [{ service_type_id: OIL, cost_cents: 0 }] });
+  const visit = await repo.createServiceEvent(v.id, { date: "2025-01-01", mileage: 1, items: [{ service_type_id: OIL, cost_milli: 0 }] });
   await assert.rejects(repo.updateServiceEvent(visit.id, { items: [] }), ValidationError);
   assert.equal((await repo.updateServiceEvent(visit.id, { notes: "ok" })).notes, "ok", "partial updates only check given fields");
   await repo.deleteServiceEvent(visit.id);
@@ -205,8 +205,8 @@ test("a visit syncs between devices, edits come back, and deletes cascade on bot
   const visit = await a.repo.createServiceEvent(v.id, {
     date: "2025-05-01", mileage: 60000, shop: "Dealer",
     items: [
-      { service_type_id: OIL, cost_cents: 7000, custom_field_values: [{ field_id: grade.id, value: "5W-30" }] },
-      { service_type_id: FILTER, cost_cents: 1500 },
+      { service_type_id: OIL, cost_milli: 7000, custom_field_values: [{ field_id: grade.id, value: "5W-30" }] },
+      { service_type_id: FILTER, cost_milli: 1500 },
     ],
   });
   await a.sync(drive);
@@ -215,13 +215,13 @@ test("a visit syncs between devices, edits come back, and deletes cascade on bot
 
   await b.repo.updateServiceEvent(visit.id, {
     shop: "Dealer (warranty)",
-    items: [{ id: visit.items[0].id, service_type_id: OIL, cost_cents: 0 }, { service_type_id: TIRES, cost_cents: 2000 }],
+    items: [{ id: visit.items[0].id, service_type_id: OIL, cost_milli: 0 }, { service_type_id: TIRES, cost_milli: 2000 }],
   });
   await b.sync(drive);
   await a.sync(drive);
   const onA = (await a.repo.getServiceEvent(visit.id))!;
   assert.equal(onA.shop, "Dealer (warranty)");
-  assert.deepEqual(onA.items.map((i) => [i.service_type_id, i.cost_cents]), [[OIL, 0], [TIRES, 2000]]);
+  assert.deepEqual(onA.items.map((i) => [i.service_type_id, i.cost_milli]), [[OIL, 0], [TIRES, 2000]]);
   assert.deepEqual(await liveState(a.db), await liveState(b.db));
 
   await a.repo.deleteServiceEvent(visit.id);
@@ -232,12 +232,12 @@ test("a visit syncs between devices, edits come back, and deletes cascade on bot
   assert.deepEqual(await liveState(a.db), await liveState(b.db));
 
   // An item added on one device while the vehicle is deleted on the other ends up deleted too.
-  const again = await a.repo.createServiceEvent(v.id, { date: "2025-06-01", mileage: 61000, items: [{ service_type_id: OIL, cost_cents: 1 }] });
+  const again = await a.repo.createServiceEvent(v.id, { date: "2025-06-01", mileage: 61000, items: [{ service_type_id: OIL, cost_milli: 1 }] });
   await a.sync(drive);
   await b.sync(drive);
   await b.repo.deleteVehicle(v.id);
   await a.repo.updateServiceEvent(again.id, {
-    items: [{ id: again.items[0].id, service_type_id: OIL, cost_cents: 1 }, { service_type_id: FILTER, cost_cents: 2 }],
+    items: [{ id: again.items[0].id, service_type_id: OIL, cost_milli: 1 }, { service_type_id: FILTER, cost_milli: 2 }],
   });
   await b.sync(drive);
   await a.sync(drive);
@@ -254,8 +254,8 @@ test("a log pushed with a migrated visit brings the visit to a device that never
   const drive = memoryDrive();
   const a = await device();
   const v = await a.repo.createVehicle({ make: "Kia", model: "Rio" });
-  const l1 = await a.repo.createMaintenanceLog(v.id, { date: "2025-02-01", mileage: 1000, cost_cents: 100, service_type_id: OIL });
-  const l2 = await a.repo.createMaintenanceLog(v.id, { date: "2025-02-01", mileage: 1000, cost_cents: 0, service_type_id: FILTER });
+  const l1 = await a.repo.createMaintenanceLog(v.id, { date: "2025-02-01", mileage: 1000, cost_milli: 100, service_type_id: OIL });
+  const l2 = await a.repo.createMaintenanceLog(v.id, { date: "2025-02-01", mileage: 1000, cost_milli: 0, service_type_id: FILTER });
   await a.sync(drive);
 
   // What v7 does on a device that has already pushed these logs: a SEED_STAMP visit, logs untouched.
@@ -280,8 +280,8 @@ test("merging two vehicles with the same VIN moves the visits to the survivor", 
   const vin = "1HGCM82633A004352";
   const va = await a.repo.createVehicle({ make: "Honda", model: "Accord", vin });
   const vb = await b.repo.createVehicle({ make: "Honda", model: "Accord", vin });
-  const ea = await a.repo.createServiceEvent(va.id, { date: "2025-01-01", mileage: 10, items: [{ service_type_id: OIL, cost_cents: 1 }] });
-  const eb = await b.repo.createServiceEvent(vb.id, { date: "2025-02-01", mileage: 20, items: [{ service_type_id: OIL, cost_cents: 2 }] });
+  const ea = await a.repo.createServiceEvent(va.id, { date: "2025-01-01", mileage: 10, items: [{ service_type_id: OIL, cost_milli: 1 }] });
+  const eb = await b.repo.createServiceEvent(vb.id, { date: "2025-02-01", mileage: 20, items: [{ service_type_id: OIL, cost_milli: 2 }] });
 
   await a.sync(drive);
   await b.sync(drive);
@@ -304,11 +304,11 @@ test("visits survive a backup round trip, and older files import as standalone l
   await a.repo.createServiceEvent(v.id, {
     date: "2025-06-01", mileage: 5000, shop: "Quick Lube", notes: "first service",
     items: [
-      { service_type_id: OIL, cost_cents: 4000, custom_field_values: [{ field_id: grade.id, value: "0W-20" }] },
-      { service_type_id: FILTER, cost_cents: 900 },
+      { service_type_id: OIL, cost_milli: 4000, custom_field_values: [{ field_id: grade.id, value: "0W-20" }] },
+      { service_type_id: FILTER, cost_milli: 900 },
     ],
   });
-  await a.repo.createMaintenanceLog(v.id, { date: "2025-07-01", mileage: 6000, cost_cents: 300, service_type_id: TIRES });
+  await a.repo.createMaintenanceLog(v.id, { date: "2025-07-01", mileage: 6000, cost_milli: 300, service_type_id: TIRES });
 
   const file = parseBackup(JSON.parse(JSON.stringify(await a.repo.exportBackup({}))));
   assert.equal(file.vehicles[0].service_events?.length, 1);
@@ -319,7 +319,7 @@ test("visits survive a backup round trip, and older files import as standalone l
   const [imported] = await b.repo.getAllVehicles();
   const visits = await b.repo.getVisitsForVehicle(imported.id);
   assert.deepEqual(
-    visits.map((x) => [x.date, x.shop, x.notes, x.standalone ?? false, x.items.map((i) => [i.service_type_id, i.cost_cents])]),
+    visits.map((x) => [x.date, x.shop, x.notes, x.standalone ?? false, x.items.map((i) => [i.service_type_id, i.cost_milli])]),
     [
       ["2025-07-01", null, null, true, [[TIRES, 300]]],
       ["2025-06-01", "Quick Lube", "first service", false, [[OIL, 4000], [FILTER, 900]]],

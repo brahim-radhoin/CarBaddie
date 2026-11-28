@@ -5,8 +5,8 @@ import { formatDaysAgo } from "../src/dates.ts";
 
 const oil = { name: "Oil change" };
 const tyres = { name: "Tyres" };
-const log = (date: string, cost_cents: number, type?: { id: string; t: { name: string } }) => ({
-  date, cost_cents, service_type_id: type?.id ?? null, service_type: type?.t ?? null,
+const log = (date: string, cost_milli: number, type?: { id: string; t: { name: string } }) => ({
+  date, cost_milli, service_type_id: type?.id ?? null, service_type: type?.t ?? null,
 });
 
 test("a vehicle's costs: totals, this year, average, per km, by service type, running total", () => {
@@ -23,27 +23,27 @@ test("a vehicle's costs: totals, this year, average, per km, by service type, ru
     },
     "2026-06-01",
   );
-  assert.equal(s.total_cents, 51000);
-  assert.equal(s.this_year_cents, 6000);
+  assert.equal(s.total_milli, 51000);
+  assert.equal(s.this_year_milli, 6000);
   assert.equal(s.log_count, 4);
-  assert.equal(s.average_cents, 12750);
+  assert.equal(s.average_milli, 12750);
   assert.equal(s.distance_km, 20000);
-  assert.equal(s.cost_per_km_cents, 51000 / 20000);
+  assert.equal(s.cost_per_km_milli, 51000 / 20000);
   assert.equal(s.last_service_date, "2026-03-01");
   assert.equal(s.days_since_last_service, 92);
-  assert.deepEqual(s.top_service_types.map((t) => [t.name, t.total_cents, t.log_count]), [["Tyres", 40000, 1], ["Oil change", 11000, 2]]);
+  assert.deepEqual(s.top_service_types.map((t) => [t.name, t.total_milli, t.log_count]), [["Tyres", 40000, 1], ["Oil change", 11000, 2]]);
   assert.deepEqual(s.cumulative, [
-    { date: "2025-02-01", cumulative_cents: 0 },
-    { date: "2025-11-01", cumulative_cents: 45000 },
-    { date: "2026-03-01", cumulative_cents: 51000 },
+    { date: "2025-02-01", cumulative_milli: 0 },
+    { date: "2025-11-01", cumulative_milli: 45000 },
+    { date: "2026-03-01", cumulative_milli: 51000 },
   ]);
 });
 
 test("without a starting odometer or logs there is no cost per km", () => {
   const none = summariseCosts({ initial_mileage: null, current_mileage: 5000, maintenance_logs: [log("2026-01-01", 100)] }, "2026-06-01");
-  assert.equal(none.cost_per_km_cents, null);
+  assert.equal(none.cost_per_km_milli, null);
   const empty = summariseCosts({ initial_mileage: 0, current_mileage: 5000, maintenance_logs: [] }, "2026-06-01");
-  assert.deepEqual([empty.cost_per_km_cents, empty.average_cents, empty.last_service_date, empty.days_since_last_service], [null, 0, null, null]);
+  assert.deepEqual([empty.cost_per_km_milli, empty.average_milli, empty.last_service_date, empty.days_since_last_service], [null, 0, null, null]);
 });
 
 test("activity is grouped by month in the order given, and searched by shop, notes or service type", () => {

@@ -3,7 +3,7 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import { useServiceType, useAddServiceType, useUpdateServiceType, useServiceTypes } from "../api";
 import { ServiceTypeCreate, ServiceTypeUpdate, CustomFieldCreate, ServiceTypeRead } from "../types";
 import { useUnits } from "../hooks/useUnits";
-import { ZONE_IDS, ZONE_LABEL, parseWholeNumber, serviceTypeZone } from "@carbaddie/core";
+import { VEHICLE_KINDS, ZONE_IDS, ZONE_LABEL, parseWholeNumber, serializeVehicleKinds, serviceTypeKinds, serviceTypeZone } from "@carbaddie/core";
 import { toast } from "sonner";
 
 // UI Components & Icons
@@ -79,6 +79,9 @@ export function AddEditServiceTypePage() {
   // Only a part the user picks is sent, so one a newer app set is kept.
   const [pickedZone, setPickedZone] = useState<string | null>(null);
   const zone = pickedZone ?? serviceTypeZone(isEditMode && serviceType ? serviceType : { slug: null, zone: null });
+  // Which kinds of vehicle it is for (as on the phone); sent only when changed, so kinds a newer app set are kept.
+  const [pickedKinds, setPickedKinds] = useState<string[] | null>(null);
+  const kinds = pickedKinds ?? serviceTypeKinds(isEditMode && serviceType ? serviceType : { slug: null, vehicle_kinds: null });
 
   useEffect(() => {
     if (isEditMode && serviceType) {
@@ -147,7 +150,10 @@ export function AddEditServiceTypePage() {
     }
     const km = typedKm != null ? units.fromDisplay(typedKm, serviceType?.recommended_interval_km) : undefined;
     const days = typedDays ?? undefined;
-    const zoneChange = pickedZone !== null ? { zone: pickedZone } : {};
+    const zoneChange = {
+      ...(pickedZone !== null ? { zone: pickedZone } : {}),
+      ...(pickedKinds !== null ? { vehicle_kinds: serializeVehicleKinds(pickedKinds) } : {}),
+    };
 
     if (isEditMode && serviceTypeId) {
       const payload: ServiceTypeUpdate = {
@@ -267,6 +273,28 @@ export function AddEditServiceTypePage() {
               </Select>
               <p className="text-sm text-foreground-secondary">Groups it in lists and marks that part on the garage outline</p>
             </div>
+
+            {/* Which vehicles it is for: the others don't list it, remind about it or offer it */}
+            <fieldset className="space-y-1.5">
+              <legend className="text-base font-medium text-foreground">For</legend>
+              <div className="flex flex-wrap gap-4 pt-1">
+                {VEHICLE_KINDS.map((k) => {
+                  const on = kinds.includes(k.id);
+                  const last = on && kinds.filter((x) => VEHICLE_KINDS.some((v) => v.id === x)).length === 1;
+                  return (
+                    <label key={k.id} className="flex items-center gap-2 text-base text-foreground">
+                      <Checkbox
+                        checked={on}
+                        disabled={last}
+                        onCheckedChange={(v) => setPickedKinds(v ? [...kinds, k.id] : kinds.filter((x) => x !== k.id))}
+                      />
+                      {k.plural}
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-sm text-foreground-secondary">Vehicles of other kinds don't list it, unless they already have it logged</p>
+            </fieldset>
           </div>
 
           {/* Recommended Intervals */}

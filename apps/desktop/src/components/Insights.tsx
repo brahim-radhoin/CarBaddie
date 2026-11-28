@@ -11,6 +11,7 @@ import {
   type MonthActivity,
   type ShopSpend,
   type SpendingForecast,
+  type YearSpend,
   type ZoneSpend,
 } from "@carbaddie/core";
 import type { useUnits } from "../hooks/useUnits";
@@ -46,6 +47,22 @@ export function BarRow({ label, value, share, detail }: { label: string; value: 
   );
 }
 
+/** Maintenance spent each year, newest first (core spendingByYear), as on the phone. */
+export function SpentByYear({ years, units }: { years: readonly YearSpend[]; units: Units }) {
+  if (years.length === 0) return null;
+  const top = Math.max(1, ...years.map((y) => y.total_milli));
+  const average = Math.round(years.reduce((s, y) => s + y.total_milli, 0) / years.length);
+  return (
+    <InsightPanel title="Spent by year" aside={`${units.money(average)} a year on average`}>
+      <div className="space-y-3">
+        {years.map((y) => (
+          <BarRow key={y.year} label={String(y.year)} value={units.money(y.total_milli)} share={y.total_milli / top} detail={`${y.log_count} ${y.log_count === 1 ? "log" : "logs"}`} />
+        ))}
+      </div>
+    </InsightPanel>
+  );
+}
+
 function Legend({ items }: { items: { label: string; strength: number }[] }) {
   return (
     <div className="mb-3 flex flex-wrap gap-4">
@@ -61,8 +78,8 @@ function Legend({ items }: { items: { label: string; strength: number }[] }) {
 
 /** Maintenance and fuel, month by month, for the last twelve months. */
 export function MonthByMonth({ activity, units }: { activity: readonly MonthActivity[]; units: Units }) {
-  const maint = activity.reduce((s, r) => s + r.maintenance_cents, 0);
-  const fuel = activity.reduce((s, r) => s + r.fuel_cents, 0);
+  const maint = activity.reduce((s, r) => s + r.maintenance_milli, 0);
+  const fuel = activity.reduce((s, r) => s + r.fuel_milli, 0);
   if (maint + fuel === 0) return null;
   return (
     <InsightPanel title="Month by month" aside={`${units.money(maint + fuel)} in 12 months`}>
@@ -76,10 +93,10 @@ export function MonthByMonth({ activity, units }: { activity: readonly MonthActi
             <Tooltip
               contentStyle={tooltipStyle}
               cursor={{ fill: "var(--secondary)", opacity: 0.4 }}
-              formatter={(v, name) => [units.money(Number(v ?? 0)), name === "maintenance_cents" ? "Maintenance" : "Fuel"]}
+              formatter={(v, name) => [units.money(Number(v ?? 0)), name === "maintenance_milli" ? "Maintenance" : "Fuel"]}
             />
-            <Bar dataKey="maintenance_cents" stackId="a" fill="var(--brand-accent)" radius={[0, 0, 0, 0]} />
-            <Bar dataKey="fuel_cents" stackId="a" fill="var(--brand-accent)" fillOpacity={0.4} radius={[2, 2, 0, 0]} />
+            <Bar dataKey="maintenance_milli" stackId="a" fill="var(--brand-accent)" radius={[0, 0, 0, 0]} />
+            <Bar dataKey="fuel_milli" stackId="a" fill="var(--brand-accent)" fillOpacity={0.4} radius={[2, 2, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -147,7 +164,7 @@ export function PaceAndForecast({
         <>
           <h4 className="mt-5 mb-1 text-lg font-semibold text-foreground">The next 12 months</h4>
           <p className="text-xs font-medium text-muted-foreground">Expected maintenance</p>
-          <p className="text-xl font-semibold text-foreground tabular-nums">{units.money(forecast.total_cents)}</p>
+          <p className="text-xl font-semibold text-foreground tabular-nums">{units.money(forecast.total_milli)}</p>
           <ul className="mt-1 space-y-0.5">
             {forecast.items.slice(0, 4).map((i) => (
               <li key={String(i.serviceTypeId)} className="flex justify-between gap-3 text-sm text-foreground-secondary">
@@ -175,7 +192,7 @@ export function WhereMoneyGoes({
   units: Units;
 }) {
   if (zones.length + garages.length + stations.length === 0) return null;
-  const top = zones[0]?.total_cents ?? 1;
+  const top = zones[0]?.total_milli ?? 1;
   const places = (title: string, list: readonly ShopSpend[], noun: [string, string]) =>
     list.length > 0 && (
       <>
@@ -187,7 +204,7 @@ export function WhereMoneyGoes({
                 <p className="truncate text-base text-foreground">{s.name}</p>
                 <p className="text-xs text-muted-foreground">{s.visits} {s.visits === 1 ? noun[0] : noun[1]}</p>
               </div>
-              <span className="text-base text-foreground tabular-nums">{units.money(s.total_cents)}</span>
+              <span className="text-base text-foreground tabular-nums">{units.money(s.total_milli)}</span>
             </li>
           ))}
         </ul>
@@ -199,7 +216,7 @@ export function WhereMoneyGoes({
         <>
           <p className="mb-2 text-xs font-medium text-muted-foreground">By part of the vehicle</p>
           <div className="space-y-3">
-            {zones.map((z) => <BarRow key={z.zone} label={z.label} value={units.money(z.total_cents)} share={z.total_cents / top} />)}
+            {zones.map((z) => <BarRow key={z.zone} label={z.label} value={units.money(z.total_milli)} share={z.total_milli / top} />)}
           </div>
         </>
       )}
@@ -225,11 +242,12 @@ function TrendChart({ data, format, name }: { data: { date: string; value: numbe
   );
 }
 
-/** Consumption and price per litre (or gallon) over time, on the Fuel tab. */
-export function FuelTrends({ trend, units }: { trend: FuelTrend; units: Units }) {
+/** Consumption over time and fuel spent month by month, on the Fuel tab (as on the phone). */
+export function FuelTrends({ trend, activity, units }: { trend: FuelTrend; activity: readonly MonthActivity[]; units: Units }) {
   const consumption = trend.consumption.map((c) => ({ date: c.date, value: units.consumptionValue(c.l_per_100km) }));
-  const price = trend.price.map((p) => ({ date: p.date, value: Number(units.fuelPriceInput(p.micro_per_litre)) }));
-  if (consumption.length === 0 && price.length < 2) return null;
+  const fuel = activity.reduce((s, r) => s + r.fuel_milli, 0);
+  const months = activity.filter((r) => r.fuel_milli > 0).length;
+  if (consumption.length === 0 && fuel === 0) return null;
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {consumption.length > 0 && (
@@ -237,9 +255,19 @@ export function FuelTrends({ trend, units }: { trend: FuelTrend; units: Units })
           <TrendChart data={consumption} name={units.consumptionLabel} format={(v) => v.toLocaleString(undefined, { maximumFractionDigits: 1 })} />
         </InsightPanel>
       )}
-      {price.length >= 2 && (
-        <InsightPanel title="Price per litre" aside={`${units.currency}/${units.volumeLabel}`}>
-          <TrendChart data={price} name="Price" format={(v) => v.toLocaleString(undefined, { maximumFractionDigits: 3 })} />
+      {fuel > 0 && (
+        <InsightPanel title="Fuel spent by month" aside={`${units.money(Math.round(fuel / months))} a month`}>
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={[...activity]} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" opacity={0.15} vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 12 }} tickLine={false} axisLine={{ stroke: "var(--border)" }} />
+                <YAxis tick={{ fontSize: 12 }} tickLine={false} axisLine={false} tickFormatter={(v) => units.money(Number(v))} width={84} />
+                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "var(--secondary)", opacity: 0.4 }} formatter={(v) => [units.money(Number(v ?? 0)), "Fuel"]} />
+                <Bar dataKey="fuel_milli" fill="var(--brand-accent)" radius={[2, 2, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </InsightPanel>
       )}
     </div>

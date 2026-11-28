@@ -80,7 +80,7 @@ export function ActivityTimeline({ visits, onSelectDate }: ActivityTimelineProps
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-medium text-foreground">{visitTitle(log)}</span>
                       <span className="font-mono text-base font-medium text-foreground">
-                        {units.money(log.total_cost_cents)}
+                        {units.money(log.total_cost_milli)}
                       </span>
                     </div>
 

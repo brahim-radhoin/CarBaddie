@@ -21,7 +21,7 @@ function serviceType(id: string, name: string, km: number | null, days: number |
   return {
     id,
     slug: null,
-    zone: null,
+    zone: null, vehicle_kinds: null,
     name,
     fields: [],
     resets: [],
@@ -37,7 +37,7 @@ function log(date: string, mileage: number, serviceTypeId: string): MaintenanceL
     vehicle_id: "car",
     date,
     mileage,
-    cost_cents: 0,
+    cost_milli: 0,
     notes: null,
     service_type_id: serviceTypeId,
     service_type: null,
@@ -53,7 +53,7 @@ function summary(serviceTypeId: string, date: string, mileage: number): ServiceT
     log_count: 1,
     last_log_date: date,
     last_log_mileage: mileage,
-    total_cost_cents: 0,
+    total_cost_milli: 0,
   };
 }
 
@@ -171,7 +171,7 @@ test("collectReminders and checkReminders over a real repository", async () => {
   await repo.setPreference("distance_unit", "mi");
   const st = await repo.createServiceType({ name: "Inspection", recommended_interval_days: 365, fields: [] });
   const v = await repo.createVehicle({ make: "Toyota", model: "Corolla" });
-  await repo.createMaintenanceLog(v.id, { date: "2025-01-01", mileage: 1000, cost_cents: 0, service_type_id: st.id });
+  await repo.createMaintenanceLog(v.id, { date: "2025-01-01", mileage: 1000, cost_milli: 0, service_type_id: st.id });
 
   const reminders = await collectReminders(repo, TODAY);
   const inspection = reminders.find((r) => r.serviceTypeId === st.id);
@@ -189,14 +189,14 @@ test("collectReminders and checkReminders over a real repository", async () => {
   assert.deepEqual(await getNotifiedReminderKeys(repo), [inspection!.key]);
 
   // Logging the service ends the occurrence; its key is dropped.
-  await repo.createMaintenanceLog(v.id, { date: "2026-01-30", mileage: 2000, cost_cents: 0, service_type_id: st.id });
+  await repo.createMaintenanceLog(v.id, { date: "2026-01-30", mileage: 2000, cost_milli: 0, service_type_id: st.id });
   await checkReminders(repo, { notify, today: TODAY });
   assert.deepEqual(await getNotifiedReminderKeys(repo), []);
   assert.equal(shown.length, 1);
 
   // A failed delivery is retried next time.
   const other = await repo.createServiceType({ name: "Brake fluid", recommended_interval_days: 365, fields: [] });
-  await repo.createMaintenanceLog(v.id, { date: "2024-06-01", mileage: 600, cost_cents: 0, service_type_id: other.id });
+  await repo.createMaintenanceLog(v.id, { date: "2024-06-01", mileage: 600, cost_milli: 0, service_type_id: other.id });
   await assert.rejects(checkReminders(repo, { notify: async () => { throw new Error("denied"); }, today: TODAY }));
   await checkReminders(repo, { notify, today: TODAY });
   assert.deepEqual(shown[1].map((r) => r.serviceTypeId), [other.id]);

@@ -8,30 +8,30 @@ import type { Id } from "../types";
 interface YearVehicle {
   initial_mileage?: number | null;
   acquisition_date?: string | null;
-  maintenance_logs: readonly { id: Id; date: string; mileage: number; cost_cents: number; event_id?: Id | null; service_type?: { name: string } | null }[];
+  maintenance_logs: readonly { id: Id; date: string; mileage: number; cost_milli: number; event_id?: Id | null; service_type?: { name: string } | null }[];
   odometer_readings: readonly { date: string; mileage: number }[];
-  fuel_entries: readonly { id: Id; date: string; mileage: number; volume_ml: number; cost_cents: number; full_tank: boolean; missed_previous?: boolean }[];
+  fuel_entries: readonly { id: Id; date: string; mileage: number; volume_ml: number; cost_milli: number; full_tank: boolean; missed_previous?: boolean }[];
 }
 
 export interface YearSummary {
   year: number;
   /** Years with any history (and the current one), newest first: what the year switcher offers. */
   years: number[];
-  spent_cents: number;
-  last_year_spent_cents: number;
+  spent_milli: number;
+  last_year_spent_milli: number;
   /** Garage visits (a log on its own counts as one). */
   visits: number;
-  fuel_spent_cents: number;
-  last_year_fuel_spent_cents: number;
+  fuel_spent_milli: number;
+  last_year_fuel_spent_milli: number;
   fuel_volume_ml: number;
   /** Km driven in the year, from the odometer records around it; null when it can't be told. */
   distance_km: number | null;
   /** Maintenance spent per km driven (fractional cents); null without a distance. */
-  maintenance_per_km_cents: number | null;
+  maintenance_per_km_milli: number | null;
   /** Full tank to full tank, for stretches that end in the year. */
   average_l_per_100km: number | null;
   /** The service type with the most spent in the year. */
-  top_service: { name: string; total_cents: number } | null;
+  top_service: { name: string; total_milli: number } | null;
 }
 
 const yearOf = (iso: string) => parseISO(iso)?.y ?? NaN;
@@ -41,7 +41,7 @@ export function summariseYear(vehicle: YearVehicle, year: number, currentYear: n
   const fills = vehicle.fuel_entries;
   const inYear = <T extends { date: string }>(rows: readonly T[], y: number) => rows.filter((r) => yearOf(r.date) === y);
 
-  const sum = (rows: readonly { cost_cents: number }[]) => rows.reduce((t, r) => t + r.cost_cents, 0);
+  const sum = (rows: readonly { cost_milli: number }[]) => rows.reduce((t, r) => t + r.cost_milli, 0);
   const yearLogs = inYear(logs, year);
   const yearFills = inYear(fills, year);
 
@@ -49,10 +49,10 @@ export function summariseYear(vehicle: YearVehicle, year: number, currentYear: n
   const visits = new Set(yearLogs.map((l) => l.event_id ?? `log:${l.id}`)).size;
 
   const byType = new Map<string, number>();
-  for (const l of yearLogs) if (l.service_type) byType.set(l.service_type.name, (byType.get(l.service_type.name) ?? 0) + l.cost_cents);
+  for (const l of yearLogs) if (l.service_type) byType.set(l.service_type.name, (byType.get(l.service_type.name) ?? 0) + l.cost_milli);
   let top: YearSummary["top_service"] = null;
-  for (const [name, total_cents] of byType) {
-    if (total_cents > 0 && (!top || total_cents > top.total_cents || (total_cents === top.total_cents && name < top.name))) top = { name, total_cents };
+  for (const [name, total_milli] of byType) {
+    if (total_milli > 0 && (!top || total_milli > top.total_milli || (total_milli === top.total_milli && name < top.name))) top = { name, total_milli };
   }
 
   // Distance: from the highest reading before the year (or the first one in it) to the highest in it.
@@ -86,14 +86,14 @@ export function summariseYear(vehicle: YearVehicle, year: number, currentYear: n
   return {
     year,
     years: [...years].sort((a, b) => b - a),
-    spent_cents: spent,
-    last_year_spent_cents: sum(inYear(logs, year - 1)),
+    spent_milli: spent,
+    last_year_spent_milli: sum(inYear(logs, year - 1)),
     visits,
-    fuel_spent_cents: sum(yearFills),
-    last_year_fuel_spent_cents: sum(inYear(fills, year - 1)),
+    fuel_spent_milli: sum(yearFills),
+    last_year_fuel_spent_milli: sum(inYear(fills, year - 1)),
     fuel_volume_ml: yearFills.reduce((t, f) => t + f.volume_ml, 0),
     distance_km: distance,
-    maintenance_per_km_cents: distance ? spent / distance : null,
+    maintenance_per_km_milli: distance ? spent / distance : null,
     average_l_per_100km: stats.average_l_per_100km,
     top_service: top,
   };

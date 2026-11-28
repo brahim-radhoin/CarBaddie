@@ -29,7 +29,7 @@ export default function ServiceHistoryScreen() {
     <Tap accessibilityRole="button" style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => router.push(`/vehicle/${vehicleId}/edit-log/${item.id}`)} onLongPress={() => handleDelete(item.id)} activeOpacity={0.7}>
       <View style={styles.row}>
         <Text style={[styles.date, { color: colors.text }]}>{formatISO(item.date)}</Text>
-        <Text style={[styles.cost, { color: colors.primary }]}>{units.money(item.cost_cents)}</Text>
+        <Text style={[styles.cost, { color: colors.primary }]}>{units.money(item.cost_milli)}</Text>
       </View>
       <Text style={[styles.mileage, { color: colors.textSecondary }]}>{units.distance(item.mileage)}</Text>
       {item.notes && <Text style={[styles.notes, { color: colors.textSecondary }]} numberOfLines={2}>{item.notes}</Text>}

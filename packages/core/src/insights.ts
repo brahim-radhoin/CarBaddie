@@ -25,7 +25,7 @@ interface Point {
 export interface InsightVehicle {
   initial_mileage?: number | null;
   acquisition_date?: string | null;
-  maintenance_logs: readonly { date: string; mileage: number; cost_cents: number; service_type_id?: Id | null; service_type?: { name: string; slug?: string | null; zone?: string | null } | null }[];
+  maintenance_logs: readonly { date: string; mileage: number; cost_milli: number; service_type_id?: Id | null; service_type?: { name: string; slug?: string | null; zone?: string | null } | null }[];
   odometer_readings: readonly Point[];
   fuel_entries: readonly (FuelFillUp & { station?: string | null })[];
   interval_overrides?: readonly { service_type_id: Id; override_interval_km?: number | null; override_interval_days?: number | null }[];
@@ -71,22 +71,22 @@ export function monthLabel(month: string): string {
 export interface MonthActivity {
   month: string;
   label: string;
-  maintenance_cents: number;
-  fuel_cents: number;
+  maintenance_milli: number;
+  fuel_milli: number;
   /** Km driven in the month: its highest odometer point over the highest before it. Null without both. */
   distance_km: number | null;
 }
 
 export function monthlyActivity(v: InsightVehicle, today: string, count = 12): MonthActivity[] {
   const months = lastMonths(today, count);
-  const rows = new Map(months.map((month) => [month, { month, label: monthLabel(month), maintenance_cents: 0, fuel_cents: 0, distance_km: null as number | null }]));
+  const rows = new Map(months.map((month) => [month, { month, label: monthLabel(month), maintenance_milli: 0, fuel_milli: 0, distance_km: null as number | null }]));
   for (const l of v.maintenance_logs) {
     const r = rows.get(monthOf(l.date));
-    if (r) r.maintenance_cents += l.cost_cents;
+    if (r) r.maintenance_milli += l.cost_milli;
   }
   for (const f of v.fuel_entries) {
     const r = rows.get(monthOf(f.date));
-    if (r) r.fuel_cents += f.cost_cents;
+    if (r) r.fuel_milli += f.cost_milli;
   }
   const points = odometerPoints(v);
   for (const month of months) {
@@ -98,6 +98,36 @@ export function monthlyActivity(v: InsightVehicle, today: string, count = 12): M
     }
   }
   return months.map((m) => rows.get(m)!);
+}
+
+// ------------------------------------------------------------------
+// Year by year: maintenance spent each year (a running total only ever goes up, so it says little)
+// ------------------------------------------------------------------
+
+export interface YearSpend {
+  year: number;
+  total_milli: number;
+  log_count: number;
+}
+
+/** Maintenance spent each year, from the year of the first log to today's year (empty years included), newest first. */
+export function spendingByYear(v: Pick<InsightVehicle, "maintenance_logs">, today: string): YearSpend[] {
+  const now = parseISO(today)?.y;
+  if (now == null) return [];
+  const byYear = new Map<number, YearSpend>();
+  for (const l of v.maintenance_logs) {
+    const y = parseISO(l.date)?.y;
+    if (y == null || y > now) continue;
+    const r = byYear.get(y) ?? { year: y, total_milli: 0, log_count: 0 };
+    r.total_milli += l.cost_milli;
+    r.log_count += 1;
+    byYear.set(y, r);
+  }
+  if (byYear.size === 0) return [];
+  const first = Math.min(...byYear.keys());
+  const out: YearSpend[] = [];
+  for (let y = now; y >= first; y--) out.push(byYear.get(y) ?? { year: y, total_milli: 0, log_count: 0 });
+  return out;
 }
 
 // ------------------------------------------------------------------
@@ -119,7 +149,7 @@ export function fuelTrend(entries: InsightVehicle["fuel_entries"]): FuelTrend {
   for (const e of byDate) {
     const c = stats.consumption.get(e.id);
     if (c != null) consumption.push({ date: e.date, l_per_100km: c });
-    const p = fuelPriceOf(e.cost_cents, e.volume_ml);
+    const p = fuelPriceOf(e.cost_milli, e.volume_ml);
     if (p != null) price.push({ date: e.date, micro_per_litre: p });
   }
   return { consumption, price };
@@ -194,7 +224,7 @@ export function projectDueDates<TId extends string | number = Id>(
 }
 
 export interface SpendingForecast<TId = Id> {
-  total_cents: number;
+  total_milli: number;
   /** Each service expected in the period, with how often and what it usually costs here. */
   items: { serviceTypeId: TId; name: string; times: number; cents: number }[];
   /** Services due in the period that were never paid for on this vehicle (no cost to project). */
@@ -219,7 +249,7 @@ export function forecastSpending<TId extends string | number = Id>(
   for (const l of v.maintenance_logs) {
     if (!l.service_type_id) continue;
     const c = costs.get(String(l.service_type_id)) ?? { sum: 0, n: 0 };
-    c.sum += l.cost_cents;
+    c.sum += l.cost_milli;
     c.n += 1;
     costs.set(String(l.service_type_id), c);
   }
@@ -245,7 +275,7 @@ export function forecastSpending<TId extends string | number = Id>(
     items.push({ serviceTypeId: type.id, name: type.name, times, cents: each * times });
   }
   items.sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name));
-  return { total_cents: items.reduce((s, i) => s + i.cents, 0), items, unpriced: unpriced.sort() };
+  return { total_milli: items.reduce((s, i) => s + i.cents, 0), items, unpriced: unpriced.sort() };
 }
 
 // ------------------------------------------------------------------
@@ -255,32 +285,32 @@ export function forecastSpending<TId extends string | number = Id>(
 export interface ZoneSpend {
   zone: ZoneId;
   label: string;
-  total_cents: number;
+  total_milli: number;
 }
 
 /** Maintenance by part of the vehicle (the outline's parts), most first; parts with nothing spent left out. */
 export function spendingByZone(v: InsightVehicle): ZoneSpend[] {
   const sums = new Map<ZoneId, number>();
   for (const l of v.maintenance_logs) {
-    if (!l.service_type || l.cost_cents <= 0) continue;
+    if (!l.service_type || l.cost_milli <= 0) continue;
     const z = serviceTypeZone(l.service_type);
-    sums.set(z, (sums.get(z) ?? 0) + l.cost_cents);
+    sums.set(z, (sums.get(z) ?? 0) + l.cost_milli);
   }
   return [...sums.entries()]
-    .map(([zone, total_cents]) => ({ zone, label: ZONE_LABEL[zone], total_cents }))
-    .sort((a, b) => b.total_cents - a.total_cents || a.label.localeCompare(b.label));
+    .map(([zone, total_milli]) => ({ zone, label: ZONE_LABEL[zone], total_milli }))
+    .sort((a, b) => b.total_milli - a.total_milli || a.label.localeCompare(b.label));
 }
 
 export interface ShopSpend {
   name: string;
-  total_cents: number;
+  total_milli: number;
   visits: number;
 }
 
 /** Spending by garage (visits) and by fuel station (fill-ups), most first. Names compare without case. */
 export function spendingByPlace(
-  visits: readonly { shop: string | null; total_cost_cents: number }[],
-  fills: readonly { station?: string | null; cost_cents: number }[] = [],
+  visits: readonly { shop: string | null; total_cost_milli: number }[],
+  fills: readonly { station?: string | null; cost_milli: number }[] = [],
 ): { garages: ShopSpend[]; stations: ShopSpend[] } {
   const tally = (entries: { name: string | null | undefined; cents: number }[]) => {
     const m = new Map<string, ShopSpend>();
@@ -288,16 +318,16 @@ export function spendingByPlace(
       const name = e.name?.trim();
       if (!name) continue;
       const key = name.toLocaleLowerCase();
-      const s = m.get(key) ?? { name, total_cents: 0, visits: 0 };
-      s.total_cents += e.cents;
+      const s = m.get(key) ?? { name, total_milli: 0, visits: 0 };
+      s.total_milli += e.cents;
       s.visits += 1;
       m.set(key, s);
     }
-    return [...m.values()].sort((a, b) => b.total_cents - a.total_cents || a.name.localeCompare(b.name));
+    return [...m.values()].sort((a, b) => b.total_milli - a.total_milli || a.name.localeCompare(b.name));
   };
   return {
-    garages: tally(visits.map((v) => ({ name: v.shop, cents: v.total_cost_cents }))),
-    stations: tally(fills.map((f) => ({ name: f.station, cents: f.cost_cents }))),
+    garages: tally(visits.map((v) => ({ name: v.shop, cents: v.total_cost_milli }))),
+    stations: tally(fills.map((f) => ({ name: f.station, cents: f.cost_milli }))),
   };
 }
 
@@ -309,15 +339,15 @@ export interface GarageVehicleFigures<TId = Id> {
   id: TId;
   name: string;
   /** Maintenance and fuel in the calendar year of `today`. */
-  year_maintenance_cents: number;
-  year_fuel_cents: number;
+  year_maintenance_milli: number;
+  year_fuel_milli: number;
   /** Maintenance and fuel over the distance since the starting odometer, in cents per km; null without it. */
-  cost_per_km_cents: number | null;
+  cost_per_km_milli: number | null;
 }
 
 export interface GarageSummary<TId = Id> {
   vehicles: GarageVehicleFigures<TId>[];
-  year_total_cents: number;
+  year_total_milli: number;
 }
 
 export function summariseGarage<TId>(
@@ -327,20 +357,20 @@ export function summariseGarage<TId>(
   const year = today.slice(0, 4);
   const rows = vehicles.map((v) => {
     const inYear = (d: string) => d.startsWith(year);
-    const yearMaint = v.maintenance_logs.filter((l) => inYear(l.date)).reduce((s, l) => s + l.cost_cents, 0);
-    const yearFuel = v.fuel_entries.filter((f) => inYear(f.date)).reduce((s, f) => s + f.cost_cents, 0);
-    const all = v.maintenance_logs.reduce((s, l) => s + l.cost_cents, 0) + v.fuel_entries.reduce((s, f) => s + f.cost_cents, 0);
+    const yearMaint = v.maintenance_logs.filter((l) => inYear(l.date)).reduce((s, l) => s + l.cost_milli, 0);
+    const yearFuel = v.fuel_entries.filter((f) => inYear(f.date)).reduce((s, f) => s + f.cost_milli, 0);
+    const all = v.maintenance_logs.reduce((s, l) => s + l.cost_milli, 0) + v.fuel_entries.reduce((s, f) => s + f.cost_milli, 0);
     const km = v.initial_mileage != null && v.current_mileage != null ? v.current_mileage - v.initial_mileage : null;
     return {
       id: v.id,
       name: `${v.make} ${v.model}`.trim(),
-      year_maintenance_cents: yearMaint,
-      year_fuel_cents: yearFuel,
-      cost_per_km_cents: km && km > 0 && all > 0 ? all / km : null,
+      year_maintenance_milli: yearMaint,
+      year_fuel_milli: yearFuel,
+      cost_per_km_milli: km && km > 0 && all > 0 ? all / km : null,
     };
   });
-  rows.sort((a, b) => b.year_maintenance_cents + b.year_fuel_cents - (a.year_maintenance_cents + a.year_fuel_cents) || a.name.localeCompare(b.name));
-  return { vehicles: rows, year_total_cents: rows.reduce((s, r) => s + r.year_maintenance_cents + r.year_fuel_cents, 0) };
+  rows.sort((a, b) => b.year_maintenance_milli + b.year_fuel_milli - (a.year_maintenance_milli + a.year_fuel_milli) || a.name.localeCompare(b.name));
+  return { vehicles: rows, year_total_milli: rows.reduce((s, r) => s + r.year_maintenance_milli + r.year_fuel_milli, 0) };
 }
 
 export interface GarageDue<TId = Id> extends DueForecast<TId> {

@@ -13,7 +13,7 @@ import { ROW_ENTER, ROW_EXIT, ROW_LAYOUT } from "@/src/motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ValidationError,
-  centsToInput,
+  moneyToInput,
   computeFuelStats,
   formatISO,
   fuelPriceOf,
@@ -69,18 +69,18 @@ export default function FuelScreen() {
   const { data: savedPrice = null } = useFuelPrice(fuelType);
   const setFuelPrice = useSetFuelPrice();
   const lastEntry = vehicle?.fuel_entries[0];
-  const defaultPrice = savedPrice ?? (lastEntry ? fuelPriceOf(lastEntry.cost_cents, lastEntry.volume_ml) : null);
+  const defaultPrice = savedPrice ?? (lastEntry ? fuelPriceOf(lastEntry.cost_milli, lastEntry.volume_ml) : null);
   const [price, setPrice] = useState("");
   const [priceTouched, setPriceTouched] = useState(false);
   useEffect(() => {
     if (!priceTouched && !editing) setPrice(units.fuelPriceInput(defaultPrice));
   }, [defaultPrice, priceTouched, editing, units]);
-  const costCents = parseMoney(cost);
+  const costMilli = parseMoney(cost, units.currency);
   const priceMicro = units.parseFuelPrice(price);
-  const workedOut = costCents && priceMicro ? volumeFromCost(costCents, priceMicro) : null;
+  const workedOut = costMilli && priceMicro ? volumeFromCost(costMilli, priceMicro) : null;
   // An edit that keeps the amount and the price keeps the fill-up's exact volume.
-  const editPrice = editing ? units.fuelPriceInput(fuelPriceOf(editing.cost_cents, editing.volume_ml)) : null;
-  const keepsVolume = !!editing && costCents === editing.cost_cents && price === editPrice;
+  const editPrice = editing ? units.fuelPriceInput(fuelPriceOf(editing.cost_milli, editing.volume_ml)) : null;
+  const keepsVolume = !!editing && costMilli === editing.cost_milli && price === editPrice;
 
   const muted = colors.textSecondary;
   const inputStyle = [styles.input, { backgroundColor: colors.card, color: colors.text, borderColor: colors.border }];
@@ -107,8 +107,8 @@ export default function FuelScreen() {
     setDate(f.date);
     setMileage(String(units.toDisplay(f.mileage)));
     setVolume("");
-    setCost(centsToInput(f.cost_cents));
-    setPrice(units.fuelPriceInput(fuelPriceOf(f.cost_cents, f.volume_ml)));
+    setCost(moneyToInput(f.cost_milli, units.currency));
+    setPrice(units.fuelPriceInput(fuelPriceOf(f.cost_milli, f.volume_ml)));
     setPriceTouched(true);
     setFullTank(f.full_tank);
     setMissed(f.missed_previous);
@@ -124,7 +124,7 @@ export default function FuelScreen() {
     const badPrice = !!price.trim() && priceMicro === null;
     const problems: Record<string, string> = {};
     if (typedMileage === null) problems.mileage = `Enter the odometer in ${units.unit} as a whole number`;
-    if (costCents === null) problems.cost_cents = "Enter the amount paid, e.g. 20";
+    if (costMilli === null) problems.cost_milli = "Enter the amount paid, e.g. 20";
     if (badPrice) problems.price = `Enter the price of one ${units.volumeLabel}, e.g. 2.525`;
     else if (volumeMl === null) {
       if (volume.trim()) problems.volume_ml = `Enter the fuel in ${units.volumeLabel}, e.g. 42.5`;
@@ -139,7 +139,7 @@ export default function FuelScreen() {
       date,
       mileage: units.fromDisplay(typedMileage!, editing?.mileage),
       volume_ml: volumeMl!,
-      cost_cents: costCents!,
+      cost_milli: costMilli!,
       full_tank: fullTank,
       missed_previous: missed,
       station: station.trim() || null,
@@ -196,8 +196,8 @@ export default function FuelScreen() {
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.label, { color: colors.text }]}>Amount paid ({units.currency}) *</Text>
-          <FieldError form={form} field="cost_cents">
-            <TextInput style={inputStyle} value={cost} onChangeText={(t) => { form.clear("cost_cents"); setCost(t); }} keyboardType="decimal-pad" placeholder="e.g. 20" placeholderTextColor={muted} />
+          <FieldError form={form} field="cost_milli">
+            <TextInput style={inputStyle} value={cost} onChangeText={(t) => { form.clear("cost_milli"); setCost(t); }} keyboardType="decimal-pad" placeholder="e.g. 20" placeholderTextColor={muted} />
           </FieldError>
         </View>
         <View style={{ flex: 1 }}>
@@ -311,11 +311,11 @@ export default function FuelScreen() {
             <Animated.View key={f.id} entering={ROW_ENTER} exiting={ROW_EXIT} layout={ROW_LAYOUT} style={[styles.entryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={{ flex: 1 }}>
                 <View style={styles.entryTop}>
-                  <Text style={[styles.entryMain, figures, { color: colors.text }]}>{units.volume(f.volume_ml)} · {units.money(f.cost_cents)}</Text>
+                  <Text style={[styles.entryMain, figures, { color: colors.text }]}>{units.volume(f.volume_ml)} · {units.money(f.cost_milli)}</Text>
                   <Text style={[styles.entryDate, { color: muted }]}>{formatISO(f.date)}</Text>
                 </View>
                 <Text style={[styles.entryDetail, figures, { color: muted }]}>
-                  {units.distance(f.mileage)} · {units.unitPrice(f.cost_cents, f.volume_ml)}
+                  {units.distance(f.mileage)} · {units.unitPrice(f.cost_milli, f.volume_ml)}
                 </Text>
                 {(status || f.missed_previous) && (
                   <Text style={[styles.entryDetail, figures, { color: colors.text }]}>

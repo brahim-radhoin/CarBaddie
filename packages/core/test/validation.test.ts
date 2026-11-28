@@ -25,7 +25,7 @@ const fails = (field: string, pattern?: RegExp) => (e: unknown) => {
   return true;
 };
 
-const visit = (date: string, mileage = 50_000) => ({ date, mileage, items: [{ service_type_id: null, cost_cents: 0 }] });
+const visit = (date: string, mileage = 50_000) => ({ date, mileage, items: [{ service_type_id: null, cost_milli: 0 }] });
 
 test("a 2019 model can have history from 1 January 2018", () => {
   assert.equal(vehicleStartDate(2019), "2018-01-01");
@@ -38,7 +38,7 @@ test("visits, logs and odometer readings can't be later than today", async () =>
   const v = await repo.createVehicle({ make: "Ford", model: "Fiesta", year: 2019 });
   await repo.createServiceEvent(v.id, visit(TODAY)); // today is fine
   await assert.rejects(repo.createServiceEvent(v.id, visit("2026-11-20")), fails("date", /later than today/));
-  await assert.rejects(repo.createMaintenanceLog(v.id, { date: "2027-01-01", mileage: 1, cost_cents: 0 }), fails("date"));
+  await assert.rejects(repo.createMaintenanceLog(v.id, { date: "2027-01-01", mileage: 1, cost_milli: 0 }), fails("date"));
   await assert.rejects(repo.addOdometerReading(v.id, { date: "2026-12-01", mileage: 60_000 }), fails("date"));
 });
 
@@ -68,7 +68,7 @@ test("an edit is only checked for what it changes", async () => {
   // The year is set by an older app (no rules then): the visit now predates the vehicle.
   await db.run("UPDATE vehicles SET year = 2019 WHERE id = ?", [v.id]);
   // Forms resend the date and mileage with every save; the notes still change.
-  const saved = await repo.updateServiceEvent(ev.id, { date: "2012-03-04", mileage: 50_000, notes: "Invoice 42", items: [{ id: ev.items[0].id, service_type_id: null, cost_cents: 0 }] });
+  const saved = await repo.updateServiceEvent(ev.id, { date: "2012-03-04", mileage: 50_000, notes: "Invoice 42", items: [{ id: ev.items[0].id, service_type_id: null, cost_milli: 0 }] });
   assert.equal(saved.notes, "Invoice 42");
   // Moving it to another date that breaks the rule is not allowed.
   await assert.rejects(repo.updateServiceEvent(ev.id, { date: "2013-01-01" }), fails("date"));
@@ -101,7 +101,7 @@ test("custom field values must fit their field's type; dates there may be in the
   const warranty = battery.fields.find((f) => f.name === "Battery Warranty Expiration")!;
   const amount = oil.fields.find((f) => f.name === "Oil Amount")!;
   const v = await repo.createVehicle({ make: "Ford", model: "Fiesta" });
-  const item = (stId: string, field_id: string, value: string) => ({ ...visit(TODAY), items: [{ service_type_id: stId, cost_cents: 0, custom_field_values: [{ field_id, value }] }] });
+  const item = (stId: string, field_id: string, value: string) => ({ ...visit(TODAY), items: [{ service_type_id: stId, cost_milli: 0, custom_field_values: [{ field_id, value }] }] });
 
   await repo.createServiceEvent(v.id, item(battery.id, warranty.id, "2030-06-01"));
   await assert.rejects(repo.createServiceEvent(v.id, item(battery.id, warranty.id, "next june")), fails(`custom_field_values.${warranty.id}`, /real date/));

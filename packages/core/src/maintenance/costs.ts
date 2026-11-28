@@ -6,28 +6,28 @@ import type { Id } from "../types";
 
 export interface CostSummary {
   /** "Total spent". */
-  total_cents: number;
-  this_year_cents: number;
+  total_milli: number;
+  this_year_milli: number;
   log_count: number;
   /** Per log, rounded to whole cents; 0 without logs. */
-  average_cents: number;
+  average_milli: number;
   /** Km covered since the starting odometer; null when it isn't known. */
   distance_km: number | null;
   /** Total spent over distance_km, in cents (fractional); null when either is missing. */
-  cost_per_km_cents: number | null;
+  cost_per_km_milli: number | null;
   last_service_date: string | null;
   days_since_last_service: number | null;
   /** The six service types with the most spent, most first (only those with a cost). */
-  top_service_types: { service_type_id: Id; name: string; total_cents: number; log_count: number }[];
+  top_service_types: { service_type_id: Id; name: string; total_milli: number; log_count: number }[];
   /** Running total by log date, oldest first: one point per date. */
-  cumulative: { date: string; cumulative_cents: number }[];
+  cumulative: { date: string; cumulative_milli: number }[];
 }
 
 export function summariseCosts(
   vehicle: {
     initial_mileage?: number | null;
     current_mileage: number | null;
-    maintenance_logs: readonly { date: string; cost_cents: number; service_type_id?: Id | null; service_type?: { name: string } | null }[];
+    maintenance_logs: readonly { date: string; cost_milli: number; service_type_id?: Id | null; service_type?: { name: string } | null }[];
   },
   today: string,
 ): CostSummary {
@@ -36,38 +36,38 @@ export function summariseCosts(
   let total = 0;
   let thisYear = 0;
   let last: string | null = null;
-  const byType = new Map<Id, { service_type_id: Id; name: string; total_cents: number; log_count: number }>();
+  const byType = new Map<Id, { service_type_id: Id; name: string; total_milli: number; log_count: number }>();
   const byDate = new Map<string, number>();
   for (const log of logs) {
-    total += log.cost_cents;
-    if (year != null && parseISO(log.date)?.y === year) thisYear += log.cost_cents;
+    total += log.cost_milli;
+    if (year != null && parseISO(log.date)?.y === year) thisYear += log.cost_milli;
     if (!last || log.date > last) last = log.date;
-    byDate.set(log.date, (byDate.get(log.date) ?? 0) + log.cost_cents);
+    byDate.set(log.date, (byDate.get(log.date) ?? 0) + log.cost_milli);
     if (log.service_type_id && log.service_type) {
-      const t = byType.get(log.service_type_id) ?? { service_type_id: log.service_type_id, name: log.service_type.name, total_cents: 0, log_count: 0 };
-      t.total_cents += log.cost_cents;
+      const t = byType.get(log.service_type_id) ?? { service_type_id: log.service_type_id, name: log.service_type.name, total_milli: 0, log_count: 0 };
+      t.total_milli += log.cost_milli;
       t.log_count += 1;
       byType.set(log.service_type_id, t);
     }
   }
 
   let running = 0;
-  const cumulative = [...byDate.keys()].sort().map((date) => ({ date, cumulative_cents: (running += byDate.get(date)!) }));
+  const cumulative = [...byDate.keys()].sort().map((date) => ({ date, cumulative_milli: (running += byDate.get(date)!) }));
   const distance =
     vehicle.initial_mileage != null && vehicle.current_mileage != null ? Math.max(0, vehicle.current_mileage - vehicle.initial_mileage) : null;
 
   return {
-    total_cents: total,
-    this_year_cents: thisYear,
+    total_milli: total,
+    this_year_milli: thisYear,
     log_count: logs.length,
-    average_cents: logs.length ? Math.round(total / logs.length) : 0,
+    average_milli: logs.length ? Math.round(total / logs.length) : 0,
     distance_km: distance,
-    cost_per_km_cents: distance && logs.length ? total / distance : null,
+    cost_per_km_milli: distance && logs.length ? total / distance : null,
     last_service_date: last,
     days_since_last_service: last ? daysBetweenISO(last, today) : null,
     top_service_types: [...byType.values()]
-      .filter((t) => t.total_cents > 0)
-      .sort((a, b) => b.total_cents - a.total_cents || a.name.localeCompare(b.name))
+      .filter((t) => t.total_milli > 0)
+      .sort((a, b) => b.total_milli - a.total_milli || a.name.localeCompare(b.name))
       .slice(0, 6),
     cumulative,
   };

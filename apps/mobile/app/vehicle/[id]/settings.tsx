@@ -1,11 +1,12 @@
 import { StyleSheet, View, Alert, ActivityIndicator } from "react-native";
 import { Tap } from "@/components/Tap";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { IconButton, Icon } from "@/components/Controls";
+import { Button, IconButton, Icon } from "@/components/Controls";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTheme, type Palette, TEXT } from "@/src/theme";
 import { useVehicle, useServiceTypes, useUpsertIntervalOverride, useDeleteIntervalOverride, useDeleteVehicle } from "@/src/hooks/useDatabase";
 import { Text, TextInput } from "@/components/Themed";
+import { serviceTypesForVehicle } from "@carbaddie/core";
 import { useState, useEffect, useMemo } from "react";
 import { useUnits } from "@/src/hooks/useUnits";
 
@@ -39,10 +40,12 @@ export default function VehicleSettingsScreen() {
   }, [vehicle, units]);
 
   const filteredTypes = useMemo(() => {
-    if (!search.trim()) return serviceTypes;
+    // The service types for this kind of vehicle, and any it already has history or an interval for.
+    const forVehicle = serviceTypesForVehicle(serviceTypes, vehicle);
+    if (!search.trim()) return forVehicle;
     const q = search.toLowerCase();
-    return serviceTypes.filter((st) => st.name.toLowerCase().includes(q));
-  }, [serviceTypes, search]);
+    return forVehicle.filter((st) => st.name.toLowerCase().includes(q));
+  }, [serviceTypes, search, vehicle]);
 
   const inputStyle = [
     styles.input,
@@ -257,16 +260,13 @@ export default function VehicleSettingsScreen() {
             </View>
 
             {hasActiveOverride && (
-              <Tap accessibilityRole="button"
-                style={styles.resetRowBtn}
+              <Button
+                label={isDeletingThis ? "Resetting" : "Reset to global default"}
+                variant="outline"
                 onPress={() => handleReset(st.id)}
                 disabled={isDeletingThis}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.resetRowBtnText}>
-                  {isDeletingThis ? "Resetting" : "Reset to global default"}
-                </Text>
-              </Tap>
+                style={styles.resetRowBtn}
+              />
             )}
           </View>
         );
@@ -312,8 +312,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   input: { ...TEXT.input, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, },
   saveRowBtn: { minHeight: 48, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10, minWidth: 64, alignItems: "center", justifyContent: "center" },
   saveRowBtnText: { ...TEXT.label, color: colors.onPrimary, },
-  resetRowBtn: { minHeight: 48, justifyContent: "center", marginTop: 10, alignSelf: "flex-start", paddingVertical: 4 },
-  resetRowBtnText: { ...TEXT.label, color: colors.danger, },
+  resetRowBtn: { marginTop: 10, alignSelf: "flex-start" },
   dangerSection: { marginTop: 32, paddingTop: 20, borderTopWidth: 1 },
   dangerTitle: { ...TEXT.label, color: colors.danger, marginBottom: 10 },
   deleteVehicleBtn: { borderRadius: 12, paddingVertical: 14, alignItems: "center", backgroundColor: colors.dangerBg },

@@ -21,7 +21,7 @@ import {
   useUpdateMaintenanceLog,
 } from "../api";
 import { CustomFieldValueCreate, CustomFieldValueRead, Id, ServiceItemUpdate, ServiceTypeRead } from "../types";
-import { centsToInput, defaultServiceTypeId, fieldValueProblem, parseMoney, parseWholeNumber, todayISO } from "@carbaddie/core";
+import { moneyPlaceholder, moneyToInput, serviceTypesForVehicle, defaultServiceTypeId, fieldValueProblem, parseMoney, parseWholeNumber, todayISO } from "@carbaddie/core";
 import { useUnits } from "../hooks/useUnits";
 import { useHistoryChecks } from "../hooks/useHistoryChecks";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -50,16 +50,16 @@ interface ItemDraft {
 let nextKey = 0;
 const newItem = (serviceTypeId = ""): ItemDraft => ({ key: `item-${++nextKey}`, serviceTypeId, cost: "", notes: "", values: {} });
 
-const draftFrom = (log: {
+const draftFrom = (currency: string, log: {
   id: Id;
   service_type_id?: Id | null;
-  cost_cents: number;
+  cost_milli: number;
   notes?: string | null;
   custom_field_values: CustomFieldValueRead[];
 }): ItemDraft => ({
   ...newItem(log.service_type_id ?? ""),
   id: log.id,
-  cost: centsToInput(log.cost_cents),
+  cost: moneyToInput(log.cost_milli, currency),
   notes: log.notes ?? "",
   values: Object.fromEntries(log.custom_field_values.map((cfv) => [String(cfv.field_id), cfv.value])),
 });
@@ -102,12 +102,12 @@ export function AddMaintenanceLogPage() {
       setMileage(units.toDisplay(visitToEdit.mileage).toString());
       setShop(visitToEdit.shop ?? "");
       setNotes(visitToEdit.notes ?? "");
-      setItems(visitToEdit.items.length ? visitToEdit.items.map(draftFrom) : [newItem()]);
+      setItems(visitToEdit.items.length ? visitToEdit.items.map((log) => draftFrom(units.currency, log)) : [newItem()]);
       setInitialised(true);
     } else if (mode === "log" && logToEdit && !logToEdit.event_id) {
       setDate(logToEdit.date);
       setMileage(units.toDisplay(logToEdit.mileage).toString());
-      setItems([draftFrom(logToEdit)]);
+      setItems([draftFrom(units.currency, logToEdit)]);
       setInitialised(true);
     }
   }, [initialised, mode, visitToEdit, logToEdit, serviceTypes, units]);
@@ -121,9 +121,11 @@ export function AddMaintenanceLogPage() {
   }, [fallbackType, initialised]);
 
   const mainType = useMemo(() => serviceTypes.find((st) => st.id === items[0]?.serviceTypeId), [serviceTypes, items]);
+  // Only the service types for this kind of vehicle are offered (and any it has history with).
+  const forVehicle = useMemo(() => serviceTypesForVehicle(serviceTypes, vehicle), [serviceTypes, vehicle]);
   const suggestions = useMemo(
-    () => (mainType?.suggestions ?? []).map((id) => serviceTypes.find((st) => st.id === id)).filter((st): st is ServiceTypeRead => !!st),
-    [mainType, serviceTypes]
+    () => (mainType?.suggestions ?? []).map((id) => forVehicle.find((st) => st.id === id)).filter((st): st is ServiceTypeRead => !!st),
+    [mainType, forVehicle]
   );
 
   const updateItem = (key: string, patch: Partial<ItemDraft>) =>
@@ -138,7 +140,7 @@ export function AddMaintenanceLogPage() {
         : prev.filter((item, index) => index === 0 || item.serviceTypeId !== serviceTypeId)
     );
 
-  const runningTotal = items.reduce((sum, item) => sum + (parseMoney(item.cost) ?? 0), 0);
+  const runningTotal = items.reduce((sum, item) => sum + (parseMoney(item.cost, units.currency) ?? 0), 0);
 
   const formRef = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -155,7 +157,7 @@ export function AddMaintenanceLogPage() {
     const problems: Record<string, string> = {};
     for (const item of items) {
       if (!item.serviceTypeId) problems[`type:${item.key}`] = "Pick a service type";
-      if (parseMoney(item.cost) === null) problems[`cost:${item.key}`] = "Enter the cost as an amount, e.g. 45.90";
+      if (parseMoney(item.cost, units.currency) === null) problems[`cost:${item.key}`] = `Enter the cost as an amount, e.g. ${moneyToInput(45_900, units.currency)}`;
     }
     const typedMileage = parseWholeNumber(mileage);
     if (typedMileage === null) problems.mileage = "Enter the odometer reading as a whole number, e.g. 55000";
@@ -166,11 +168,11 @@ export function AddMaintenanceLogPage() {
     }
     const parsed: ServiceItemUpdate[] = [];
     for (const item of items) {
-      const costCents = parseMoney(item.cost)!;
+      const costMilli = parseMoney(item.cost, units.currency)!;
       parsed.push({
         id: item.id,
         service_type_id: item.serviceTypeId,
-        cost_cents: costCents,
+        cost_milli: costMilli,
         notes: item.notes.trim() || null,
         custom_field_values: filledValues(item.values),
       });
@@ -187,7 +189,7 @@ export function AddMaintenanceLogPage() {
             service_type_id: item.service_type_id,
             date,
             mileage: mileageKm,
-            cost_cents: item.cost_cents,
+            cost_milli: item.cost_milli,
             notes: item.notes,
             custom_field_values: item.custom_field_values,
           },
@@ -353,7 +355,7 @@ export function AddMaintenanceLogPage() {
               key={item.key}
               item={item}
               index={index}
-              serviceTypes={serviceTypes}
+              serviceTypes={item.serviceTypeId && !forVehicle.some((st) => st.id === item.serviceTypeId) ? serviceTypesForVehicle(serviceTypes, vehicle, item.serviceTypeId) : forVehicle}
               currency={units.currency}
               canRemove={isVisit && items.length > 1}
               onChange={(patch) => {
@@ -474,7 +476,7 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
           <Input
             id={id("cost")}
             type="number"
-            placeholder="0.00"
+            placeholder={moneyPlaceholder(currency)}
             value={item.cost}
             onChange={(e) => onChange({ cost: e.target.value })}
             min="0"

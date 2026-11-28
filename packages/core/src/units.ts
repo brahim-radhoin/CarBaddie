@@ -4,7 +4,8 @@
 //   only changes what is shown and typed.
 // - Fuel volumes are stored in millilitres; the volume unit preference picks litres or gallons
 //   and, with it, how consumption reads (L/100 km, or mpg).
-// - Money is stored as integer hundredths of the currency unit (`*_cents`), so sums are exact.
+// - Money is stored as integer thousandths of the currency unit (`*_milli`, schema v12; hundredths
+//   before), so sums are exact and three-decimal currencies (TND) keep their last decimal.
 //   There is one currency for all costs, a synced preference.
 
 import type { DistanceUnit, Preferences, VolumeUnit } from "./types";
@@ -39,13 +40,38 @@ export function formatDistance(km: number, unit: DistanceUnit): string {
   return `${toDisplayDistance(km, unit).toLocaleString()} ${unit}`;
 }
 
-/** "$12.50", "12,50 €": the locale's format for the currency. */
-export function formatMoney(cents: number, currency: string): string {
-  const amount = cents / 100;
+/** Stored money is in thousandths of the currency unit: 1 TND = 1000, $1 = 1000. */
+export const MILLI_PER_UNIT = 1000;
+
+// ISO 4217 minor units for the currencies that don't have two, so amounts read and parse right even where
+// Intl doesn't know the currency (Hermes on some phones). Others ask Intl, else two.
+const THREE_DECIMALS = new Set(["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"]);
+const NO_DECIMALS = new Set(["BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"]);
+
+/** How many decimals the currency has: 3 for TND, 0 for JPY, 2 for most. */
+export function currencyDecimals(currency: string): number {
+  if (THREE_DECIMALS.has(currency)) return 3;
+  if (NO_DECIMALS.has(currency)) return 0;
   try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount);
+    const d = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+    return typeof d === "number" && d >= 0 && d <= 3 ? d : 2;
   } catch {
-    return `${amount.toFixed(2)} ${currency}`; // unknown code or no Intl currency support
+    return 2;
+  }
+}
+
+const fixedDigits = (currency: string) => {
+  const d = currencyDecimals(currency);
+  return { minimumFractionDigits: d, maximumFractionDigits: d };
+};
+
+/** "$12.50", "12,500 DT", "¥1,250": the locale's format for the currency, with the currency's own decimals. */
+export function formatMoney(milli: number, currency: string): string {
+  const amount = milli / MILLI_PER_UNIT;
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency, ...fixedDigits(currency) }).format(amount);
+  } catch {
+    return `${amount.toFixed(currencyDecimals(currency))} ${currency}`; // unknown code or no Intl currency support
   }
 }
 
@@ -53,22 +79,23 @@ export function formatMoney(cents: number, currency: string): string {
  * The amount alone, in the currency's own format ("1,009.000" for TND, "12.50" for USD), for a figure
  * whose label already names the currency ("Total spent (TND)"). Long amounts then fit beside other figures.
  */
-export function formatAmount(cents: number, currency: string): string {
+export function formatAmount(milli: number, currency: string): string {
+  const amount = milli / MILLI_PER_UNIT;
   try {
     // Formatted with the code, then the code taken out: works where formatToParts is missing too, and keeps
     // the currency's own decimals either way.
-    const nf = new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "code" });
+    const nf = new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "code", ...fixedDigits(currency) });
     if (typeof nf.formatToParts === "function") {
       return nf
-        .formatToParts(cents / 100)
+        .formatToParts(amount)
         .filter((p) => p.type !== "currency" && !(p.type === "literal" && p.value.trim() === ""))
         .map((p) => p.value)
         .join("")
         .trim();
     }
-    return nf.format(cents / 100).replace(currency, "").trim();
+    return nf.format(amount).replace(currency, "").trim();
   } catch {
-    return (cents / 100).toFixed(2);
+    return amount.toFixed(currencyDecimals(currency));
   }
 }
 
@@ -84,17 +111,26 @@ export function currencySymbol(currency: string): string {
   }
 }
 
-/** Cents → the plain number shown in an input ("12.5" → "12.50"; 0 → ""). */
-export function centsToInput(cents: number | null | undefined): string {
-  return cents ? (cents / 100).toFixed(2) : "";
+/** "0.00", "0.000", "0": an amount field's placeholder in the currency's decimals. */
+export function moneyPlaceholder(currency: string): string {
+  const d = currencyDecimals(currency);
+  return d > 0 ? `0.${"0".repeat(d)}` : "0";
+}
+
+/** Stored thousandths → the plain number shown in an input, in the currency's decimals ("12.50", "12.500"; 0 → ""). */
+export function moneyToInput(milli: number | null | undefined, currency = "USD"): string {
+  return milli ? (milli / MILLI_PER_UNIT).toFixed(currencyDecimals(currency)) : "";
 }
 
 /**
- * A typed amount → cents. Accepts "12", "12.5", "12,50" and thousands separators
- * ("1,234.56", "1.234,56"). Empty → 0. Returns null when it isn't a non-negative amount.
+ * A typed amount → thousandths, rounded to the currency's decimals. Accepts "12", "12.5", "12,50" and
+ * thousands separators ("1,234.56", "1.234,56"). A lone comma before three digits ("1,234") groups thousands,
+ * except in a three-decimal currency, where it is the decimal comma people type there ("12,500" dinars is
+ * twelve and a half). Empty → 0. Returns null when it isn't a non-negative amount.
  */
-export function parseMoney(input: string): number | null {
-  let s = input.trim().replace(/[\s ']/g, "");
+export function parseMoney(input: string, currency = "USD"): number | null {
+  const decimals = currencyDecimals(currency);
+  let s = input.trim().replace(/[\s ']/g, "");
   if (!s) return 0;
   const lastDot = s.lastIndexOf(".");
   const lastComma = s.lastIndexOf(",");
@@ -102,11 +138,13 @@ export function parseMoney(input: string): number | null {
     // Both: the later one is the decimal separator.
     s = lastDot > lastComma ? s.replace(/,/g, "") : s.replace(/\./g, "").replace(",", ".");
   } else if (lastComma >= 0) {
-    // Only commas: a decimal comma unless it groups thousands ("1,234").
-    s = /^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
+    // Only commas: a decimal comma unless it groups thousands ("1,234", "1,234,567").
+    const grouping = decimals === 3 ? /^\d{1,3}(,\d{3}){2,}$/ : /^\d{1,3}(,\d{3})+$/;
+    s = grouping.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
   }
   if (!/^\d+(\.\d+)?$/.test(s)) return null;
-  return Math.round(Number(s) * 100);
+  const step = 10 ** (3 - decimals);
+  return Math.round((Number(s) * MILLI_PER_UNIT) / step) * step;
 }
 
 export function isCurrencyCode(value: string): boolean {
@@ -175,8 +213,8 @@ export function formatConsumption(litresPer100Km: number, unit: VolumeUnit): str
 }
 
 /** A price per unit of volume, with the third decimal pumps show: "$1.859/L". */
-export function formatUnitPrice(costCents: number, volumeMl: number, currency: string, unit: VolumeUnit): string {
-  const amount = costCents / 100 / toDisplayVolume(volumeMl, unit);
+export function formatUnitPrice(costMilli: number, volumeMl: number, currency: string, unit: VolumeUnit): string {
+  const amount = costMilli / MILLI_PER_UNIT / toDisplayVolume(volumeMl, unit);
   let text: string;
   try {
     text = new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(amount);
@@ -208,11 +246,12 @@ export function fuelPriceToInput(microPerLitre: number | null | undefined, unit:
 }
 
 /** The price a fill-up was bought at, in millionths per litre. */
-export function fuelPriceOf(costCents: number, volumeMl: number): number | null {
-  return volumeMl > 0 && costCents > 0 ? Math.round((costCents * 10_000_000) / volumeMl) : null;
+export function fuelPriceOf(costMilli: number, volumeMl: number): number | null {
+  // (milli / 1000) currency over (ml / 1000) litres, in millionths.
+  return volumeMl > 0 && costMilli > 0 ? Math.round((costMilli * 1_000_000) / volumeMl) : null;
 }
 
 /** How much fuel an amount buys at a price: whole millilitres. */
-export function volumeFromCost(costCents: number, microPerLitre: number): number | null {
-  return costCents > 0 && microPerLitre > 0 ? Math.round((costCents * 10_000_000) / microPerLitre) : null;
+export function volumeFromCost(costMilli: number, microPerLitre: number): number | null {
+  return costMilli > 0 && microPerLitre > 0 ? Math.round((costMilli * 1_000_000) / microPerLitre) : null;
 }

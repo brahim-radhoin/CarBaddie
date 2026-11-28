@@ -82,7 +82,7 @@ export function VisitCard({ visit, onDeleteLog, onDeleteVisit }: VisitCardProps)
               </>
             )}
             <span className="opacity-30">/</span>
-            <span className="flex items-center gap-1 font-mono font-medium text-foreground">{units.money(visit.total_cost_cents)}</span>
+            <span className="flex items-center gap-1 font-mono font-medium text-foreground">{units.money(visit.total_cost_milli)}</span>
           </div>
         </div>
 
@@ -113,7 +113,7 @@ export function VisitCard({ visit, onDeleteLog, onDeleteVisit }: VisitCardProps)
           <div key={item.id} className="text-xs">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-foreground">{item.service_type?.name ?? "General maintenance"}</span>
-              <span className="font-mono text-muted-foreground">{units.money(item.cost_cents)}</span>
+              <span className="font-mono text-muted-foreground">{units.money(item.cost_milli)}</span>
             </div>
             {item.notes && <p className="mt-0.5 text-muted-foreground leading-relaxed">{item.notes}</p>}
             {item.custom_field_values.length > 0 && (

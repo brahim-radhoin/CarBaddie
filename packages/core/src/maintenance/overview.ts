@@ -8,10 +8,10 @@ export type OverviewFilter = "all" | "due" | "done" | "never";
 export type OverviewSort = "due" | "name" | "last" | "spent";
 
 export const OVERVIEW_FILTERS: readonly { id: OverviewFilter; label: string }[] = [
-  { id: "all", label: "All" },
+  { id: "done", label: "Done" },
   { id: "due", label: "Due" },
-  { id: "done", label: "Done before" },
   { id: "never", label: "Never done" },
+  { id: "all", label: "All" },
 ];
 export const OVERVIEW_SORTS: readonly { id: OverviewSort; label: string }[] = [
   { id: "due", label: "Due soonest" },
@@ -29,7 +29,7 @@ export interface OverviewRow {
   lastDate: string | null;
   lastMileage: number | null;
   logCount: number;
-  totalCents: number;
+  totalMilli: number;
 }
 
 const URGENCY: Record<OverviewRow["status"], number> = { Overdue: 0, Upcoming: 1, NeverDone: 2, OK: 3, NoInterval: 4 };
@@ -51,7 +51,7 @@ export function overviewRows(
       lastDate: s?.last_log_date ?? null,
       lastMileage: s?.last_log_mileage ?? null,
       logCount: s?.log_count ?? 0,
-      totalCents: s?.total_cost_cents ?? 0,
+      totalMilli: s?.total_cost_milli ?? 0,
       order,
     } as OverviewRow & { order: number };
   });
@@ -66,7 +66,7 @@ export function overviewRows(
       lastDate: s.last_log_date ?? null,
       lastMileage: s.last_log_mileage ?? null,
       logCount: s.log_count,
-      totalCents: s.total_cost_cents,
+      totalMilli: s.total_cost_milli,
       order: rows.length,
     } as OverviewRow & { order: number });
   }
@@ -83,7 +83,7 @@ export function overviewRows(
     switch (sort) {
       case "name": return byName(a, b);
       case "last": return (b.lastDate ?? "").localeCompare(a.lastDate ?? "") || byName(a, b);
-      case "spent": return b.totalCents - a.totalCents || byName(a, b);
+      case "spent": return b.totalMilli - a.totalMilli || byName(a, b);
       default: return URGENCY[a.status] - URGENCY[b.status] || order(a) - order(b); // the engine's own order within a bucket
     }
   });

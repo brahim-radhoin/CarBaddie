@@ -4,11 +4,13 @@ import { openRepository } from "../src/db/open.ts";
 import { syncFileName } from "../src/sync/files.ts";
 import { computeUpcomingMaintenance } from "../src/maintenance/upcoming.ts";
 import {
-  centsToInput,
+  moneyToInput,
   formatDistance,
   formatMoney,
   fromDisplayDistance,
   parseMoney,
+  currencyDecimals,
+  moneyPlaceholder,
   toDisplayDistance,
 } from "../src/units.ts";
 import { ValidationError } from "../src/validation.ts";
@@ -30,27 +32,43 @@ function memoryDrive() {
   return transport;
 }
 
-test("typed amounts become exact cents", () => {
-  assert.equal(parseMoney("12"), 1200);
-  assert.equal(parseMoney("12.5"), 1250);
-  assert.equal(parseMoney("12,50"), 1250);
-  assert.equal(parseMoney("0.1"), 10);
-  assert.equal(parseMoney("19.99"), 1999);
-  assert.equal(parseMoney("1,234.56"), 123456);
-  assert.equal(parseMoney("1.234,56"), 123456);
-  assert.equal(parseMoney("1,234"), 123400);
+test("typed amounts become exact thousandths, in the currency's decimals", () => {
+  assert.equal(parseMoney("12"), 12000);
+  assert.equal(parseMoney("12.5"), 12500);
+  assert.equal(parseMoney("12,50"), 12500);
+  assert.equal(parseMoney("0.1"), 100);
+  assert.equal(parseMoney("19.99"), 19990);
+  assert.equal(parseMoney("1,234.56"), 1234560);
+  assert.equal(parseMoney("1.234,56"), 1234560);
+  assert.equal(parseMoney("1,234"), 1234000);
+  assert.equal(parseMoney("12.345"), 12350, "a two-decimal currency rounds to cents");
   assert.equal(parseMoney(" "), 0);
   assert.equal(parseMoney("-5"), null);
   assert.equal(parseMoney("abc"), null);
-  assert.equal(centsToInput(1250), "12.50");
-  assert.equal(centsToInput(0), "");
+  // Three decimals: the third is kept, and a lone comma before three digits is the decimal comma.
+  assert.equal(parseMoney("12.345", "TND"), 12345);
+  assert.equal(parseMoney("12,500", "TND"), 12500);
+  assert.equal(parseMoney("1,234,567", "TND"), 1234567000);
+  assert.equal(parseMoney("1 234,567", "TND"), 1234567);
+  // No decimals: whole units.
+  assert.equal(parseMoney("1250.4", "JPY"), 1250000);
+  assert.equal(moneyToInput(12500), "12.50");
+  assert.equal(moneyToInput(12345, "TND"), "12.345");
+  assert.equal(moneyToInput(1250000, "JPY"), "1250");
+  assert.equal(moneyToInput(0), "");
 });
 
-test("money is shown in the chosen currency", () => {
-  assert.match(formatMoney(123456, "EUR"), /1.?234[.,]56/);
-  assert.match(formatMoney(123456, "EUR"), /€/);
-  assert.match(formatMoney(5, "USD"), /0[.,]05/);
-  assert.equal(formatMoney(100, "NOTACODE"), "1.00 NOTACODE");
+test("money is shown in the chosen currency, with its own decimals", () => {
+  assert.match(formatMoney(1234560, "EUR"), /1.?234[.,]56/);
+  assert.match(formatMoney(1234560, "EUR"), /€/);
+  assert.match(formatMoney(50, "USD"), /0[.,]05/);
+  assert.match(formatMoney(12345, "TND"), /12[.,]345/);
+  assert.equal(formatMoney(1250000, "JPY").replace(/\D/g, ""), "1250", "no decimals");
+  assert.equal(formatMoney(1000, "NOTACODE"), "1.00 NOTACODE");
+  assert.equal(currencyDecimals("TND"), 3);
+  assert.equal(currencyDecimals("JPY"), 0);
+  assert.equal(currencyDecimals("USD"), 2);
+  assert.equal(moneyPlaceholder("TND"), "0.000");
 });
 
 test("distances are stored in km and shown in km or miles", () => {
@@ -102,11 +120,11 @@ test("currency and distance unit are shared preferences that sync", async () => 
 test("costs are validated as whole cents", async () => {
   const { repo } = await openRepository(openTestDb(), clock);
   const v = await repo.createVehicle({ make: "Seat", model: "Ibiza" });
-  await assert.rejects(repo.createMaintenanceLog(v.id, { date: "2025-01-01", mileage: 10, cost_cents: 12.5 }), ValidationError);
-  await assert.rejects(repo.createMaintenanceLog(v.id, { date: "2025-01-01", mileage: -1, cost_cents: 0 }), ValidationError);
-  const log = await repo.createMaintenanceLog(v.id, { date: "2025-01-01", mileage: 10, cost_cents: 1999 });
-  assert.equal(log.cost_cents, 1999);
-  assert.equal((await repo.getMaintenanceSummary(v.id)).total_cost_cents, 1999);
+  await assert.rejects(repo.createMaintenanceLog(v.id, { date: "2025-01-01", mileage: 10, cost_milli: 12.5 }), ValidationError);
+  await assert.rejects(repo.createMaintenanceLog(v.id, { date: "2025-01-01", mileage: -1, cost_milli: 0 }), ValidationError);
+  const log = await repo.createMaintenanceLog(v.id, { date: "2025-01-01", mileage: 10, cost_milli: 1999 });
+  assert.equal(log.cost_milli, 1999);
+  assert.equal((await repo.getMaintenanceSummary(v.id)).total_cost_milli, 1999);
 });
 
 test("logs from a device still on schema v4 arrive with their cost converted", async () => {
@@ -115,7 +133,7 @@ test("logs from a device still on schema v4 arrive with their cost converted", a
   const v = await a.repo.createVehicle({ make: "Dacia", model: "Logan" });
   await a.sync(drive);
 
-  // What an old device wrote: `cost` as a decimal, no cost_cents.
+  // What an old device wrote: `cost` as a decimal, no cost_milli.
   const stamp = "001790000000000-000000-old-device";
   await drive.create(syncFileName({ kind: "changes", deviceId: "old-device", seq: 1 }), {
     format: "carbaddie-sync",
@@ -133,14 +151,14 @@ test("logs from a device still on schema v4 arrive with their cost converted", a
     },
   });
   await a.sync(drive);
-  assert.equal((await a.repo.getLogById("old-log"))?.cost_cents, 4510);
+  assert.equal((await a.repo.getLogById("old-log"))?.cost_milli, 45100, "v4 decimal → v5 hundredths → v12 thousandths");
 });
 
 test("formatAmount drops the currency but keeps its decimals; currencySymbol names it", async () => {
   const { formatAmount, currencySymbol, formatMoney } = await import("../src/units.ts");
-  assert.equal(formatAmount(100900, "TND"), formatMoney(100900, "TND").replace(/TND|\s/g, "").trim());
-  assert.match(formatAmount(100900, "TND"), /^1.009.000$/); // three decimals, any separators
-  assert.match(formatAmount(1250, "USD"), /^12.50$/);
+  assert.equal(formatAmount(1009000, "TND"), formatMoney(1009000, "TND").replace(/TND|\s/g, "").trim());
+  assert.match(formatAmount(1009000, "TND"), /^1.009.000$/); // three decimals, any separators
+  assert.match(formatAmount(12500, "USD"), /^12.50$/);
   assert.equal(currencySymbol("USD"), "$");
   assert.equal(currencySymbol("EUR"), "€");
   assert.ok(currencySymbol("TND").length > 0);

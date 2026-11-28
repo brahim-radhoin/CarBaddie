@@ -8,7 +8,7 @@ import { useRouter } from "expo-router";
 import { splitGarage } from "@carbaddie/core";
 import { Text } from "@/components/Themed";
 import { Button, Icon } from "@/components/Controls";
-import { EmptyGarage, GarageCard, OthersSheet, ServicesSheet, type SheetTarget, StarPrompt } from "@/components/Garage";
+import { EmptyGarage, GarageCard, OthersSheet, resetDeckCardTabs, ServicesSheet, type SheetTarget, StarPrompt } from "@/components/Garage";
 import { useTheme, TEXT } from "@/src/theme";
 import { useAppearance } from "@/src/appearance";
 import { useGarageOrder, useVehicles } from "@/src/hooks/useDatabase";
@@ -94,6 +94,9 @@ export default function GarageScreen() {
    * deck that isn't looping (the Add vehicle card) is left where it is.
    */
   const settle = (x: number) => {
+    // Once the swipe has come to rest, every card but the one in view goes back to Due (off screen, so
+    // nothing is seen changing; only cards on another tab re-render).
+    resetDeckCardTabs(viewIdRef.current);
     const end = contentWidth.current - width;
     if (!loop && end > 0 && x >= end - 2) return;
     const target = Math.round(x / interval) * interval;
@@ -271,7 +274,11 @@ export default function GarageScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textMuted} colors={[colors.accent]} progressBackgroundColor={colors.card} />}
       >
-      {others.length > 0 && (
+      {/* The row keeps its place even with no other vehicle: if it came and went, the deck's height would change
+          and every card (each looped copy) would be drawn again at the new size, which stalled the screen. */}
+      {others.length === 0 ? (
+        <View style={[styles.others, { borderColor: "transparent" }]} importantForAccessibility="no-hide-descendants" />
+      ) : (
         <Tap
           accessibilityRole="button"
           accessibilityLabel={`${others.length} other vehicles`}

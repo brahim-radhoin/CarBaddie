@@ -12,6 +12,7 @@ import {
   type MonthActivity,
   type SpendingForecast,
   type ShopSpend,
+  type YearSpend,
   type ZoneSpend,
 } from "@carbaddie/core";
 import { Text } from "@/components/Themed";
@@ -134,6 +135,26 @@ function Legend({ items }: { items: { label: string; strength: 1 | 0.4 }[] }) {
   );
 }
 
+/** Maintenance spent each year, newest first (core spendingByYear), in Stats → Maintenance. */
+export function SpentByYear({ years, units }: { years: readonly YearSpend[]; units: Units }) {
+  if (years.length === 0) return null;
+  const top = Math.max(1, ...years.map((y) => y.total_milli));
+  const average = Math.round(years.reduce((s, y) => s + y.total_milli, 0) / years.length);
+  return (
+    <InsightCard title="Spent by year" aside={`${units.money(average)} a year on average`}>
+      {years.map((y) => (
+        <BarRow
+          key={y.year}
+          label={String(y.year)}
+          value={units.money(y.total_milli)}
+          share={y.total_milli / top}
+          detail={`${y.log_count} ${y.log_count === 1 ? "log" : "logs"}`}
+        />
+      ))}
+    </InsightCard>
+  );
+}
+
 /** One horizontal bar with its label above and amount at the right. */
 export function BarRow({ label, value, share, detail }: { label: string; value: string; share: number; detail?: string }) {
   const { colors } = useTheme();
@@ -157,16 +178,16 @@ export function BarRow({ label, value, share, detail }: { label: string; value: 
 
 /** Maintenance and fuel, month by month, for the last twelve months. */
 export function MonthByMonth({ activity, units }: { activity: readonly MonthActivity[]; units: Units }) {
-  const maint = activity.reduce((s, r) => s + r.maintenance_cents, 0);
-  const fuel = activity.reduce((s, r) => s + r.fuel_cents, 0);
+  const maint = activity.reduce((s, r) => s + r.maintenance_milli, 0);
+  const fuel = activity.reduce((s, r) => s + r.fuel_milli, 0);
   if (maint + fuel === 0) return null;
   return (
     <InsightCard title="Month by month" aside={`${units.money(maint + fuel)} in 12 months`}>
       <Legend items={[{ label: `Maintenance ${units.money(maint)}`, strength: 1 }, { label: `Fuel ${units.money(fuel)}`, strength: 0.4 }]} />
       <MonthBars
         rows={activity}
-        a={(r) => r.maintenance_cents}
-        b={(r) => r.fuel_cents}
+        a={(r) => r.maintenance_milli}
+        b={(r) => r.fuel_milli}
         describe={`Maintenance and fuel by month: ${units.money(maint)} maintenance and ${units.money(fuel)} fuel over twelve months`}
       />
     </InsightCard>
@@ -226,7 +247,7 @@ export function PaceAndForecast({
         <>
           <Text style={[styles.subhead, { color: colors.text }]}>The next 12 months</Text>
           <Text style={[styles.label, { color: colors.textMuted }]}>Expected maintenance</Text>
-          <Text style={[styles.figure, figures, { color: colors.text }]}>{units.money(forecast.total_cents)}</Text>
+          <Text style={[styles.figure, figures, { color: colors.text }]}>{units.money(forecast.total_milli)}</Text>
           {forecast.items.slice(0, 4).map((i) => (
             <View key={String(i.serviceTypeId)} style={styles.between}>
               <Text style={[styles.caption, { color: colors.textSecondary, flex: 1 }]} numberOfLines={1}>
@@ -257,7 +278,7 @@ export function WhereMoneyGoes({
 }) {
   const { colors } = useTheme();
   if (zones.length + garages.length + stations.length === 0) return null;
-  const zoneTop = zones[0]?.total_cents ?? 1;
+  const zoneTop = zones[0]?.total_milli ?? 1;
   const places = (title: string, list: readonly ShopSpend[], noun: [string, string]) =>
     list.length > 0 && (
       <>
@@ -268,7 +289,7 @@ export function WhereMoneyGoes({
               <Text style={[styles.body, { color: colors.text }]} numberOfLines={1}>{s.name}</Text>
               <Text style={[styles.label, { color: colors.textMuted }]}>{s.visits} {s.visits === 1 ? noun[0] : noun[1]}</Text>
             </View>
-            <Text style={[styles.body, figures, { color: colors.text }]}>{units.money(s.total_cents)}</Text>
+            <Text style={[styles.body, figures, { color: colors.text }]}>{units.money(s.total_milli)}</Text>
           </View>
         ))}
       </>
@@ -279,7 +300,7 @@ export function WhereMoneyGoes({
         <>
           <Text style={[styles.label, { color: colors.textMuted }]}>By part of the vehicle</Text>
           {zones.map((z) => (
-            <BarRow key={z.zone} label={z.label} value={units.money(z.total_cents)} share={z.total_cents / zoneTop} />
+            <BarRow key={z.zone} label={z.label} value={units.money(z.total_milli)} share={z.total_milli / zoneTop} />
           ))}
         </>
       )}
@@ -289,12 +310,13 @@ export function WhereMoneyGoes({
   );
 }
 
-/** Consumption and price per litre (or gallon) over time, on the fuel screen. */
-export function FuelTrends({ trend, units }: { trend: FuelTrend; units: Units }) {
+/** Consumption over time and fuel spent month by month, in Stats → Fuel. (The price per litre is mostly the
+ * one set in Settings, so its line said little; what a month of driving costs says more.) */
+export function FuelTrends({ trend, activity, units }: { trend: FuelTrend; activity: readonly MonthActivity[]; units: Units }) {
   const consumption = useMemo(() => trend.consumption.map((c) => ({ date: c.date, value: units.consumptionValue(c.l_per_100km) })), [trend, units]);
-  const price = useMemo(() => trend.price.map((p) => ({ date: p.date, value: Number(units.fuelPriceInput(p.micro_per_litre)) })), [trend, units]);
-  if (consumption.length === 0 && price.length < 2) return null;
-  const perUnit = `${units.currency}/${units.volumeLabel}`;
+  const fuel = activity.reduce((s, r) => s + r.fuel_milli, 0);
+  const months = activity.filter((r) => r.fuel_milli > 0).length;
+  if (consumption.length === 0 && fuel === 0) return null;
   return (
     <>
       {consumption.length > 0 && (
@@ -306,13 +328,9 @@ export function FuelTrends({ trend, units }: { trend: FuelTrend; units: Units })
           />
         </InsightCard>
       )}
-      {price.length >= 2 && (
-        <InsightCard title="Price per litre" aside={perUnit}>
-          <TrendLine
-            values={price}
-            format={(v) => `${v.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`}
-            describe={`Price at each fill-up, from ${price[0].value} to ${price[price.length - 1].value} ${perUnit}`}
-          />
+      {fuel > 0 && (
+        <InsightCard title="Fuel spent by month" aside={`${units.money(Math.round(fuel / months))} a month`}>
+          <MonthBars rows={activity} a={(r) => r.fuel_milli} describe={`Fuel spent in the last 12 months, ${units.money(fuel)} in all`} />
         </InsightCard>
       )}
     </>

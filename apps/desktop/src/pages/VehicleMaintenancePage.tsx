@@ -60,6 +60,7 @@ export function VehicleMaintenancePage() {
   const [sort, setSort] = useState<OverviewSort>("due");
   const [dateFilter, setDateFilter] = useState<string | null>(null);
   const historySectionRef = useRef<HTMLDivElement>(null);
+  const serviceListRef = useRef<HTMLDivElement>(null);
 
   const isLoading = isLoadingSummaries || isLoadingVisits;
 
@@ -175,9 +176,9 @@ export function VehicleMaintenancePage() {
                 Total spent
               </span>
               <div className="mt-2">
-                <RollingNumber text={units.money(costs.total_cents)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+                <RollingNumber text={units.money(costs.total_milli)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
                 <p className="text-sm text-foreground-secondary mt-0.5 font-mono">
-                  {units.money(costs.this_year_cents)} this year
+                  {units.money(costs.this_year_milli)} this year
                 </p>
               </div>
             </div>
@@ -199,9 +200,20 @@ export function VehicleMaintenancePage() {
               </div>
             </div>
 
-            {/* Status: the same summary line and dot as the phone */}
-            <div className="kpi-card">
-              <span className="text-xs font-medium text-muted-foreground">Status</span>
+            {/* Status: the same summary line and dot as the phone; opens the Due list below */}
+            <button
+              type="button"
+              className="kpi-card text-left hover:bg-accent/20 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
+              onClick={() => {
+                setFilter("due");
+                serviceListRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+              }}
+              aria-label={`${summariseStatuses(upcomingItems)}. Show what is due`}
+            >
+              <span className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+                Status
+                <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+              </span>
               <div className="mt-2">
                 {isLoading || isLoadingTypes ? (
                   <Skeleton className="h-5 w-32" />
@@ -215,11 +227,11 @@ export function VehicleMaintenancePage() {
                   {serviceTypeSummaries.length} service types logged
                 </p>
               </div>
-            </div>
+            </button>
           </div>
 
           {/* Service types: what is due first, then the rest, with filters and a sort (same as the phone) */}
-          <div className="space-y-3">
+          <div ref={serviceListRef} className="space-y-3 scroll-mt-4">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-border">
               <h2 className="text-lg font-semibold text-foreground">Service types</h2>
               <div className="flex flex-wrap items-center gap-2">
@@ -272,7 +284,7 @@ export function VehicleMaintenancePage() {
                               {[
                                 row.lastDate ? `Last ${formatISO(row.lastDate)}${row.lastMileage != null ? ` at ${units.distance(row.lastMileage)}` : ""}` : null,
                                 `${row.logCount} ${row.logCount === 1 ? "log" : "logs"}`,
-                                units.money(row.totalCents),
+                                units.money(row.totalMilli),
                               ].filter(Boolean).join(" · ")}
                             </p>
                           )}

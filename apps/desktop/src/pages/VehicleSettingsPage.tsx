@@ -3,7 +3,7 @@ import { VehicleDetailContext } from "./VehicleDetailPage";
 import { useUpdateVehicle, useVehicles, useServiceTypes } from "../api";
 import { VehicleUpdate } from "../types";
 import { toast } from "sonner";
-import { ValidationError } from "@carbaddie/core";
+import { ValidationError, serviceTypesForVehicle } from "@carbaddie/core";
 
 // Import child components
 import { VehicleForm } from "@/components/VehicleForm";
@@ -102,7 +102,8 @@ export function VehicleSettingsPage() {
                 <div className="pt-4">
                   <VehicleServiceIntervalsManager
                     vehicleId={vehicle.id}
-                    allServiceTypes={allServiceTypes || []}
+                    // Only the service types for this kind of vehicle, and any it has history or an interval for.
+                    allServiceTypes={serviceTypesForVehicle(allServiceTypes || [], vehicle)}
                     currentOverrides={vehicle.interval_overrides}
                     isLoading={isLoadingServiceTypes}
                   />

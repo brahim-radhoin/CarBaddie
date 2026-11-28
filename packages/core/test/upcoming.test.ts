@@ -22,7 +22,7 @@ function serviceType(id: number, name: string, { resets = [], ...opts }: Interva
   return {
     id: String(id),
     slug: null,
-    zone: null,
+    zone: null, vehicle_kinds: null,
     name,
     fields: [],
     resets: resets.map(String),
@@ -40,7 +40,7 @@ function log(id: number, date: string, mileage: number, serviceTypeId: number): 
     event_id: null,
     date,
     mileage,
-    cost_cents: 0,
+    cost_milli: 0,
     notes: null,
     service_type_id: String(serviceTypeId),
     service_type: null,
@@ -84,7 +84,7 @@ function summary(serviceTypeId: number, date: string | null, mileage: number | n
     log_count: 1,
     last_log_date: date,
     last_log_mileage: mileage,
-    total_cost_cents: 0,
+    total_cost_milli: 0,
   };
 }
 

@@ -1,0 +1,100 @@
+{
+  "format": "carbaddie-sync",
+  "version": 1,
+  "kind": "changes",
+  "device_id": "fixture-device-v12",
+  "seq": 1,
+  "schema_version": 12,
+  "min_reader": 12,
+  "created_at": "2026-11-28T22:10:56.041Z",
+  "tables": {
+    "vehicles": [
+      {
+        "id": "01a21219-a40c-7251-93c9-3ce42c8b4a96",
+        "make": "Ford",
+        "model": "Fiesta",
+        "year": 2003,
+        "vin": null,
+        "initial_mileage": null,
+        "acquisition_date": null,
+        "updated_at": "001795600000015-000000-fixture-device-v12",
+        "deleted_at": null,
+        "device_id": "fixture-device-v12",
+        "merged_into": null,
+        "body_type": "car",
+        "is_favorite": 1,
+        "fuel_type": "diesel"
+      }
+    ],
+    "fuel_entries": [
+      {
+        "id": "01a21219-a412-7294-bc00-2572dd788037",
+        "vehicle_id": "01a21219-a40c-7251-93c9-3ce42c8b4a96",
+        "date": "2026-11-01",
+        "mileage": 120000,
+        "volume_ml": 38000,
+        "cost_milli": 66500,
+        "full_tank": 1,
+        "missed_previous": 0,
+        "station": "Esso",
+        "notes": null,
+        "updated_at": "001795600000021-000000-fixture-device-v12",
+        "deleted_at": null,
+        "device_id": "fixture-device-v12"
+      },
+      {
+        "id": "01a21219-a418-70a6-a4dc-956335eb5378",
+        "vehicle_id": "01a21219-a40c-7251-93c9-3ce42c8b4a96",
+        "date": "2026-11-15",
+        "mileage": 120550,
+        "volume_ml": 33000,
+        "cost_milli": 59000,
+        "full_tank": 1,
+        "missed_previous": 0,
+        "station": null,
+        "notes": null,
+        "updated_at": "001795600000027-000000-fixture-device-v12",
+        "deleted_at": null,
+        "device_id": "fixture-device-v12"
+      }
+    ],
+    "service_types": [
+      {
+        "id": "01a21219-a406-7ffe-b67c-30a58c76b2c6",
+        "slug": null,
+        "name": "Wheel bearings",
+        "recommended_interval_km": 100000,
+        "recommended_interval_days": null,
+        "updated_at": "001795600000009-000000-fixture-device-v12",
+        "deleted_at": null,
+        "device_id": "fixture-device-v12",
+        "zone": "wheels",
+        "vehicle_kinds": "car,motorbike"
+      }
+    ],
+    "maintenance_logs": [
+      {
+        "id": "01a21219-a41e-7bcc-8fbb-93dc00166d46",
+        "vehicle_id": "01a21219-a40c-7251-93c9-3ce42c8b4a96",
+        "service_type_id": "01a21219-a406-7ffe-b67c-30a58c76b2c6",
+        "date": "2026-11-20",
+        "mileage": 120700,
+        "notes": null,
+        "updated_at": "001795600000033-000000-fixture-device-v12",
+        "deleted_at": null,
+        "device_id": "fixture-device-v12",
+        "cost_milli": 12345,
+        "event_id": null
+      }
+    ],
+    "preferences": [
+      {
+        "key": "fuel_price.diesel",
+        "value": "2050000",
+        "updated_at": "001795600000036-000000-fixture-device-v12",
+        "deleted_at": null,
+        "device_id": "fixture-device-v12"
+      }
+    ]
+  }
+}

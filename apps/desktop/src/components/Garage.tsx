@@ -175,7 +175,7 @@ export function GarageCard({ vehicle, onParts }: { vehicle: VehicleRead; onParts
                   <span className="min-w-0 flex-1 truncate text-base font-medium text-foreground">
                     {visit.items.map((i) => i.service_type?.name ?? "Service").join(" + ") || "Service"}
                   </span>
-                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{units.money(visit.total_cost_cents)}</span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{units.money(visit.total_cost_milli)}</span>
                 </button>
               </li>
             ))}

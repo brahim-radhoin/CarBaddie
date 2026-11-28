@@ -70,6 +70,17 @@ type Section = "due" | "parts" | "visits";
  * one open at a time, whose rows all show a chevron because they all open something. The name and the round
  * arrow floating at the bottom right both open the vehicle. Memoised: a swipe must not redraw the cards around it.
  */
+// Cards out of view go back to their first tab (Due), every copy of them: the deck loops through copies of
+// each card and moves back to the middle one after a swipe, so a remembered tab came back on one copy and not
+// another, its pill sliding over from Due. Called when a swipe settles; only cards on another tab re-render.
+const tabResets = new Set<(keepVehicleId: string | undefined) => void>();
+export function resetDeckCardTabs(keepVehicleId: string | undefined) {
+  tabResets.forEach((reset) => reset(keepVehicleId));
+}
+
+/** The least height left under a deck card's tabs for the fixed top to stay fixed (about three rows). */
+const ROOM_UNDER_TABS = 180;
+
 export const GarageCard = memo(function GarageCard({
   vehicle, width, height, onSheet, beforeUnstar,
 }: {
@@ -101,12 +112,24 @@ export const GarageCard = memo(function GarageCard({
     });
   };
   const [section, setSection] = useState<Section>("due");
+  useEffect(() => {
+    const reset = (keep: string | undefined) => {
+      if (keep !== vehicle.id) setSection("due");
+    };
+    tabResets.add(reset);
+    return () => {
+      tabResets.delete(reset);
+    };
+  }, [vehicle.id]);
   const zoneOfService = (serviceTypeId: string): ZoneId => (Object.keys(groups) as ZoneId[]).find((z) => groups[z].some((s) => s.serviceTypeId === serviceTypeId)) ?? "other";
   const parts = ([...Object.keys(art.zones), "whole", "other"] as ZoneId[]).filter((z) => (groups[z]?.length ?? 0) > 0);
 
-  return (
-    <View style={[styles.card, { width, height, backgroundColor: colors.card, borderColor: colors.border }]}>
-      <ScrollView overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={styles.cardBody} nestedScrollEnabled>
+  // Everything down to the tabs stays put and only what is under the tabs scrolls, as long as that leaves the
+  // list room (ROOM_UNDER_TABS); on a short screen the whole card scrolls instead, so the tabs stay reachable.
+  const [topHeight, setTopHeight] = useState(0);
+  const fixedTop = topHeight === 0 || topHeight <= height - ROOM_UNDER_TABS;
+  const top = (
+      <View style={styles.cardTop} onLayout={(e) => setTopHeight(Math.round(e.nativeEvent.layout.height))}>
         <View style={styles.headRow}>
           {/* The name opens the vehicle too; the star sits beside it, not inside it */}
           <Tap scale={0.97} accessibilityRole="button" accessibilityLabel={`${name}, open`} onPress={open} style={styles.headPress}>
@@ -134,7 +157,9 @@ export const GarageCard = memo(function GarageCard({
           label={`${name}: what to show`}
           style={styles.sections}
         />
-
+      </View>
+  );
+  const body = (
         <FadeOnChange value={section}>
         {section === "due" && (
           <View>
@@ -197,7 +222,7 @@ export const GarageCard = memo(function GarageCard({
                 <CardRow
                   key={visit.id}
                   title={visit.items.map((i) => i.service_type?.name ?? "Service").join(" + ") || "Service"}
-                  detail={`${formatISO(visit.date)} · ${units.money(visit.total_cost_cents)}`}
+                  detail={`${formatISO(visit.date)} · ${units.money(visit.total_cost_milli)}`}
                   onPress={() => router.push(visit.standalone ? `/vehicle/${vehicle.id}/edit-log/${visit.id}` : `/vehicle/${vehicle.id}/edit-visit/${visit.id}`)}
                 />
               ))
@@ -205,7 +230,23 @@ export const GarageCard = memo(function GarageCard({
           </View>
         )}
         </FadeOnChange>
-      </ScrollView>
+  );
+
+  return (
+    <View style={[styles.card, { width, height, backgroundColor: colors.card, borderColor: colors.border }]}>
+      {fixedTop ? (
+        <>
+          {top}
+          <ScrollView overScrollMode="never" showsVerticalScrollIndicator={false} style={styles.flex} contentContainerStyle={styles.cardBody} nestedScrollEnabled>
+            {body}
+          </ScrollView>
+        </>
+      ) : (
+        <ScrollView overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={styles.cardBodyAll} nestedScrollEnabled>
+          {top}
+          <View style={styles.cardBody}>{body}</View>
+        </ScrollView>
+      )}
 
       {/* The way into the vehicle: bottom right, under the thumb, and it looks like a button. It floats over
           the card (no band of its own); the card's content ends above it, so the last row scrolls clear. */}
@@ -279,7 +320,7 @@ function DeckFigures({
           return { label, value: when, caption: next.serviceTypeName };
         }
         case "spent_year": {
-          const cents = vehicle.maintenance_logs.filter((l) => l.date.startsWith(year)).reduce((s, l) => s + l.cost_cents, 0);
+          const cents = vehicle.maintenance_logs.filter((l) => l.date.startsWith(year)).reduce((s, l) => s + l.cost_milli, 0);
           return { label, value: units.amount(cents), caption: `${units.currencySymbol} this year` };
         }
         case "last_service": {
@@ -294,7 +335,7 @@ function DeckFigures({
             : { label, value: "-", caption: "Needs two full tanks" };
         }
         case "fuel_year": {
-          const cents = vehicle.fuel_entries.filter((f) => f.date.startsWith(year)).reduce((s, f) => s + f.cost_cents, 0);
+          const cents = vehicle.fuel_entries.filter((f) => f.date.startsWith(year)).reduce((s, f) => s + f.cost_milli, 0);
           return { label, value: units.amount(cents), caption: `${units.currencySymbol} this year` };
         }
         case "pace": {
@@ -669,8 +710,10 @@ function OtherStatus({ vehicle }: { vehicle: VehicleRead }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { borderRadius: 24, borderWidth: 1, overflow: "hidden" },
+  cardTop: { paddingHorizontal: 16, paddingTop: 16 },
   // Room under the content for the open arrow, so the last row can scroll clear of it.
-  cardBody: { padding: 16, paddingBottom: 76 },
+  cardBody: { paddingHorizontal: 16, paddingBottom: 76 },
+  cardBodyAll: { flexGrow: 1 },
   headRow: { flexDirection: "row", alignItems: "flex-start", gap: 4 },
   headPress: { flex: 1, minHeight: 48, justifyContent: "center" },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12, minHeight: 48 },

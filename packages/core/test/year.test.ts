@@ -4,10 +4,10 @@ import { changeFromLastYear, summariseYear } from "../src/maintenance/year.ts";
 import { overviewRows } from "../src/maintenance/overview.ts";
 import type { UpcomingMaintenanceItemData } from "../src/types.ts";
 
-const log = (id: string, date: string, mileage: number, cost_cents: number, name: string | null, event_id: string | null = null) =>
-  ({ id, date, mileage, cost_cents, event_id, service_type: name ? { name } : null });
-const fill = (id: string, date: string, mileage: number, litres: number, cost_cents: number, full_tank = true) =>
-  ({ id, date, mileage, volume_ml: litres * 1000, cost_cents, full_tank });
+const log = (id: string, date: string, mileage: number, cost_milli: number, name: string | null, event_id: string | null = null) =>
+  ({ id, date, mileage, cost_milli, event_id, service_type: name ? { name } : null });
+const fill = (id: string, date: string, mileage: number, litres: number, cost_milli: number, full_tank = true) =>
+  ({ id, date, mileage, volume_ml: litres * 1000, cost_milli, full_tank });
 
 const vehicle = {
   initial_mileage: 40000,
@@ -24,17 +24,17 @@ const vehicle = {
 
 test("a year in review: spent, visits, fuel, distance, cost per km, consumption, top service", () => {
   const y = summariseYear(vehicle, 2026, 2026);
-  assert.equal(y.spent_cents, 40000);
-  assert.equal(y.last_year_spent_cents, 20000);
+  assert.equal(y.spent_milli, 40000);
+  assert.equal(y.last_year_spent_milli, 20000);
   assert.equal(y.visits, 2, "two logs of one visit and a log on its own");
-  assert.equal(y.fuel_spent_cents, 11900);
-  assert.equal(y.last_year_fuel_spent_cents, 7000);
+  assert.equal(y.fuel_spent_milli, 11900);
+  assert.equal(y.last_year_fuel_spent_milli, 7000);
   assert.equal(y.fuel_volume_ml, 66000);
   assert.equal(y.distance_km, 66000 - 57200, "from the last reading before the year to the highest in it");
-  assert.equal(y.maintenance_per_km_cents, 40000 / 8800);
+  assert.equal(y.maintenance_per_km_milli, 40000 / 8800);
   // The first stretch starts at last year's full tank: 36 L over 600 km, then 30 L over 600 km.
   assert.ok(Math.abs((y.average_l_per_100km ?? 0) - 66 / 1200 * 100) < 1e-9);
-  assert.deepEqual(y.top_service, { name: "Tyres", total_cents: 30000 });
+  assert.deepEqual(y.top_service, { name: "Tyres", total_milli: 30000 });
   assert.deepEqual(y.years, [2026, 2025]);
 });
 
@@ -45,7 +45,7 @@ test("a reading below the starting odometer (a typo) doesn't stretch the year's 
 
 test("an empty year has zeros, not errors; change against last year reads in words", () => {
   const y = summariseYear(vehicle, 2023, 2026);
-  assert.deepEqual([y.spent_cents, y.visits, y.distance_km, y.top_service, y.average_l_per_100km], [0, 0, null, null, null]);
+  assert.deepEqual([y.spent_milli, y.visits, y.distance_km, y.top_service, y.average_l_per_100km], [0, 0, null, null, null]);
   assert.equal(changeFromLastYear(40000, 20000), "+100% on last year");
   assert.equal(changeFromLastYear(9000, 10000), "−10% on last year");
   assert.equal(changeFromLastYear(5, 5), "Same as last year");
@@ -57,10 +57,10 @@ test("the overview list: filters and sorts over the engine's items and the logge
     ({ serviceTypeId: id, serviceTypeName: name, status, message: status });
   const items = [item("a", "Brakes", "Overdue"), item("b", "Oil", "Upcoming"), item("c", "Belt", "NeverDone"), item("d", "Air filter", "OK")];
   const summaries = [
-    { service_type_id: "a", service_type_name: "Brakes", log_count: 1, last_log_date: "2024-01-01", last_log_mileage: 1, total_cost_cents: 100 },
-    { service_type_id: "b", service_type_name: "Oil", log_count: 3, last_log_date: "2026-01-01", last_log_mileage: 1, total_cost_cents: 900 },
-    { service_type_id: "d", service_type_name: "Air filter", log_count: 1, last_log_date: "2025-06-01", last_log_mileage: 1, total_cost_cents: 300 },
-    { service_type_id: "x", service_type_name: "Car wash", log_count: 2, last_log_date: "2026-02-01", last_log_mileage: 1, total_cost_cents: 50 },
+    { service_type_id: "a", service_type_name: "Brakes", log_count: 1, last_log_date: "2024-01-01", last_log_mileage: 1, total_cost_milli: 100 },
+    { service_type_id: "b", service_type_name: "Oil", log_count: 3, last_log_date: "2026-01-01", last_log_mileage: 1, total_cost_milli: 900 },
+    { service_type_id: "d", service_type_name: "Air filter", log_count: 1, last_log_date: "2025-06-01", last_log_mileage: 1, total_cost_milli: 300 },
+    { service_type_id: "x", service_type_name: "Car wash", log_count: 2, last_log_date: "2026-02-01", last_log_mileage: 1, total_cost_milli: 50 },
   ];
   const ids = (f: Parameters<typeof overviewRows>[2], s: Parameters<typeof overviewRows>[3]) => overviewRows(items, summaries, f, s).map((r) => r.serviceTypeId);
   assert.deepEqual(ids("all", "due"), ["a", "b", "c", "d", "x"], "most urgent first; one logged without an interval last");

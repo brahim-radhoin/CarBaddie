@@ -39,8 +39,8 @@ export default function GarageOverviewScreen() {
     const months: MonthActivity[] = monthlyActivity({ maintenance_logs: [], odometer_readings: [], fuel_entries: [] }, today);
     for (const v of vehicles) {
       monthlyActivity(v, today).forEach((m, i) => {
-        months[i].maintenance_cents += m.maintenance_cents;
-        months[i].fuel_cents += m.fuel_cents;
+        months[i].maintenance_milli += m.maintenance_milli;
+        months[i].fuel_milli += m.fuel_milli;
       });
     }
     const timeline = garageTimeline(
@@ -54,16 +54,16 @@ export default function GarageOverviewScreen() {
 
   if (isLoading || !view) return <ScreenSkeleton />;
   const { garage, months, timeline } = view;
-  const maint = garage.vehicles.reduce((s, v) => s + v.year_maintenance_cents, 0);
-  const fuel = garage.vehicles.reduce((s, v) => s + v.year_fuel_cents, 0);
-  const top = Math.max(1, ...garage.vehicles.map((v) => v.year_maintenance_cents + v.year_fuel_cents));
+  const maint = garage.vehicles.reduce((s, v) => s + v.year_maintenance_milli, 0);
+  const fuel = garage.vehicles.reduce((s, v) => s + v.year_fuel_milli, 0);
+  const top = Math.max(1, ...garage.vehicles.map((v) => v.year_maintenance_milli + v.year_fuel_milli));
   const year = todayISO().slice(0, 4);
 
   return (
     <ScrollView overScrollMode="never" style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <InsightCard title={`This year (${year})`}>
         <Text style={[styles.label, { color: colors.textMuted }]}>All vehicles</Text>
-        <Text style={[styles.figure, figures, { color: colors.text }]}>{units.money(garage.year_total_cents)}</Text>
+        <Text style={[styles.figure, figures, { color: colors.text }]}>{units.money(garage.year_total_milli)}</Text>
         <Text style={[styles.caption, figures, { color: colors.textSecondary }]}>
           Maintenance {units.money(maint)} · Fuel {units.money(fuel)}
         </Text>
@@ -77,9 +77,9 @@ export default function GarageOverviewScreen() {
             <Tap key={v.id} accessibilityRole="button" accessibilityHint="Opens this vehicle" onPress={() => router.push(`/vehicle/${v.id}`)}>
               <BarRow
                 label={v.name}
-                value={units.money(v.year_maintenance_cents + v.year_fuel_cents)}
-                share={(v.year_maintenance_cents + v.year_fuel_cents) / top}
-                detail={v.cost_per_km_cents != null ? units.perThousand(v.cost_per_km_cents) : "Starting odometer not set"}
+                value={units.money(v.year_maintenance_milli + v.year_fuel_milli)}
+                share={(v.year_maintenance_milli + v.year_fuel_milli) / top}
+                detail={v.cost_per_km_milli != null ? units.perThousand(v.cost_per_km_milli) : "Starting odometer not set"}
               />
             </Tap>
           ))}

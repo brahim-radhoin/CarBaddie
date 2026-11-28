@@ -9,6 +9,7 @@
 
 import { formatISO, parseISO } from "./dates.ts";
 import { isZoneId } from "./maintenance/zones.ts";
+import { isVehicleKind, parseVehicleKinds } from "./vehicles/kinds.ts";
 import { isFuelTypeId } from "./fuel/types.ts";
 
 /** The first model year: anything earlier is a typo. */
@@ -155,6 +156,7 @@ export function validateServiceType(
     recommended_interval_km?: number | null;
     recommended_interval_days?: number | null;
     zone?: string | null;
+    vehicle_kinds?: string | null;
     fields?: { name: string; unit?: string | null }[];
   },
   partial = false,
@@ -166,6 +168,12 @@ export function validateServiceType(
   c.nonNegativeInt("recommended_interval_days", data.recommended_interval_days, MAX_INTERVAL_DAYS, "That interval is too long.");
   // Writers are strict; a part a newer app wrote is kept because forms only send a part the user picked.
   if (data.zone != null && !isZoneId(data.zone)) c.add("zone", "Not a part of the vehicle this app knows.");
+  if (data.vehicle_kinds != null) {
+    const kinds = parseVehicleKinds(data.vehicle_kinds) ?? [];
+    if (kinds.length === 0) c.add("vehicle_kinds", "Pick at least one kind of vehicle.");
+    // Kinds a newer app wrote are kept (the form sends them back with the user's change); one known is needed.
+    else if (!kinds.some(isVehicleKind)) c.add("vehicle_kinds", "Not a kind of vehicle this app knows.");
+  }
   data.fields?.forEach((f, i) => {
     c.maxLength(`fields.${i}.name`, f.name, 60);
     c.maxLength(`fields.${i}.unit`, f.unit, 60);
@@ -174,7 +182,7 @@ export function validateServiceType(
 }
 
 export function validateMaintenanceLog(
-  data: { date?: string; mileage?: number; cost_cents?: number; notes?: string | null },
+  data: { date?: string; mileage?: number; cost_milli?: number; notes?: string | null },
   partial = false,
   ctx?: DateContext,
 ): void {
@@ -183,7 +191,7 @@ export function validateMaintenanceLog(
   c.historyDate("date", "The date", data.date, ctx);
   if (!partial && data.mileage === undefined) c.add("mileage", "This field is required.");
   c.mileage("mileage", data.mileage);
-  c.nonNegativeInt("cost_cents", data.cost_cents);
+  c.nonNegativeInt("cost_milli", data.cost_milli);
   c.maxLength("notes", data.notes, MAX_NOTES);
   c.done();
 }
@@ -199,7 +207,7 @@ export function validateOdometerReading(data: { date?: string; mileage?: number 
 }
 
 export function validateFuelEntry(
-  data: { date?: string; mileage?: number | null; volume_ml?: number | null; cost_cents?: number | null; station?: string | null; notes?: string | null },
+  data: { date?: string; mileage?: number | null; volume_ml?: number | null; cost_milli?: number | null; station?: string | null; notes?: string | null },
   ctx?: DateContext,
   /** Updates: only the fields present are checked. */
   partial = false,
@@ -216,8 +224,8 @@ export function validateFuelEntry(
     // not part of this update
   } else if (!Number.isInteger(volume) || volume <= 0) c.add("volume_ml", "Enter how much fuel went in.");
   else if (volume > MAX_FILL_UP_ML) c.add("volume_ml", "That's more fuel than one fill-up can be.");
-  if (missing(data.cost_cents)) c.add("cost_cents", "This field is required.");
-  c.nonNegativeInt("cost_cents", data.cost_cents);
+  if (missing(data.cost_milli)) c.add("cost_milli", "This field is required.");
+  c.nonNegativeInt("cost_milli", data.cost_milli);
   c.maxLength("station", data.station, MAX_NAME);
   c.maxLength("notes", data.notes, MAX_NOTES);
   c.done();
@@ -230,7 +238,7 @@ export function validateServiceEvent(
     mileage?: number;
     shop?: string | null;
     notes?: string | null;
-    items?: { cost_cents?: number; notes?: string | null }[];
+    items?: { cost_milli?: number; notes?: string | null }[];
   },
   partial = false,
   ctx?: DateContext,
@@ -244,8 +252,8 @@ export function validateServiceEvent(
   c.maxLength("notes", data.notes, MAX_NOTES);
   if ((!partial || data.items !== undefined) && !data.items?.length) c.add("items", "Add at least one service.");
   data.items?.forEach((item, i) => {
-    if (item.cost_cents === undefined) c.add(`items.${i}.cost_cents`, "This field is required.");
-    c.nonNegativeInt(`items.${i}.cost_cents`, item.cost_cents);
+    if (item.cost_milli === undefined) c.add(`items.${i}.cost_milli`, "This field is required.");
+    c.nonNegativeInt(`items.${i}.cost_milli`, item.cost_milli);
     c.maxLength(`items.${i}.notes`, item.notes, MAX_NOTES);
   });
   c.done();

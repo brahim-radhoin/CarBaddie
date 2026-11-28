@@ -62,7 +62,7 @@ export function useUnits() {
       /** millionths per litre → the price per L or gal for an input ("2.525") */
       fuelPriceInput: (microPerLitre: number | null | undefined) => fuelPriceToInput(microPerLitre, volumeUnit),
       /** "$1.859/L" */
-      unitPrice: (costCents: number, volumeMl: number) => formatUnitPrice(costCents, volumeMl, prefs.currency, volumeUnit),
+      unitPrice: (costMilli: number, volumeMl: number) => formatUnitPrice(costMilli, volumeMl, prefs.currency, volumeUnit),
       /** cents per km → "$0.12/km" / "$0.19/mi" */
       perDistance: (centsPerKm: number) => `${formatMoney(Math.round(unit === "mi" ? centsPerKm * KM_PER_MILE : centsPerKm), prefs.currency)}/${unit}`,
       /** cents per km → "$2.22 per 1,000 km": for maintenance, a fraction of a cent per km */

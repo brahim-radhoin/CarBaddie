@@ -2,7 +2,7 @@
 // words and order as the desktop's Fuel tab (apps/desktop/src/components/FuelSection.tsx).
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import { computeFuelStats, formatISO, fuelTrend } from "@carbaddie/core";
+import { computeFuelStats, formatISO, fuelTrend, monthlyActivity, todayISO } from "@carbaddie/core";
 import { RollingNumber } from "@/components/RollingNumber";
 import { FuelTrends } from "@/components/Insights";
 import { Text } from "@/components/Themed";
@@ -15,6 +15,7 @@ export function FuelStats({ vehicle }: { vehicle: VehicleRead }) {
   const units = useUnits();
   const stats = useMemo(() => computeFuelStats(vehicle.fuel_entries), [vehicle.fuel_entries]);
   const trend = useMemo(() => fuelTrend(vehicle.fuel_entries), [vehicle.fuel_entries]);
+  const activity = useMemo(() => monthlyActivity(vehicle, todayISO()), [vehicle]);
   const last = vehicle.fuel_entries[0];
   const kpis: [string, string, string][] = [
     [
@@ -29,12 +30,12 @@ export function FuelStats({ vehicle }: { vehicle: VehicleRead }) {
     ],
     [
       "Fuel spent",
-      units.money(stats.total_cost_cents),
+      units.money(stats.total_cost_milli),
       `${units.volume(stats.total_volume_ml)} in ${stats.fill_ups} ${stats.fill_ups === 1 ? "fill-up" : "fill-ups"}`,
     ],
     [
       `Fuel cost per ${units.unit}`,
-      stats.cost_per_km_cents != null ? units.perDistance(stats.cost_per_km_cents) : "Not yet",
+      stats.cost_per_km_milli != null ? units.perDistance(stats.cost_per_km_milli) : "Not yet",
       "From full tank to full tank",
     ],
   ];
@@ -49,7 +50,7 @@ export function FuelStats({ vehicle }: { vehicle: VehicleRead }) {
           </View>
         ))}
       </View>
-      <FuelTrends trend={trend} units={units} />
+      <FuelTrends trend={trend} activity={activity} units={units} />
     </>
   );
 }

@@ -45,6 +45,11 @@ export interface ServiceTypeBase {
    * may know parts this one doesn't. null = not chosen; `serviceTypeZone()` resolves it.
    */
   zone?: string | null;
+  /**
+   * Which kinds of vehicle it is for, comma separated ("car,motorbike"; vehicles/kinds.ts). A string: a
+   * newer app may know more kinds. null = not chosen; `serviceTypeKinds()` resolves it.
+   */
+  vehicle_kinds?: string | null;
 }
 
 export interface ServiceTypeCreate extends ServiceTypeBase {
@@ -58,6 +63,7 @@ export interface ServiceTypeRead extends ServiceTypeBase {
   /** Stable key of a built-in service type (see service-types/builtin.ts); null for custom ones. */
   slug: string | null;
   zone: string | null;
+  vehicle_kinds: string | null;
   /** Active fields only. */
   fields: CustomFieldRead[];
   resets: Id[];
@@ -70,6 +76,8 @@ export interface ServiceTypeUpdate {
   recommended_interval_days?: number | null;
   /** Only sent when the user picked a part: a form must not overwrite one a newer app set. */
   zone?: string | null;
+  /** Only sent when the user changed them, for the same reason. */
+  vehicle_kinds?: string | null;
   /**
    * The complete new field list. Fields matched by `id` (or, failing that, by name) are kept;
    * existing fields left out are archived, never deleted.
@@ -101,7 +109,7 @@ export interface MaintenanceLogBase {
   date: string; // ISO format: "YYYY-MM-DD"
   mileage: number; // km
   /** Hundredths of the currency unit (see Preferences.currency). */
-  cost_cents: number;
+  cost_milli: number;
   notes?: string | null;
   service_type_id?: Id | null; // Null if the service type was deleted
 }
@@ -122,7 +130,7 @@ export interface MaintenanceLogRead extends MaintenanceLogBase {
 export interface MaintenanceLogUpdate {
   date?: string;
   mileage?: number;
-  cost_cents?: number;
+  cost_milli?: number;
   notes?: string | null;
   service_type_id?: Id | null;
   /**
@@ -143,7 +151,7 @@ export interface MaintenanceLogUpdate {
 export interface ServiceItemCreate {
   service_type_id: Id | null;
   /** Hundredths of the currency unit. */
-  cost_cents: number;
+  cost_milli: number;
   notes?: string | null;
   custom_field_values?: CustomFieldValueCreate[];
 }
@@ -178,7 +186,7 @@ export interface ServiceEventRead {
   mileage: number;
   shop: string | null;
   notes: string | null;
-  total_cost_cents: number;
+  total_cost_milli: number;
   items: MaintenanceLogRead[];
   /** A log recorded on its own (no service event); `id` is the log's id. */
   standalone?: boolean;
@@ -235,7 +243,7 @@ export interface FuelEntryCreate {
   mileage: number; // km, the odometer at the pump
   volume_ml: number;
   /** What was paid in total, in hundredths of the currency unit. */
-  cost_cents: number;
+  cost_milli: number;
   /** Filled to the top. Partial fills are added to the next full one. */
   full_tank: boolean;
   /** A fill-up before this one wasn't recorded, so the distance since the last full tank can't be used. */
@@ -252,7 +260,7 @@ export interface FuelEntryRead {
   date: string;
   mileage: number;
   volume_ml: number;
-  cost_cents: number;
+  cost_milli: number;
   full_tank: boolean;
   missed_previous: boolean;
   station: string | null;
@@ -310,8 +318,8 @@ export interface VehicleRead extends VehicleBase {
 export interface MaintenanceSummary {
   vehicle_id: Id;
   total_logs: number;
-  total_cost_cents: number;
-  average_cost_cents: number;
+  total_cost_milli: number;
+  average_cost_milli: number;
   last_service_date?: string | null;
   days_since_last_service?: number | null;
   last_mileage?: number | null;
@@ -323,7 +331,7 @@ export interface ServiceTypeLogSummary {
   log_count: number;
   last_log_date?: string | null;
   last_log_mileage?: number | null;
-  total_cost_cents: number;
+  total_cost_milli: number;
 }
 
 /** The calculated status of a single upcoming maintenance item. */

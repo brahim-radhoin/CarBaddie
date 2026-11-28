@@ -71,7 +71,7 @@ export function LogCard({ log, onDelete }: LogCardProps) {
             </span>
             <span className="opacity-30">/</span>
             <span className="flex items-center gap-1 font-mono font-medium text-foreground">
-              {units.money(log.cost_cents)}
+              {units.money(log.cost_milli)}
             </span>
           </div>
         </div>

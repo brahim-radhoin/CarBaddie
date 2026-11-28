@@ -22,8 +22,8 @@ export function YearInReview({ vehicle }: { vehicle: VehicleRead }) {
   const i = y.years.indexOf(year);
   const older = y.years[i + 1];
   const newer = i > 0 ? y.years[i - 1] : undefined;
-  const spentChange = changeFromLastYear(y.spent_cents, y.last_year_spent_cents);
-  const fuelChange = changeFromLastYear(y.fuel_spent_cents, y.last_year_fuel_spent_cents);
+  const spentChange = changeFromLastYear(y.spent_milli, y.last_year_spent_milli);
+  const fuelChange = changeFromLastYear(y.fuel_spent_milli, y.last_year_fuel_spent_milli);
   const muted = colors.textMuted;
 
   return (
@@ -40,12 +40,12 @@ export function YearInReview({ vehicle }: { vehicle: VehicleRead }) {
       <View style={styles.pair}>
         <View style={styles.cell}>
           <Text style={[styles.label, { color: muted }]}>Total spent</Text>
-          <RollingNumber text={units.money(y.spent_cents)} style={[styles.big, figures, { color: colors.text }]} />
+          <RollingNumber text={units.money(y.spent_milli)} style={[styles.big, figures, { color: colors.text }]} />
           <RollingNumber text={spentChange ?? "Nothing to compare with yet"} style={[styles.hint, { color: muted }]} />
         </View>
         <View style={styles.cell}>
           <Text style={[styles.label, { color: muted }]}>Fuel spent</Text>
-          <RollingNumber text={units.money(y.fuel_spent_cents)} style={[styles.big, figures, { color: colors.text }]} />
+          <RollingNumber text={units.money(y.fuel_spent_milli)} style={[styles.big, figures, { color: colors.text }]} />
           <RollingNumber text={fuelChange ?? (y.fuel_volume_ml ? units.volume(y.fuel_volume_ml) : "No fill-ups")} style={[styles.hint, { color: muted }]} />
         </View>
       </View>
@@ -53,12 +53,12 @@ export function YearInReview({ vehicle }: { vehicle: VehicleRead }) {
       <View style={[styles.rows, { borderTopColor: colors.border }]}>
         <Row label="Visits" value={String(y.visits)} delay={ROW_STAGGER} colors={colors} />
         <Row label="Driven" value={y.distance_km != null ? units.distance(y.distance_km) : "Not known"} delay={ROW_STAGGER * 2} colors={colors} />
-        <Row label="Maintenance" value={y.maintenance_per_km_cents != null ? units.perThousand(y.maintenance_per_km_cents) : "Not known"} delay={ROW_STAGGER * 3} colors={colors} />
+        <Row label="Maintenance" value={y.maintenance_per_km_milli != null ? units.perThousand(y.maintenance_per_km_milli) : "Not known"} delay={ROW_STAGGER * 3} colors={colors} />
         <Row label="Average consumption" value={y.average_l_per_100km != null ? units.consumption(y.average_l_per_100km) : "Not yet"} delay={ROW_STAGGER * 4} colors={colors} />
         <Row
           label="Most spent on"
           name={y.top_service?.name}
-          value={y.top_service ? units.money(y.top_service.total_cents) : "Nothing yet"}
+          value={y.top_service ? units.money(y.top_service.total_milli) : "Nothing yet"}
           delay={ROW_STAGGER * 5}
           colors={colors}
         />

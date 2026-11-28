@@ -110,7 +110,10 @@ export {
   formatMoney,
   formatAmount,
   currencySymbol,
-  centsToInput,
+  moneyToInput,
+  moneyPlaceholder,
+  currencyDecimals,
+  MILLI_PER_UNIT,
   parseMoney,
   isCurrencyCode,
   ML_PER_UNIT,
@@ -155,6 +158,8 @@ export type { DueStatus } from "./maintenance/status";
 
 export { BODY_TYPES, DEFAULT_BODY_TYPE, isBodyTypeId, guessBodyType, drawableBodyType } from "./vehicles/body-types";
 export type { BodyTypeId } from "./vehicles/body-types";
+export { VEHICLE_KINDS, KINDS_OF_SLUG, isVehicleKind, vehicleKind, parseVehicleKinds, serializeVehicleKinds, serviceTypeKinds, describeVehicleKinds, serviceTypesForVehicle } from "./vehicles/kinds";
+export type { VehicleKind, KindVehicle } from "./vehicles/kinds";
 export { moveInGarage, moveInGarageTo, splitGarage } from "./vehicles/garage";
 export type { Garage } from "./vehicles/garage";
 export { ZONE_IDS, ZONE_LABEL, ZONE_OF_SLUG, isZoneId, serviceTypeZone, groupServiceTypes, searchServiceTypes, serviceTypeSummary, zoneStatus, groupByZone } from "./maintenance/zones";
@@ -175,6 +180,7 @@ export {
   summariseGarage,
   garageTimeline,
   logSummaries,
+  spendingByYear,
 } from "./insights";
 export type {
   InsightVehicle,
@@ -188,6 +194,7 @@ export type {
   GarageVehicleFigures,
   GarageSummary,
   GarageDue,
+  YearSpend,
 } from "./insights";
 export { DECK_FIGURES, DEFAULT_DECK_FIGURES, MAX_DECK_FIGURES, isDeckFigureId, parseDeckFigures, serializeDeckFigures, toggleDeckFigure } from "./vehicles/deck-figures";
 export type { DeckFigureId } from "./vehicles/deck-figures";

@@ -11,16 +11,17 @@ import {
   monthlyActivity,
   projectDueDates,
   spendingByPlace,
+  spendingByYear,
   spendingByZone,
   summariseGarage,
 } from "../src/insights.ts";
 
 const oil = { name: "Oil Change", slug: "oil-change" };
 const pads = { name: "Brake Pad Replacement (Front)", slug: "brake-pads-front" };
-const log = (date: string, mileage: number, cost_cents: number, type: { name: string; slug: string } | null, id = type?.slug ?? null) =>
-  ({ date, mileage, cost_cents, service_type_id: id, service_type: type });
-const fill = (id: string, date: string, mileage: number, litres: number, cost_cents: number, station: string | null = null, full_tank = true) =>
-  ({ id, date, mileage, volume_ml: litres * 1000, cost_cents, full_tank, station });
+const log = (date: string, mileage: number, cost_milli: number, type: { name: string; slug: string } | null, id = type?.slug ?? null) =>
+  ({ date, mileage, cost_milli, service_type_id: id, service_type: type });
+const fill = (id: string, date: string, mileage: number, litres: number, cost_milli: number, station: string | null = null, full_tank = true) =>
+  ({ id, date, mileage, volume_ml: litres * 1000, cost_milli, full_tank, station });
 
 const vehicle = {
   initial_mileage: 100000,
@@ -51,8 +52,8 @@ test("months: the last twelve, labelled, January shows its year", () => {
 test("month by month: maintenance, fuel and distance (typos below the start ignored)", () => {
   const m = monthlyActivity(vehicle, today, 3);
   assert.deepEqual(m.map((r) => r.month), ["2026-01", "2026-02", "2026-03"]);
-  assert.deepEqual(m.map((r) => r.maintenance_cents), [9000, 0, 30000]);
-  assert.deepEqual(m.map((r) => r.fuel_cents), [0, 10000, 16800]);
+  assert.deepEqual(m.map((r) => r.maintenance_milli), [9000, 0, 30000]);
+  assert.deepEqual(m.map((r) => r.fuel_milli), [0, 10000, 16800]);
   assert.deepEqual(m.map((r) => r.distance_km), [5000, 1200, 1200]);
 });
 
@@ -62,7 +63,7 @@ test("fuel trend: consumption at each closing full tank, price at each fill-up",
   assert.equal(t.consumption[0].date, "2026-03-01");
   assert.ok(Math.abs(t.consumption[0].l_per_100km - 5) < 1e-9, "30 L over 600 km");
   assert.equal(t.price.length, 3);
-  assert.equal(t.price[0].micro_per_litre, 2_500_000);
+  assert.equal(t.price[0].micro_per_litre, 250_000, "10 (10000 thousandths) for 40 L");
 });
 
 test("pace from the last year's odometer points; projected due dates take the earlier limit", () => {
@@ -91,7 +92,7 @@ test("pace from the last year's odometer points; projected due dates take the ea
   const f = forecastSpending(vehicle, types, due, pace, today, 12);
   // Oil: Jul 9, then every 180 days: Jan 5 (within a year of Mar 31) = 2 times at its average 8,500.
   assert.deepEqual(f.items.map((i) => [i.name, i.times, i.cents]), [["Brake Pad Replacement (Front)", 1, 30000], ["Oil Change", 2, 17000]]);
-  assert.equal(f.total_cents, 47000);
+  assert.equal(f.total_milli, 47000);
 });
 
 test("past its distance a service is due now, even without a pace", () => {
@@ -101,10 +102,10 @@ test("past its distance a service is due now, even without a pace", () => {
 
 test("where the money goes: by part of the vehicle, by garage and station (names without case)", () => {
   const z = spendingByZone(vehicle);
-  assert.deepEqual(z.map((r) => [r.zone, r.total_cents]), [["wheels", 30000], ["engine", 17000]]);
-  const p = spendingByPlace([{ shop: "Brahim Store", total_cost_cents: 200 }, { shop: "brahim store ", total_cost_cents: 100 }, { shop: null, total_cost_cents: 5 }], vehicle.fuel_entries);
-  assert.deepEqual(p.garages, [{ name: "Brahim Store", total_cents: 300, visits: 2 }]);
-  assert.deepEqual(p.stations.map((s) => [s.name, s.total_cents, s.visits]), [["Ola", 17800, 2], ["Shell", 9000, 1]]);
+  assert.deepEqual(z.map((r) => [r.zone, r.total_milli]), [["wheels", 30000], ["engine", 17000]]);
+  const p = spendingByPlace([{ shop: "Brahim Store", total_cost_milli: 200 }, { shop: "brahim store ", total_cost_milli: 100 }, { shop: null, total_cost_milli: 5 }], vehicle.fuel_entries);
+  assert.deepEqual(p.garages, [{ name: "Brahim Store", total_milli: 300, visits: 2 }]);
+  assert.deepEqual(p.stations.map((s) => [s.name, s.total_milli, s.visits]), [["Ola", 17800, 2], ["Shell", 9000, 1]]);
 });
 
 test("the garage: this year per vehicle, cost per km, and one timeline", () => {
@@ -113,11 +114,11 @@ test("the garage: this year per vehicle, cost per km, and one timeline", () => {
     { ...vehicle, id: "b", make: "Ford", model: "Fiesta", current_mileage: null, maintenance_logs: [], fuel_entries: [] },
   ], today);
   assert.deepEqual(g.vehicles.map((v) => v.name), ["Peugeot 206", "Ford Fiesta"]);
-  assert.equal(g.vehicles[0].year_maintenance_cents, 39000);
-  assert.equal(g.vehicles[0].year_fuel_cents, 26800);
-  assert.ok(Math.abs(g.vehicles[0].cost_per_km_cents! - (47000 + 26800) / 12400) < 1e-9);
-  assert.equal(g.vehicles[1].cost_per_km_cents, null);
-  assert.equal(g.year_total_cents, 65800);
+  assert.equal(g.vehicles[0].year_maintenance_milli, 39000);
+  assert.equal(g.vehicles[0].year_fuel_milli, 26800);
+  assert.ok(Math.abs(g.vehicles[0].cost_per_km_milli! - (47000 + 26800) / 12400) < 1e-9);
+  assert.equal(g.vehicles[1].cost_per_km_milli, null);
+  assert.equal(g.year_total_milli, 65800);
   const t = garageTimeline([
     { vehicleId: "a", vehicle: "Peugeot 206", due: [{ serviceTypeId: "x", name: "Oil", status: "OK", date: "2026-05-01", by: "date" }] },
     { vehicleId: "b", vehicle: "Ford Fiesta", due: [{ serviceTypeId: "y", name: "Pads", status: "Overdue", date: "2026-03-31", by: "distance" }] },
@@ -130,4 +131,15 @@ test("log summaries: latest date and highest mileage per service type", () => {
     { service_type_id: "oil-change", last_log_date: "2026-01-10", last_log_mileage: 110000 },
     { service_type_id: "brake-pads-front", last_log_date: "2026-03-05", last_log_mileage: 111500 },
   ]);
+});
+
+test("spending by year: newest first, empty years kept, future logs left out", () => {
+  const v = { maintenance_logs: [log("2023-05-01", 1, 5000, oil), log("2025-02-01", 2, 3000, oil), log("2025-09-01", 3, 2000, pads), log("2027-01-01", 4, 999, oil)] };
+  assert.deepEqual(spendingByYear(v, "2026-03-30"), [
+    { year: 2026, total_milli: 0, log_count: 0 },
+    { year: 2025, total_milli: 5000, log_count: 2 },
+    { year: 2024, total_milli: 0, log_count: 0 },
+    { year: 2023, total_milli: 5000, log_count: 1 },
+  ]);
+  assert.deepEqual(spendingByYear({ maintenance_logs: [] }, "2026-03-30"), []);
 });

@@ -19,14 +19,14 @@ export function YearInReview({ vehicle }: { vehicle: VehicleRead }) {
   const i = y.years.indexOf(year);
   const older = y.years[i + 1];
   const newer = i > 0 ? y.years[i - 1] : undefined;
-  const spentChange = changeFromLastYear(y.spent_cents, y.last_year_spent_cents);
-  const fuelChange = changeFromLastYear(y.fuel_spent_cents, y.last_year_fuel_spent_cents);
+  const spentChange = changeFromLastYear(y.spent_milli, y.last_year_spent_milli);
+  const fuelChange = changeFromLastYear(y.fuel_spent_milli, y.last_year_fuel_spent_milli);
   const rows: [string, string, string?][] = [
     ["Visits", String(y.visits)],
     ["Driven", y.distance_km != null ? units.distance(y.distance_km) : "Not known"],
-    ["Maintenance", y.maintenance_per_km_cents != null ? units.perThousand(y.maintenance_per_km_cents) : "Not known"],
+    ["Maintenance", y.maintenance_per_km_milli != null ? units.perThousand(y.maintenance_per_km_milli) : "Not known"],
     ["Average consumption", y.average_l_per_100km != null ? units.consumption(y.average_l_per_100km) : "Not yet"],
-    ["Most spent on", y.top_service ? units.money(y.top_service.total_cents) : "Nothing yet", y.top_service?.name],
+    ["Most spent on", y.top_service ? units.money(y.top_service.total_milli) : "Nothing yet", y.top_service?.name],
   ];
 
   return (
@@ -46,12 +46,12 @@ export function YearInReview({ vehicle }: { vehicle: VehicleRead }) {
       <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1fr_1.4fr]">
         <div>
           <p className="text-sm text-foreground-secondary">Total spent</p>
-          <RollingNumber text={units.money(y.spent_cents)} className="mt-0.5 font-mono text-2xl font-semibold text-foreground" />
+          <RollingNumber text={units.money(y.spent_milli)} className="mt-0.5 font-mono text-2xl font-semibold text-foreground" />
           <RollingNumber text={spentChange ?? "Nothing to compare with yet"} className="mt-0.5 flex text-sm text-foreground-secondary" />
         </div>
         <div>
           <p className="text-sm text-foreground-secondary">Fuel spent</p>
-          <RollingNumber text={units.money(y.fuel_spent_cents)} className="mt-0.5 font-mono text-2xl font-semibold text-foreground" />
+          <RollingNumber text={units.money(y.fuel_spent_milli)} className="mt-0.5 font-mono text-2xl font-semibold text-foreground" />
           <RollingNumber text={fuelChange ?? (y.fuel_volume_ml ? units.volume(y.fuel_volume_ml) : "No fill-ups")} className="mt-0.5 flex text-sm text-foreground-secondary" />
         </div>
         <dl className="divide-y divide-border/60 text-xs">

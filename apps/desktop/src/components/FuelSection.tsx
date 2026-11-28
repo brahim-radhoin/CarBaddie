@@ -4,9 +4,10 @@ import { showSuccess } from "./SuccessTick";
 import { useEffect, useMemo, useRef, useState, FormEvent } from "react";
 import {
   ValidationError,
-  centsToInput,
+  moneyToInput,
   computeFuelStats,
   fuelTrend,
+  monthlyActivity,
   formatISO,
   fuelPriceOf,
   fuelTypeLabel,
@@ -59,6 +60,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
   const { mutate: deleteEntry, isPending: isDeleting } = useDeleteFuelEntry();
   const stats = useMemo(() => computeFuelStats(vehicle.fuel_entries), [vehicle.fuel_entries]);
   const trend = useMemo(() => fuelTrend(vehicle.fuel_entries), [vehicle.fuel_entries]);
+  const activity = useMemo(() => monthlyActivity(vehicle, localToday()), [vehicle]);
 
   const [date, setDate] = useState(() => localToday());
   const [mileage, setMileage] = useState("");
@@ -76,18 +78,18 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
   const { data: savedPrice = null } = useFuelPrice(fuelType);
   const setFuelPrice = useSetFuelPrice();
   const lastEntry = vehicle.fuel_entries[0];
-  const defaultPrice = savedPrice ?? (lastEntry ? fuelPriceOf(lastEntry.cost_cents, lastEntry.volume_ml) : null);
+  const defaultPrice = savedPrice ?? (lastEntry ? fuelPriceOf(lastEntry.cost_milli, lastEntry.volume_ml) : null);
   const [price, setPrice] = useState("");
   const [priceTouched, setPriceTouched] = useState(false);
   useEffect(() => {
     if (!priceTouched && !editing) setPrice(units.fuelPriceInput(defaultPrice));
   }, [defaultPrice, priceTouched, editing, units]);
-  const costCents = parseMoney(cost);
+  const costMilli = parseMoney(cost, units.currency);
   const priceMicro = units.parseFuelPrice(price);
-  const workedOut = costCents && priceMicro ? volumeFromCost(costCents, priceMicro) : null;
+  const workedOut = costMilli && priceMicro ? volumeFromCost(costMilli, priceMicro) : null;
   // An edit that keeps the amount and the price keeps the fill-up's exact volume.
-  const editPrice = editing ? units.fuelPriceInput(fuelPriceOf(editing.cost_cents, editing.volume_ml)) : null;
-  const keepsVolume = !!editing && costCents === editing.cost_cents && price === editPrice;
+  const editPrice = editing ? units.fuelPriceInput(fuelPriceOf(editing.cost_milli, editing.volume_ml)) : null;
+  const keepsVolume = !!editing && costMilli === editing.cost_milli && price === editPrice;
 
   const serverErrors = error instanceof ValidationError ? error.fieldErrors : {};
   // A save the core refused shakes the fields it named, like a local check does.
@@ -116,8 +118,8 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
     setDate(f.date);
     setMileage(String(units.toDisplay(f.mileage)));
     setVolume("");
-    setCost(centsToInput(f.cost_cents));
-    setPrice(units.fuelPriceInput(fuelPriceOf(f.cost_cents, f.volume_ml)));
+    setCost(moneyToInput(f.cost_milli, units.currency));
+    setPrice(units.fuelPriceInput(fuelPriceOf(f.cost_milli, f.volume_ml)));
     setPriceTouched(true);
     setFullTank(f.full_tank);
     setMissed(f.missed_previous);
@@ -136,7 +138,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
     const volumeMl = volume.trim() ? units.parseVolume(volume) : keepsVolume ? editing!.volume_ml : workedOut;
     const problems: Record<string, string> = {};
     if (typedMileage === null) problems.mileage = `Enter the odometer in ${units.unit} as a whole number.`;
-    if (costCents === null) problems.cost_cents = "Enter the amount paid, e.g. 20.";
+    if (costMilli === null) problems.cost_milli = "Enter the amount paid, e.g. 20.";
     if (price.trim() && priceMicro === null) problems.fuel_price = `Enter the price of one ${units.volumeLabel}, e.g. 2.525.`;
     if (volumeMl === null && !problems.fuel_price) {
       problems.volume_ml = volume.trim() ? `Enter the fuel in ${units.volumeLabel}, e.g. 42.5.` : `Enter the price of one ${units.volumeLabel}, or the fuel in ${units.volumeLabel}.`;
@@ -150,7 +152,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
       date,
       mileage: units.fromDisplay(typedMileage!, editing?.mileage),
       volume_ml: volumeMl!,
-      cost_cents: costCents!,
+      cost_milli: costMilli!,
       full_tank: fullTank,
       missed_previous: missed,
       station: station.trim() || null,
@@ -190,7 +192,7 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
         <div className="kpi-card">
           <span className="text-xs font-medium text-muted-foreground">Fuel spent</span>
           <div className="mt-2">
-            <RollingNumber text={units.money(stats.total_cost_cents)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+            <RollingNumber text={units.money(stats.total_cost_milli)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
             <p className="text-sm text-foreground-secondary mt-0.5 font-mono">
               {units.volume(stats.total_volume_ml)} in {stats.fill_ups} {stats.fill_ups === 1 ? "fill-up" : "fill-ups"}
             </p>
@@ -199,14 +201,14 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
         <div className="kpi-card">
           <span className="text-xs font-medium text-muted-foreground">Fuel cost per {units.unit}</span>
           <div className="mt-2">
-            <RollingNumber text={stats.cost_per_km_cents != null ? units.perDistance(stats.cost_per_km_cents) : "Not yet"} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+            <RollingNumber text={stats.cost_per_km_milli != null ? units.perDistance(stats.cost_per_km_milli) : "Not yet"} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
             <p className="text-sm text-foreground-secondary mt-0.5">From full tank to full tank</p>
           </div>
         </div>
       </div>
 
-      {/* Consumption and price over time (core insights.ts fuelTrend), as on the phone */}
-      <FuelTrends trend={trend} units={units} />
+      {/* Consumption over time and fuel spent by month (core insights.ts), as on the phone */}
+      <FuelTrends trend={trend} activity={activity} units={units} />
 
       <form ref={formRef} onSubmit={handleSubmit} className="rounded-lg border border-border bg-card p-4 space-y-4">
         <div>
@@ -256,9 +258,9 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
               value={cost}
               onChange={(e) => setCost(e.target.value)}
               placeholder="e.g. 20"
-              className={cn(inputClass, fieldError("cost_cents") && "border-destructive")}
+              className={cn(inputClass, fieldError("cost_milli") && "border-destructive")}
             />
-            {fieldError("cost_cents") && <p className="text-sm text-destructive">{fieldError("cost_cents")}</p>}
+            {fieldError("cost_milli") && <p className="text-sm text-destructive">{fieldError("cost_milli")}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="fuel_price" className="text-xs font-medium text-muted-foreground">Price per {units.volumeLabel} · {fuelTypeLabel(fuelType)} ({units.currency})</Label>
@@ -344,8 +346,8 @@ export function FuelSection({ vehicle }: { vehicle: VehicleRead }) {
                   <span className="font-mono text-muted-foreground w-24 flex-shrink-0">{formatISO(f.date)}</span>
                   <span className="font-mono text-foreground w-24 flex-shrink-0">{units.distance(f.mileage)}</span>
                   <span className="font-mono text-foreground w-20 flex-shrink-0">{units.volume(f.volume_ml)}</span>
-                  <span className="font-mono text-foreground w-20 flex-shrink-0">{units.money(f.cost_cents)}</span>
-                  <span className="font-mono text-muted-foreground w-24 flex-shrink-0">{units.unitPrice(f.cost_cents, f.volume_ml)}</span>
+                  <span className="font-mono text-foreground w-20 flex-shrink-0">{units.money(f.cost_milli)}</span>
+                  <span className="font-mono text-muted-foreground w-24 flex-shrink-0">{units.unitPrice(f.cost_milli, f.volume_ml)}</span>
                   <span className="font-mono text-foreground flex-1 min-w-0 truncate">
                     {[reading != null ? units.consumption(reading) : f.full_tank ? null : "Partial fill", f.missed_previous ? "after a missed fill-up" : null]
                       .filter(Boolean)

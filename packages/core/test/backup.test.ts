@@ -13,7 +13,7 @@ const serviceTypes: ServiceTypeRead[] = [
   {
     id: ST_OIL,
     slug: "oil-change",
-    zone: null,
+    zone: null, vehicle_kinds: null,
     name: "Oil Change",
     recommended_interval_km: 8000,
     recommended_interval_days: 180,
@@ -24,7 +24,7 @@ const serviceTypes: ServiceTypeRead[] = [
     resets: [ST_FILTER],
     suggestions: [],
   },
-  { id: ST_FILTER, slug: null, zone: null, name: "Filter", fields: [], resets: [], suggestions: [], recommended_interval_km: null },
+  { id: ST_FILTER, slug: null, zone: null, vehicle_kinds: null, name: "Filter", fields: [], resets: [], suggestions: [], recommended_interval_km: null },
 ];
 
 const vehicles: VehicleRead[] = [
@@ -45,7 +45,7 @@ const vehicles: VehicleRead[] = [
         service_type: null,
         date: "2025-06-01",
         mileage: 95000,
-        cost_cents: 7950,
+        cost_milli: 7950,
         notes: null,
         custom_field_values: [
           { id: "cfv-1", field_id: F_GRADE, value: "0W-20", custom_field: serviceTypes[0].fields[0] },
@@ -55,7 +55,7 @@ const vehicles: VehicleRead[] = [
     ],
     interval_overrides: [{ id: "ov-1", vehicle_id: V1, service_type_id: ST_OIL, override_interval_km: 10000 }],
     odometer_readings: [{ id: "odo-1", vehicle_id: V1, date: "2025-09-01", mileage: 97000, note: " tyres " }],
-    fuel_entries: [{ id: "fuel-1", vehicle_id: V1, date: "2025-09-02", mileage: 97100, volume_ml: 41250, cost_cents: 7020, full_tank: true, missed_previous: false, station: null, notes: null }],
+    fuel_entries: [{ id: "fuel-1", vehicle_id: V1, date: "2025-09-02", mileage: 97100, volume_ml: 41250, cost_milli: 7020, full_tank: true, missed_previous: false, station: null, notes: null }],
     current_mileage: 97000,
   },
 ];
@@ -63,7 +63,8 @@ const vehicles: VehicleRead[] = [
 test("encoded backups use file-local integer ids and survive a JSON round trip", () => {
   const file = encodeBackup({ serviceTypes, vehicles, config: { vehicle_ids: [V1] }, exportedAt: new Date(0) });
   const parsed = parseBackup(JSON.parse(JSON.stringify(file)));
-  assert.deepEqual(parsed, file);
+  // Fill-ups carry cost_cents for older apps too; reading takes cost_milli.
+  assert.deepEqual(parsed, JSON.parse(JSON.stringify(file, (k, v) => (k === "cost_cents" ? undefined : v))));
 
   assert.deepEqual(file.service_types.map((s) => s.id), [1, 2]);
   assert.deepEqual(file.service_types[0].resets, [2]);
@@ -77,7 +78,7 @@ test("encoded backups use file-local integer ids and survive a JSON round trip",
   });
   assert.deepEqual(v.odometer_readings, [{ id: 1, vehicle_id: 1, date: "2025-09-01", mileage: 97000, note: " tyres " }]);
   assert.deepEqual(v.fuel_entries, [{
-    id: 1, vehicle_id: 1, date: "2025-09-02", mileage: 97100, volume_ml: 41250, cost_cents: 7020,
+    id: 1, vehicle_id: 1, date: "2025-09-02", mileage: 97100, volume_ml: 41250, cost_cents: 702, cost_milli: 7020,
     full_tank: true, missed_previous: false, station: null, notes: null,
   }]);
   assert.deepEqual(file.metadata.config_used.vehicle_ids, [1], "no local UUIDs leak into the file");

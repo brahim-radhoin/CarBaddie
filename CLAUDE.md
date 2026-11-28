@@ -44,7 +44,9 @@ CI (.github/workflows/ci.yml): frozen install, typecheck, core tests.
   adds missing ones (deleted ones stay deleted) and stamps them `SEED_STAMP` (older than any real write,
   so a fresh device's seed never overrides an edit or delete synced from elsewhere). `db/legacy.ts` merges
   the old desktop's duplicate types into built-ins once per device (`service_types.legacy_merged`).
-- Money and distance (`packages/core/src/units.ts`): costs are integer hundredths (`cost_cents`, `*_cents`),
+- Money and distance (`packages/core/src/units.ts`): costs are integer thousandths of the currency (`cost_milli`,
+  `*_milli`, v12; `MILLI_PER_UNIT`), shown and typed in the currency's own decimals (`currencyDecimals`: TND 3, JPY 0;
+  `parseMoney`/`moneyToInput`/`moneyPlaceholder` take the currency; in a three-decimal currency "12,500" is 12.5),
   distances are km everywhere in storage and the engine. One synced `preferences` table holds `currency`
   (ISO code), `distance_unit` (km|mi) and `volume_unit` (l|gal_us|gal_uk; unset → gal_us for miles, else l);
   fuel volumes are integer millilitres (`volume_ml`). Apps show/parse through `useUnits()` (each app's src/hooks,
@@ -78,13 +80,13 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   Status colours (`danger`, `warn`, `ok`) carry meaning only.
 - Vehicle views: both apps have Overview, Stats (was Costs) and Activity (desktop tabs Overview, Stats, Fuel, Activity;
   mobile tabs Overview, Activity, Stats, with Fuel a screen). Mobile Stats has four parts in `FilterChips`: Summary
-  (year in review, month by month, where the money goes), Maintenance (the summary cards, spent over time, spent by
+  (year in review, month by month, where the money goes), Maintenance (the summary cards, spent by year (core `spendingByYear`; a running total only goes up), spent by
   service type), Fuel (`components/FuelStats.tsx`: the fuel figures and trends), Pace (pace and forecast); the
   vehicle page opens on a part with `?tab=stats&part=fuel`. The mobile Fuel screen is for logging at the pump only:
   amount, price, odometer, date, Full tank, then More details (litres, missed fill-up, station), "Fuel stats"
   (`dismissTo` the vehicle page, Stats, Fuel) and the latest five fill-ups. Overview is one list of what is due and every service type that
   matters to the vehicle (core `overviewRows`, `maintenance/overview.ts`): filter chips (`FilterChips`, both apps;
-  lighter than the tabs above) All, Due, Done before (the default), Never done
+  lighter than the tabs above) Done (the default), Due, Never done, All (the vehicle's status line opens Due)
   and a sort Due soonest, Name, Last done, Most spent; due rows offer "Log this service". Stats opens with the year
   in review (core `summariseYear` / `changeFromLastYear`, `maintenance/year.ts`; a year switcher, Total spent and Fuel
   spent against the year before, visits, distance, maintenance per 1,000, average consumption, most spent on).
@@ -98,7 +100,7 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   `drivingPace`; distance by month; "Coming up" at that pace, `projectDueDates`, never-done services left out;
   "The next 12 months" expected maintenance, `forecastSpending`: effective interval × the service's average cost
   here, services never paid for listed as not counted) and "Where the money goes" (`spendingByZone`,
-  `spendingByPlace`: garages and fuel stations). The Fuel view adds consumption and price lines (`fuelTrend`).
+  `spendingByPlace`: garages and fuel stations). The Fuel view adds the consumption line (`fuelTrend`) and fuel spent by month (`monthlyActivity`; the price line went: it is mostly the Settings price). Mobile Activity draws visits 20 at a time as the page scrolls near its end.
   A garage overview (mobile `app/garage-overview.tsx` from the home header's chart icon; desktop
   `/garage-overview` from Vehicles → Overview): this year in all, month by month for the garage, by vehicle with
   cost per 1,000 km (`summariseGarage`), and one "Coming up" list across vehicles (`garageTimeline`, due items
@@ -177,8 +179,8 @@ colour, mode, accent). Layout may differ (sidebar vs tabs, popover vs sheet).
   three figures chosen per device in Settings → Appearance → "Figures on the deck" (the Odometer one opens a quick odometer update: `vehicle/[id]/odometer?quick=1`, field focused, back to the deck on save) (core `deck-figures.ts`:
   Odometer, Next service, Spent, Last service, Consumption, Fuel, Pace; default the first three; app_settings
   `appearance.deck_figures`, "" = none); then three categories Due / Parts / Visits (`SegmentedTabs`), one open
-  at a time, every row with a chevron because every row opens something. The name (a button beside the star) and a
-  round arrow floating at the card's bottom right (no band of its own; the content ends above it) open the vehicle. Card categories fade with an opacity spring
+  at a time, every row with a chevron because every row opens something; a card that leaves the middle goes back to Due, every copy of it (`resetDeckCardTabs`). The name (a button beside the star) and a
+  round arrow floating at the card's bottom right (no band of its own; the content ends above it) open the vehicle. Down to the tabs the card stays put and only what is under them scrolls, unless that leaves under 180 px (then the whole card scrolls). The other vehicles row keeps its space when empty, so the deck's height (and every card) never changes on a star. Card categories fade with an opacity spring
   (`FadeOnChange`), not a Reanimated entering animation: those stayed invisible on a card rebuilt inside the deck
   list. Deck cells are keyed by vehicle and copy, so a star builds only the new card's copies, and the list builds
   three cards first and the rest two at a time. Every icon is an SVG path (`Icon` in `components/Controls.tsx`), no
@@ -297,13 +299,17 @@ its connection pool can't keep BEGIN/COMMIT on one connection).
       `vehicles.fuel_type` (additive), per-type prices, year in review, the combined Overview, search by part, the
       Service types tidy-up and the motion pass above.
 
-## Next schema change (to-do, do these together in one migration)
+Versions: both apps share one number (1.3.0: mobile app.json + package.json, versionCode 4; desktop package.json, tauri.conf.json, Cargo.toml); bump them together.
 
-- Three-decimal currencies (TND, and others like BHD, KWD, OMR): costs are stored as integer hundredths
-  (`cost_cents`, `*_cents`), so the third decimal can't be kept ("12.500" always ends in 0, 12.345 can't be
-  entered). Store minor units per currency (or thousandths) and convert old rows; inputs (`centsToInput`,
-  `parseMoney`, the "0.00" placeholders) then follow the currency's own decimals. Breaking: older apps would
-  read the amounts wrong.
+   g. DONE (core tested; seen in the phone web preview; desktop typechecked only) — migration v12, breaking:
+      money in thousandths (`maintenance_logs`/`fuel_entries.cost_cents` renamed `cost_milli`, × 10; sync
+      upgrades older rows, `sync/upgrade.ts`; backups still write `cost` decimals and fill-ups' `cost_cents`
+      beside `cost_milli`), and `service_types.vehicle_kinds` (vehicles/kinds.ts): which kinds of vehicle (car,
+      motorbike, snowmobile, from the body type as the outline resolves it) a service type is for; NULL = the
+      built-in's (`KINDS_OF_SLUG`) or every kind. `serviceTypesForVehicle` (also in the engine) keeps a type a
+      vehicle has logged or given an interval. New built-ins for motorbikes (chain, sprockets, fork oil, valve
+      clearance) and snowmobiles (drive belt, chaincase oil, track, ski carbides, clutch). Forms: a "For" list.
+      Apps on v11 or older stop syncing (blocked) until they update.
 
 ## Known open issues
 

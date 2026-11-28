@@ -34,8 +34,8 @@ export function GarageOverviewPage() {
     const months: MonthActivity[] = monthlyActivity({ maintenance_logs: [], odometer_readings: [], fuel_entries: [] }, today);
     for (const v of vehicles) {
       monthlyActivity(v, today).forEach((m, i) => {
-        months[i].maintenance_cents += m.maintenance_cents;
-        months[i].fuel_cents += m.fuel_cents;
+        months[i].maintenance_milli += m.maintenance_milli;
+        months[i].fuel_milli += m.fuel_milli;
       });
     }
     const timeline = garageTimeline(
@@ -49,9 +49,9 @@ export function GarageOverviewPage() {
 
   if (isLoading || !view) return <Skeleton className="h-96 max-w-6xl rounded-xl" />;
   const { garage, months, timeline } = view;
-  const maint = garage.vehicles.reduce((s, v) => s + v.year_maintenance_cents, 0);
-  const fuel = garage.vehicles.reduce((s, v) => s + v.year_fuel_cents, 0);
-  const top = Math.max(1, ...garage.vehicles.map((v) => v.year_maintenance_cents + v.year_fuel_cents));
+  const maint = garage.vehicles.reduce((s, v) => s + v.year_maintenance_milli, 0);
+  const fuel = garage.vehicles.reduce((s, v) => s + v.year_fuel_milli, 0);
+  const top = Math.max(1, ...garage.vehicles.map((v) => v.year_maintenance_milli + v.year_fuel_milli));
   const year = todayISO().slice(0, 4);
 
   return (
@@ -67,7 +67,7 @@ export function GarageOverviewPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <InsightPanel title={`This year (${year})`}>
           <p className="text-xs font-medium text-muted-foreground">All vehicles</p>
-          <p className="text-xl font-semibold text-foreground tabular-nums">{units.money(garage.year_total_cents)}</p>
+          <p className="text-xl font-semibold text-foreground tabular-nums">{units.money(garage.year_total_milli)}</p>
           <p className="text-sm text-foreground-secondary tabular-nums">Maintenance {units.money(maint)} · Fuel {units.money(fuel)}</p>
         </InsightPanel>
         <div className="lg:col-span-2">
@@ -83,9 +83,9 @@ export function GarageOverviewPage() {
                 <button key={String(v.id)} type="button" onClick={() => navigate(`/vehicles/${v.id}`)} className="block w-full rounded-md text-left hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <BarRow
                     label={v.name}
-                    value={units.money(v.year_maintenance_cents + v.year_fuel_cents)}
-                    share={(v.year_maintenance_cents + v.year_fuel_cents) / top}
-                    detail={v.cost_per_km_cents != null ? units.perThousand(v.cost_per_km_cents) : "Starting odometer not set"}
+                    value={units.money(v.year_maintenance_milli + v.year_fuel_milli)}
+                    share={(v.year_maintenance_milli + v.year_fuel_milli) / top}
+                    detail={v.cost_per_km_milli != null ? units.perThousand(v.cost_per_km_milli) : "Starting odometer not set"}
                   />
                 </button>
               ))}

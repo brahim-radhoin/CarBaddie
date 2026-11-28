@@ -1,4 +1,5 @@
 import { formatDistance } from "../units.ts";
+import { serviceTypesForVehicle } from "../vehicles/kinds.ts";
 import type { DistanceUnit, Id, UpcomingMaintenanceItemData } from "../types";
 
 /** A service becomes "Upcoming" this many days before its due date. */
@@ -31,7 +32,10 @@ function formatDate(date: Date): string {
 interface EngineVehicle<TId> {
   initial_mileage?: number | null;
   acquisition_date?: string | null;
-  maintenance_logs?: { mileage: number }[];
+  /** With the make, says which kind of vehicle it is, and so which service types are for it (vehicles/kinds.ts). */
+  body_type?: string | null;
+  make?: string | null;
+  maintenance_logs?: { mileage: number; service_type_id?: TId | null }[];
   /** Mileages noted between services. */
   odometer_readings?: { mileage: number }[];
   /** The odometer at each fill-up. */
@@ -46,6 +50,8 @@ interface EngineVehicle<TId> {
 interface EngineServiceType<TId> {
   id: TId;
   name: string;
+  slug?: string | null;
+  vehicle_kinds?: string | null;
   recommended_interval_km?: number | null;
   recommended_interval_days?: number | null;
   resets?: TId[];
@@ -103,7 +109,16 @@ export function computeUpcomingMaintenance<TId extends string | number = Id>({
   const today = new Date(todayInput ?? new Date());
   today.setHours(0, 0, 0, 0);
 
-  const items = allServiceTypes
+  // Only the service types for this kind of vehicle, and any it was logged for or given an interval.
+  const logged = serviceTypeSummaries.map((s) => ({ service_type_id: s.service_type_id }));
+  const forVehicle = serviceTypesForVehicle(allServiceTypes, {
+    body_type: vehicle.body_type,
+    make: vehicle.make,
+    maintenance_logs: [...(vehicle.maintenance_logs ?? []), ...logged],
+    interval_overrides: vehicleIntervalOverrides,
+  });
+
+  const items = forVehicle
     .map((st): UpcomingMaintenanceItemData<TId> | null => {
       const summary = serviceTypeSummaries.find((s) => s.service_type_id === st.id);
       let lastPerformedDate = summary?.last_log_date ? parseLocalDate(summary.last_log_date) : null;

@@ -43,6 +43,8 @@ const backupServiceTypeSchema = z.object({
   recommended_interval_days: optionalInt,
   /** The part of the vehicle it sits in (schema v9); absent in older files. A string: a newer app may know more parts. */
   zone: optionalString,
+  /** Which kinds of vehicle it is for (schema v12, vehicles/kinds.ts); absent in older files. Kept as written. */
+  vehicle_kinds: optionalString,
   fields: z.array(backupFieldSchema).default([]),
   resets: z.array(idRef).default([]),
   suggestions: z.array(idRef).default([]),
@@ -108,19 +110,26 @@ const backupOdometerReadingSchema = z.object({
   note: optionalString,
 });
 
-/** Added with schema v10; files from older versions have none. Volume in ml, cost in hundredths. */
-const backupFuelEntrySchema = z.object({
-  id: fileId.optional(),
-  vehicle_id: fileId.optional(),
-  date: z.string(),
-  mileage: lenientNumber.transform(Math.trunc),
-  volume_ml: lenientNumber.transform(Math.round),
-  cost_cents: lenientNumber.transform(Math.round),
-  full_tank: z.boolean().catch(true),
-  missed_previous: z.boolean().catch(false),
-  station: optionalString,
-  notes: optionalString,
-});
+/**
+ * Added with schema v10; files from older versions have none. Volume in ml. Cost: `cost_cents` (hundredths)
+ * in every file, so older apps can read it, and `cost_milli` (thousandths, schema v12) in newer ones, which
+ * wins when present: it keeps a third decimal.
+ */
+const backupFuelEntrySchema = z
+  .object({
+    id: fileId.optional(),
+    vehicle_id: fileId.optional(),
+    date: z.string(),
+    mileage: lenientNumber.transform(Math.trunc),
+    volume_ml: lenientNumber.transform(Math.round),
+    cost_cents: lenientNumber.transform(Math.round).optional(),
+    cost_milli: lenientNumber.transform(Math.round).optional(),
+    full_tank: z.boolean().catch(true),
+    missed_previous: z.boolean().catch(false),
+    station: optionalString,
+    notes: optionalString,
+  })
+  .transform(({ cost_cents, cost_milli, ...f }) => ({ ...f, cost_milli: cost_milli ?? (cost_cents ?? 0) * 10 }));
 
 const backupVehicleSchema = z.object({
   id: fileId,
@@ -216,6 +225,7 @@ export function encodeBackup({ serviceTypes, vehicles, serviceEvents = [], confi
     recommended_interval_km: st.recommended_interval_km ?? null,
     recommended_interval_days: st.recommended_interval_days ?? null,
     zone: st.zone ?? null,
+    vehicle_kinds: st.vehicle_kinds ?? null,
     fields: st.fields.map(encodeField),
     resets: st.resets.filter((id) => knownServiceTypes.has(id)).map((id) => fileIdFor("serviceType", id)),
     suggestions: st.suggestions.filter((id) => knownServiceTypes.has(id)).map((id) => fileIdFor("serviceType", id)),
@@ -242,7 +252,8 @@ export function encodeBackup({ serviceTypes, vehicles, serviceEvents = [], confi
         vehicle_id: vehicleFileId,
         date: log.date,
         mileage: log.mileage,
-        cost: log.cost_cents / 100,
+        // A decimal, as every version wrote it: thousandths keep a third decimal ("12.345").
+        cost: log.cost_milli / 1000,
         notes: log.notes ?? null,
         service_type_id:
           log.service_type_id && knownServiceTypes.has(log.service_type_id)
@@ -289,7 +300,8 @@ export function encodeBackup({ serviceTypes, vehicles, serviceEvents = [], confi
         date: f.date,
         mileage: f.mileage,
         volume_ml: f.volume_ml,
-        cost_cents: f.cost_cents,
+        cost_cents: Math.round(f.cost_milli / 10),
+        cost_milli: f.cost_milli,
         full_tank: f.full_tank,
         missed_previous: f.missed_previous,
         station: f.station ?? null,

@@ -181,6 +181,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       id: row.id,
       slug: row.slug ?? null,
       zone: row.zone ?? null,
+      vehicle_kinds: row.vehicle_kinds ?? null,
       name: row.name,
       recommended_interval_km: row.recommended_interval_km,
       recommended_interval_days: row.recommended_interval_days,
@@ -222,7 +223,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       service_type_id: row.service_type_id,
       date: row.date,
       mileage: row.mileage,
-      cost_cents: row.cost_cents,
+      cost_milli: row.cost_milli,
       notes: row.notes,
       service_type: stRow ? await buildServiceType(stRow, false) : null,
       custom_field_values: values,
@@ -255,7 +256,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       mileage: row.mileage,
       shop: row.shop ?? null,
       notes: row.notes ?? null,
-      total_cost_cents: items.reduce((sum, item) => sum + item.cost_cents, 0),
+      total_cost_milli: items.reduce((sum, item) => sum + item.cost_milli, 0),
       items,
     };
   }
@@ -280,7 +281,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
         mileage: log.mileage,
         shop: null,
         notes: null,
-        total_cost_cents: log.cost_cents,
+        total_cost_milli: log.cost_milli,
         items: [log],
         standalone: true,
       });
@@ -313,14 +314,14 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     );
   }
 
-  const FUEL_COLUMNS = "id, vehicle_id, date, mileage, volume_ml, cost_cents, full_tank, missed_previous, station, notes";
+  const FUEL_COLUMNS = "id, vehicle_id, date, mileage, volume_ml, cost_milli, full_tank, missed_previous, station, notes";
   const fuelEntry = (r: Row): FuelEntryRead => ({
     id: r.id,
     vehicle_id: r.vehicle_id,
     date: r.date,
     mileage: r.mileage,
     volume_ml: r.volume_ml,
-    cost_cents: r.cost_cents,
+    cost_milli: r.cost_milli,
     full_tank: r.full_tank === 1,
     missed_previous: r.missed_previous === 1,
     station: r.station ?? null,
@@ -403,6 +404,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       id: row.id,
       slug: row.slug ?? null,
       zone: row.zone ?? null,
+      vehicle_kinds: row.vehicle_kinds ?? null,
       name: row.name,
       recommended_interval_km: row.recommended_interval_km,
       recommended_interval_days: row.recommended_interval_days,
@@ -450,11 +452,11 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     await run(`UPDATE vehicles SET ${del} WHERE deleted_at IS NULL AND id = ?`, [...delVals, id]);
   }
 
-  async function insertServiceType(id: Id, slug: string | null, name: string, km: number | null, days: number | null, zone: string | null = null) {
+  async function insertServiceType(id: Id, slug: string | null, name: string, km: number | null, days: number | null, zone: string | null = null, kinds: string | null = null) {
     await run(
-      `INSERT INTO service_types (id, slug, name, recommended_interval_km, recommended_interval_days, zone, updated_at, deleted_at, device_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
-      [id, slug, cleanLine(name), km, days, zone, w.stamp(), w.deviceId],
+      `INSERT INTO service_types (id, slug, name, recommended_interval_km, recommended_interval_days, zone, vehicle_kinds, updated_at, deleted_at, device_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+      [id, slug, cleanLine(name), km, days, zone, kinds, w.stamp(), w.deviceId],
     );
   }
 
@@ -554,10 +556,10 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
   async function insertLog(vehicleId: Id, data: MaintenanceLogCreate, eventId: Id | null = null): Promise<Id> {
     const id = w.newId();
     await run(
-      `INSERT INTO maintenance_logs (id, vehicle_id, event_id, service_type_id, date, mileage, cost_cents, notes,
+      `INSERT INTO maintenance_logs (id, vehicle_id, event_id, service_type_id, date, mileage, cost_milli, notes,
                                      updated_at, deleted_at, device_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
-      [id, vehicleId, eventId, data.service_type_id ?? null, data.date, data.mileage, data.cost_cents, cleanText(data.notes),
+      [id, vehicleId, eventId, data.service_type_id ?? null, data.date, data.mileage, data.cost_milli, cleanText(data.notes),
         w.stamp(), w.deviceId],
     );
     for (const cfv of data.custom_field_values ?? []) await insertFieldValue(id, cfv);
@@ -612,7 +614,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       await updateItem(match, {
         date,
         mileage,
-        cost_cents: item.cost_cents,
+        cost_milli: item.cost_milli,
         notes: item.notes ?? null,
         service_type_id: item.service_type_id ?? null,
       });
@@ -668,10 +670,10 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
   async function insertFuelEntry(vehicleId: Id, data: FuelEntryCreate): Promise<Id> {
     const id = w.newId();
     await run(
-      `INSERT INTO fuel_entries (id, vehicle_id, date, mileage, volume_ml, cost_cents, full_tank, missed_previous,
+      `INSERT INTO fuel_entries (id, vehicle_id, date, mileage, volume_ml, cost_milli, full_tank, missed_previous,
                                  station, notes, updated_at, deleted_at, device_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
-      [id, vehicleId, data.date, data.mileage, data.volume_ml, data.cost_cents, data.full_tank ? 1 : 0,
+      [id, vehicleId, data.date, data.mileage, data.volume_ml, data.cost_milli, data.full_tank ? 1 : 0,
         data.missed_previous ? 1 : 0, data.station ? cleanLine(data.station) || null : null, cleanText(data.notes),
         w.stamp(), w.deviceId],
     );
@@ -713,13 +715,13 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
           [st.name, st.recommended_interval_km, st.recommended_interval_days, w.stamp(), w.deviceId, id],
         );
       } else {
-        await insertServiceType(id, builtin.slug, st.name, st.recommended_interval_km, st.recommended_interval_days, st.zone);
+        await insertServiceType(id, builtin.slug, st.name, st.recommended_interval_km, st.recommended_interval_days, st.zone, st.vehicle_kinds ?? null);
       }
       return id;
     }
 
     const id = w.newId();
-    await insertServiceType(id, null, st.name, st.recommended_interval_km, st.recommended_interval_days, st.zone);
+    await insertServiceType(id, null, st.name, st.recommended_interval_km, st.recommended_interval_days, st.zone, st.vehicle_kinds ?? null);
     return id;
   }
 
@@ -785,7 +787,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
         await insertLog(vehicleId, {
           date: log.date || new Date().toISOString().slice(0, 10),
           mileage: log.mileage,
-          cost_cents: Math.round(log.cost * 100),
+          cost_milli: Math.round(log.cost * 1000),
           notes: log.notes,
           service_type_id: log.service_type_id != null ? (serviceTypeIds.get(log.service_type_id) ?? null) : null,
           custom_field_values: log.custom_field_values.flatMap((cfv) => {
@@ -910,7 +912,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       validateServiceType(data);
       const id = w.newId();
       await tx(async () => {
-        await insertServiceType(id, null, data.name, data.recommended_interval_km ?? null, data.recommended_interval_days ?? null, data.zone ?? null);
+        await insertServiceType(id, null, data.name, data.recommended_interval_km ?? null, data.recommended_interval_days ?? null, data.zone ?? null, data.vehicle_kinds ?? null);
         await syncFields(id, data.fields);
         await setLinks("service_type_resets", "reset_id", id, data.resets ?? []);
         await setLinks("service_type_suggestions", "suggestion_id", id, data.suggestions ?? []);
@@ -921,7 +923,12 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     async updateServiceType(id: Id, data: ServiceTypeUpdate): Promise<ServiceTypeRead> {
       const row = await first("SELECT * FROM service_types WHERE id = ? AND deleted_at IS NULL", [id]);
       // A part a newer app wrote is not rejected when the form sends it back unchanged.
-      validateServiceType(row ? { ...data, zone: data.zone === row.zone ? undefined : data.zone } : data, true);
+      validateServiceType(
+        row
+          ? { ...data, zone: data.zone === row.zone ? undefined : data.zone, vehicle_kinds: data.vehicle_kinds === row.vehicle_kinds ? undefined : data.vehicle_kinds }
+          : data,
+        true,
+      );
       await tx(async () => {
         const sets: string[] = [];
         const vals: SqlValue[] = [];
@@ -929,6 +936,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
         if (data.recommended_interval_km !== undefined) { sets.push("recommended_interval_km = ?"); vals.push(data.recommended_interval_km); }
         if (data.recommended_interval_days !== undefined) { sets.push("recommended_interval_days = ?"); vals.push(data.recommended_interval_days); }
         if (data.zone !== undefined) { sets.push("zone = ?"); vals.push(data.zone); }
+        if (data.vehicle_kinds !== undefined) { sets.push("vehicle_kinds = ?"); vals.push(data.vehicle_kinds); }
         if (sets.length > 0) {
           const [touch, touchVals] = touched();
           await run(`UPDATE service_types SET ${sets.join(", ")}, ${touch} WHERE id = ? AND deleted_at IS NULL`, [...vals, ...touchVals, id]);
@@ -995,7 +1003,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
         const vals: SqlValue[] = [];
         if (data.date !== undefined) { sets.push("date = ?"); vals.push(data.date); }
         if (data.mileage !== undefined) { sets.push("mileage = ?"); vals.push(data.mileage); }
-        if (data.cost_cents !== undefined) { sets.push("cost_cents = ?"); vals.push(data.cost_cents); }
+        if (data.cost_milli !== undefined) { sets.push("cost_milli = ?"); vals.push(data.cost_milli); }
         if (data.notes !== undefined) { sets.push("notes = ?"); vals.push(cleanText(data.notes)); }
         if (data.service_type_id !== undefined) { sets.push("service_type_id = ?"); vals.push(data.service_type_id); }
         if (sets.length > 0) {
@@ -1144,7 +1152,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
         if (data.date !== undefined) { sets.push("date = ?"); vals.push(data.date); }
         if (data.mileage !== undefined) { sets.push("mileage = ?"); vals.push(data.mileage); }
         if (data.volume_ml !== undefined) { sets.push("volume_ml = ?"); vals.push(data.volume_ml); }
-        if (data.cost_cents !== undefined) { sets.push("cost_cents = ?"); vals.push(data.cost_cents); }
+        if (data.cost_milli !== undefined) { sets.push("cost_milli = ?"); vals.push(data.cost_milli); }
         if (data.full_tank !== undefined) { sets.push("full_tank = ?"); vals.push(data.full_tank ? 1 : 0); }
         if (data.missed_previous !== undefined) { sets.push("missed_previous = ?"); vals.push(data.missed_previous ? 1 : 0); }
         if (data.station !== undefined) { sets.push("station = ?"); vals.push(data.station ? cleanLine(data.station) || null : null); }
@@ -1214,8 +1222,8 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     // --- Summaries ---
     async getMaintenanceSummary(vehicleId: Id, today: Date = new Date()): Promise<MaintenanceSummary> {
       const row = await first(
-        `SELECT COUNT(*) AS total_logs, COALESCE(SUM(cost_cents), 0) AS total_cost_cents,
-                CAST(ROUND(COALESCE(AVG(cost_cents), 0)) AS INTEGER) AS average_cost_cents,
+        `SELECT COUNT(*) AS total_logs, COALESCE(SUM(cost_milli), 0) AS total_cost_milli,
+                CAST(ROUND(COALESCE(AVG(cost_milli), 0)) AS INTEGER) AS average_cost_milli,
                 MAX(date) AS last_service_date, MAX(mileage) AS last_mileage
          FROM maintenance_logs WHERE vehicle_id = ? AND deleted_at IS NULL`,
         [vehicleId],
@@ -1226,8 +1234,8 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
       return {
         vehicle_id: vehicleId,
         total_logs: row?.total_logs ?? 0,
-        total_cost_cents: row?.total_cost_cents ?? 0,
-        average_cost_cents: row?.average_cost_cents ?? 0,
+        total_cost_milli: row?.total_cost_milli ?? 0,
+        average_cost_milli: row?.average_cost_milli ?? 0,
         last_service_date: row?.last_service_date ?? null,
         days_since_last_service: daysSince,
         last_mileage: row?.last_mileage ?? null,
@@ -1237,7 +1245,7 @@ export function createRepository(db: SqlDriver, w: WriteContext, options: Reposi
     getServiceTypeSummaries: (vehicleId: Id): Promise<ServiceTypeLogSummary[]> =>
       all<ServiceTypeLogSummary>(
         `SELECT ml.service_type_id, st.name AS service_type_name, COUNT(*) AS log_count, MAX(ml.date) AS last_log_date,
-                MAX(ml.mileage) AS last_log_mileage, COALESCE(SUM(ml.cost_cents), 0) AS total_cost_cents
+                MAX(ml.mileage) AS last_log_mileage, COALESCE(SUM(ml.cost_milli), 0) AS total_cost_milli
          FROM maintenance_logs ml
          JOIN service_types st ON ml.service_type_id = st.id AND st.deleted_at IS NULL
          WHERE ml.vehicle_id = ? AND ml.service_type_id IS NOT NULL AND ml.deleted_at IS NULL

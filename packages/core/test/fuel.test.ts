@@ -37,7 +37,7 @@ const fill = (mileage: number, litres: number, over: Partial<FuelFillUp> = {}): 
   date: `2026-01-01T${String(n).padStart(4, "0")}`, // sorts like a later day, never shown
   mileage,
   volume_ml: Math.round(litres * 1000),
-  cost_cents: Math.round(litres * 180),
+  cost_milli: Math.round(litres * 180),
   full_tank: true,
   ...over,
 });
@@ -67,8 +67,8 @@ test("full tank to full tank: the fuel of the second fill-up over the distance b
   close(s.average_l_per_100km, 6);
   close(s.last_l_per_100km, 6);
   assert.equal(s.measured_km, 600);
-  close(s.cost_per_km_cents, (36 * 180) / 600);
-  assert.equal(s.total_cost_cents, 45 * 180 + 36 * 180);
+  close(s.cost_per_km_milli, (36 * 180) / 600);
+  assert.equal(s.total_cost_milli, 45 * 180 + 36 * 180);
 });
 
 test("partial fills are added to the next full tank", () => {
@@ -114,7 +114,7 @@ test("an odometer that doesn't go up gives no reading and no division by zero", 
   const s = computeFuelStats([a, same, lower]);
   assert.equal(s.consumption.size, 0);
   assert.equal(s.average_l_per_100km, null);
-  assert.equal(s.cost_per_km_cents, null);
+  assert.equal(s.cost_per_km_milli, null);
 });
 
 test("a replaced odometer starts a new stretch instead of giving a nonsense reading", () => {
@@ -155,7 +155,7 @@ test("consumption reads as L/100 km or miles per gallon", () => {
   assert.ok(Math.abs(toDisplayConsumption(10, "gal_us") - 23.5215) < 0.001);
   assert.ok(Math.abs(toDisplayConsumption(10, "gal_uk") - 28.2481) < 0.001);
   assert.match(formatConsumption(10, "gal_us"), /mpg \(US\)$/);
-  assert.match(formatUnitPrice(7425, 40000, "EUR", "l"), /1[.,]856.*\/L$/);
+  assert.match(formatUnitPrice(74250, 40000, "EUR", "l"), /1[.,]856.*\/L$/);
 });
 
 // ── the repository ─────────────────────────────────────────────────────────────────────────
@@ -165,13 +165,13 @@ test("fill-ups are added, listed newest first, feed the odometer, and are delete
   const v = await repo.createVehicle({ make: "Renault", model: "Clio", year: 2018, initial_mileage: 30000 });
 
   const a = await repo.addFuelEntry(v.id, {
-    date: "2026-02-01", mileage: 41000, volume_ml: 40000, cost_cents: 7200, full_tank: true, station: "  Shell\tA6 ", notes: "  ",
+    date: "2026-02-01", mileage: 41000, volume_ml: 40000, cost_milli: 7200, full_tank: true, station: "  Shell\tA6 ", notes: "  ",
   });
   assert.deepEqual(a, {
-    id: a.id, vehicle_id: v.id, date: "2026-02-01", mileage: 41000, volume_ml: 40000, cost_cents: 7200,
+    id: a.id, vehicle_id: v.id, date: "2026-02-01", mileage: 41000, volume_ml: 40000, cost_milli: 7200,
     full_tank: true, missed_previous: false, station: "Shell A6", notes: null,
   });
-  const b = await repo.addFuelEntry(v.id, { date: "2026-03-01", mileage: 41700, volume_ml: 42000, cost_cents: 7500, full_tank: false, missed_previous: true });
+  const b = await repo.addFuelEntry(v.id, { date: "2026-03-01", mileage: 41700, volume_ml: 42000, cost_milli: 7500, full_tank: false, missed_previous: true });
   assert.deepEqual([b.full_tank, b.missed_previous], [false, true]);
 
   const read = (await repo.getVehicleById(v.id))!;
@@ -192,7 +192,7 @@ test("fill-ups are added, listed newest first, feed the odometer, and are delete
 test("fill-ups are validated like other history", async () => {
   const { repo } = await freshRepo();
   const v = await repo.createVehicle({ make: "Fiat", model: "Panda", year: 2020 });
-  const ok = { date: "2026-01-10", mileage: 1000, volume_ml: 30000, cost_cents: 5000, full_tank: true };
+  const ok = { date: "2026-01-10", mileage: 1000, volume_ml: 30000, cost_milli: 5000, full_tank: true };
   const bad = async (over: Record<string, unknown>, field: string) => {
     await assert.rejects(repo.addFuelEntry(v.id, { ...ok, ...over } as typeof ok), (e: unknown) => {
       assert.ok(e instanceof ValidationError);
@@ -205,7 +205,7 @@ test("fill-ups are validated like other history", async () => {
   await bad({ volume_ml: 0 }, "volume_ml");
   await bad({ volume_ml: 1_000_001 }, "volume_ml");
   await bad({ volume_ml: 12.5 }, "volume_ml");
-  await bad({ cost_cents: -1 }, "cost_cents");
+  await bad({ cost_milli: -1 }, "cost_milli");
   await bad({ mileage: 2_000_001 }, "mileage");
   await bad({ station: "x".repeat(81) }, "station");
   await repo.addFuelEntry(v.id, ok);
@@ -214,7 +214,7 @@ test("fill-ups are validated like other history", async () => {
 test("a model year change checks fill-up dates too", async () => {
   const { repo } = await freshRepo();
   const v = await repo.createVehicle({ make: "Fiat", model: "Punto", year: 2010 });
-  await repo.addFuelEntry(v.id, { date: "2012-05-01", mileage: 1000, volume_ml: 30000, cost_cents: 5000, full_tank: true });
+  await repo.addFuelEntry(v.id, { date: "2012-05-01", mileage: 1000, volume_ml: 30000, cost_milli: 5000, full_tank: true });
   await assert.rejects(repo.updateVehicle(v.id, { year: 2015 }), ValidationError);
 });
 
@@ -231,8 +231,8 @@ test("the volume unit follows the distance unit until the user picks one", async
 test("fill-ups go into backups, follow the date range, and come back on import", async () => {
   const { repo } = await freshRepo();
   const v = await repo.createVehicle({ make: "Opel", model: "Corsa", vin: "W0L0SDL0866000001" });
-  await repo.addFuelEntry(v.id, { date: "2026-01-05", mileage: 5000, volume_ml: 35000, cost_cents: 6100, full_tank: true, station: "Total" });
-  await repo.addFuelEntry(v.id, { date: "2026-04-05", mileage: 5600, volume_ml: 33000, cost_cents: 5900, full_tank: false });
+  await repo.addFuelEntry(v.id, { date: "2026-01-05", mileage: 5000, volume_ml: 35000, cost_milli: 6100, full_tank: true, station: "Total" });
+  await repo.addFuelEntry(v.id, { date: "2026-04-05", mileage: 5600, volume_ml: 33000, cost_milli: 5900, full_tank: false });
 
   const file = parseBackup(JSON.parse(JSON.stringify(await repo.exportBackup({}))));
   assert.equal(file.vehicles[0].fuel_entries.length, 2);
@@ -245,7 +245,7 @@ test("fill-ups go into backups, follow the date range, and come back on import",
   await other.repo.importBackup(file, { vehicles_to_add: [file.vehicles[0].id], conflict_resolutions: [] });
   const [imported] = await other.repo.getAllVehicles();
   assert.deepEqual(
-    imported.fuel_entries.map((f) => [f.date, f.mileage, f.volume_ml, f.cost_cents, f.full_tank, f.station]),
+    imported.fuel_entries.map((f) => [f.date, f.mileage, f.volume_ml, f.cost_milli, f.full_tank, f.station]),
     [["2026-04-05", 5600, 33000, 5900, false, null], ["2026-01-05", 5000, 35000, 6100, true, "Total"]],
   );
   assert.notEqual(imported.fuel_entries[0].id, (await repo.getFuelEntries(v.id))[0].id, "fresh local ids");
@@ -264,10 +264,10 @@ test("the due-date engine counts the pump odometer", () => {
 test("a fill-up can be edited; only what changes is checked", async () => {
   const { db, repo } = await freshRepo();
   const v = await repo.createVehicle({ make: "Kia", model: "Picanto", year: 2019 });
-  const f = await repo.addFuelEntry(v.id, { date: "2026-02-01", mileage: 20000, volume_ml: 30000, cost_cents: 5000, full_tank: true });
+  const f = await repo.addFuelEntry(v.id, { date: "2026-02-01", mileage: 20000, volume_ml: 30000, cost_milli: 5000, full_tank: true });
   const edited = await repo.updateFuelEntry(f.id, { volume_ml: 31500, full_tank: false, missed_previous: true, station: " BP " });
   assert.deepEqual(
-    [edited.volume_ml, edited.full_tank, edited.missed_previous, edited.station, edited.mileage, edited.cost_cents],
+    [edited.volume_ml, edited.full_tank, edited.missed_previous, edited.station, edited.mileage, edited.cost_milli],
     [31500, false, true, "BP", 20000, 5000],
   );
   await assert.rejects(repo.updateFuelEntry(f.id, { volume_ml: 0 }), ValidationError);
@@ -275,17 +275,17 @@ test("a fill-up can be edited; only what changes is checked", async () => {
 
   // An old row that breaks a newer rule stays editable for the fields that don't change.
   await db.run("UPDATE fuel_entries SET date = '2017-01-01' WHERE id = ?", [f.id]);
-  const resent = await repo.updateFuelEntry(f.id, { date: "2017-01-01", mileage: 20000, volume_ml: 31500, cost_cents: 5100, full_tank: false });
-  assert.equal(resent.cost_cents, 5100);
-  await assert.rejects(repo.updateFuelEntry("nope", { cost_cents: 1 }), /no longer exists/);
+  const resent = await repo.updateFuelEntry(f.id, { date: "2017-01-01", mileage: 20000, volume_ml: 31500, cost_milli: 5100, full_tank: false });
+  assert.equal(resent.cost_milli, 5100);
+  await assert.rejects(repo.updateFuelEntry("nope", { cost_milli: 1 }), /no longer exists/);
 });
 
 test("an amount paid at a fixed price gives the litres, and the price is remembered and synced", async () => {
   // 20 dinars at 2.525 a litre: 7.921 L.
   const price = parseFuelPrice("2,525", "l")!;
   assert.equal(price, 2_525_000);
-  assert.equal(volumeFromCost(2000, price), 7921);
-  assert.equal(fuelPriceToInput(fuelPriceOf(2000, 7921), "l"), "2.525");
+  assert.equal(volumeFromCost(20000, price), 7921);
+  assert.equal(fuelPriceToInput(fuelPriceOf(20000, 7921), "l"), "2.525");
   assert.equal(fuelPriceToInput(price, "l"), "2.525");
   // Per gallon in, per gallon out.
   assert.equal(fuelPriceToInput(parseFuelPrice("3.50", "gal_us"), "gal_us"), "3.5");
@@ -341,13 +341,13 @@ test("garages and stations used before are offered, most used first, one entry p
   const { repo } = await freshRepo();
   const v = await repo.createVehicle({ make: "Kia", model: "Rio", year: 2019 });
   const fill = (date: string, mileage: number, station: string | null) =>
-    repo.addFuelEntry(v.id, { date, mileage, volume_ml: 30000, cost_cents: 5000, full_tank: true, station });
+    repo.addFuelEntry(v.id, { date, mileage, volume_ml: 30000, cost_milli: 5000, full_tank: true, station });
   await fill("2026-01-01", 1000, "Total Lac");
   await fill("2026-02-01", 1500, "Shell");
   await fill("2026-03-01", 2000, "total lac");
   await fill("2026-04-01", 2500, null);
   assert.deepEqual(await repo.getPlaces("station"), ["total lac", "Shell"], "two uses beat one; written as last time");
-  await repo.createServiceEvent(v.id, { date: "2026-03-05", mileage: 2100, shop: "Main Street Auto", items: [{ service_type_id: null, cost_cents: 1000 }] });
+  await repo.createServiceEvent(v.id, { date: "2026-03-05", mileage: 2100, shop: "Main Street Auto", items: [{ service_type_id: null, cost_milli: 1000 }] });
   assert.deepEqual(await repo.getPlaces("garage"), ["Main Street Auto"]);
 
   assert.deepEqual(matchPlaces(["total lac", "Shell", "Total Marsa"], "tot"), ["total lac", "Total Marsa"]);

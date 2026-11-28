@@ -18,7 +18,7 @@ import { confirmRestoreDefaults, restoreDefaultServiceTypes } from "@/src/db/see
 import { useUnits } from "@/src/hooks/useUnits";
 import { useHistoryChecks } from "@/src/hooks/useHistoryChecks";
 import { CustomFieldInput } from "@/components/CustomFieldInput";
-import { centsToInput, defaultServiceTypeId, parseMoney, parseWholeNumber } from "@carbaddie/core";
+import { moneyPlaceholder, moneyToInput, defaultServiceTypeId, parseMoney, parseWholeNumber, serviceTypesForVehicle } from "@carbaddie/core";
 import type { CustomFieldValueCreate, ServiceEventRead, ServiceItemUpdate, ServiceTypeRead } from "@/src/types";
 
 /** One service item as typed in the form. */
@@ -86,7 +86,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
       ? initial.items.map((log) => ({
           ...newItem(log.service_type_id ?? null),
           id: log.id,
-          cost: centsToInput(log.cost_cents),
+          cost: moneyToInput(log.cost_milli, units.currency),
           notes: log.notes ?? "",
           values: Object.fromEntries(log.custom_field_values.map((cfv) => [cfv.field_id, cfv.value])),
         }))
@@ -118,7 +118,9 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
 
   // Co-performed suggestions of the first service: each one checked is another item of this visit.
   const mainType = serviceTypes.find((st) => st.id === items[0]?.serviceTypeId);
-  const suggestedTypes = mainType?.suggestions?.length ? serviceTypes.filter((st) => mainType.suggestions.includes(st.id)) : [];
+  // Only the service types for this kind of vehicle are offered (and any it has history with).
+  const forVehicle = useMemo(() => serviceTypesForVehicle(serviceTypes, vehicle), [serviceTypes, vehicle]);
+  const suggestedTypes = mainType?.suggestions?.length ? forVehicle.filter((st) => mainType.suggestions.includes(st.id)) : [];
   const isSuggestionChecked = (id: string) => items.some((item, index) => index > 0 && item.serviceTypeId === id);
   const toggleSuggestion = (id: string) =>
     setItems((prev) =>
@@ -140,7 +142,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
     else if (numMileage === null) problems.mileage = "Enter the odometer reading as a whole number, e.g. 55000";
     for (const item of items) {
       if (!item.serviceTypeId) problems[`type:${item.key}`] = "Pick a service type";
-      if (parseMoney(item.cost) === null) problems[`cost:${item.key}`] = "Enter the cost as an amount, e.g. 45.90";
+      if (parseMoney(item.cost, units.currency) === null) problems[`cost:${item.key}`] = `Enter the cost as an amount, e.g. ${moneyToInput(45_900, units.currency)}`;
     }
     if (Object.keys(problems).length > 0) {
       form.fail(problems);
@@ -148,14 +150,14 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
     }
     const parsed: ServiceItemUpdate[] = [];
     for (const item of items) {
-      const costCents = parseMoney(item.cost)!;
+      const costMilli = parseMoney(item.cost, units.currency)!;
       const values: CustomFieldValueCreate[] = Object.entries(item.values)
         .filter(([, v]) => v != null && v.trim().length > 0)
         .map(([fieldId, value]) => ({ field_id: fieldId, value }));
       parsed.push({
         id: item.id,
         service_type_id: item.serviceTypeId,
-        cost_cents: costCents,
+        cost_milli: costMilli,
         notes: item.notes.trim() || null,
         custom_field_values: values,
       });
@@ -179,7 +181,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
 
   // Calculate current odometer for placeholder
   const currentOdometer = vehicle?.current_mileage;
-  const total = items.reduce((sum, item) => sum + (parseMoney(item.cost) ?? 0), 0);
+  const total = items.reduce((sum, item) => sum + (parseMoney(item.cost, units.currency) ?? 0), 0);
 
   return (
     <KeyboardAwareScrollView overScrollMode="never" ref={scrollRef as never} {...form.scrollProps} bottomOffset={24}
@@ -259,6 +261,7 @@ export function VisitForm({ vehicleId, initial, initialServiceTypeId, saveLabel,
             item={item}
             index={index}
             serviceTypes={serviceTypes}
+            pickable={item.serviceTypeId && !forVehicle.some((st) => st.id === item.serviceTypeId) ? serviceTypesForVehicle(serviceTypes, vehicle, item.serviceTypeId) : forVehicle}
             currency={units.currency}
             canRemove={items.length > 1}
             onChange={(patch) => {
@@ -331,6 +334,8 @@ interface ServiceItemEditorProps {
   item: ItemDraft;
   index: number;
   serviceTypes: ServiceTypeRead[];
+  /** The ones the picker offers: for this kind of vehicle, and the one picked. */
+  pickable: ServiceTypeRead[];
   currency: string;
   canRemove: boolean;
   onChange: (patch: Partial<ItemDraft>) => void;
@@ -340,7 +345,7 @@ interface ServiceItemEditorProps {
 }
 
 /** One service of the visit: its category, cost, notes and the category's custom fields. */
-function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onChange, onRemove, form, children }: ServiceItemEditorProps) {
+function ServiceItemEditor({ item, index, serviceTypes, pickable, currency, canRemove, onChange, onRemove, form, children }: ServiceItemEditorProps) {
   const { colors } = useTheme();
 
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -366,7 +371,7 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
           title="Service type"
           placeholder="Select a service type"
           value={item.serviceTypeId}
-          options={serviceTypeOptions(serviceTypes)}
+          options={serviceTypeOptions(pickable)}
           onChange={(id) => id && onChange({ serviceTypeId: id, values: {} })}
           style={styles.pickerField}
         />
@@ -387,7 +392,7 @@ function ServiceItemEditor({ item, index, serviceTypes, currency, canRemove, onC
           value={item.cost}
           onChangeText={(cost) => onChange({ cost })}
           keyboardType="decimal-pad"
-          placeholder="0.00"
+          placeholder={moneyPlaceholder(currency)}
           placeholderTextColor={colors.textMuted}
         />
       </FieldError>

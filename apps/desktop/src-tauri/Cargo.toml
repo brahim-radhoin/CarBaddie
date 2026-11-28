@@ -1,6 +1,6 @@
 [package]
 name = "CarBaddie"
-version = "0.3.0"
+version = "1.3.0"
 description = "a vehicle maintenance app"
 authors = ["brahim"]
 license = ""

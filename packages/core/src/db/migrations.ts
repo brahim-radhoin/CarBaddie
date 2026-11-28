@@ -536,6 +536,26 @@ export const MIGRATIONS: readonly Migration[] = [
     checkForeignKeys: false,
     up: (db) => db.exec("ALTER TABLE vehicles ADD COLUMN fuel_type TEXT"),
   },
+  {
+    // Money in thousandths of the currency (`cost_milli`), not hundredths, so three-decimal currencies
+    // (TND, BHD, KWD, OMR...) keep their third decimal; every amount is the old one × 10, exactly. Breaking:
+    // an older app would read the new amounts ten times too big, so it stops and is told to update. Sync
+    // converts rows from older files (sync/upgrade.ts); backups keep `cost` decimals and `cost_cents` too.
+    // With it, which kinds of vehicle a service type is for (vehicles/kinds.ts): NULL until the user picks,
+    // resolved from the built-in's slug (or every kind) the same on every device, so no rows are written.
+    version: 12,
+    compat: "breaking",
+    description: "cost_milli (thousandths) on maintenance_logs and fuel_entries, service_types.vehicle_kinds",
+    checkForeignKeys: false,
+    up: (db) =>
+      db.exec(`
+        ALTER TABLE maintenance_logs RENAME COLUMN cost_cents TO cost_milli;
+        UPDATE maintenance_logs SET cost_milli = cost_milli * 10;
+        ALTER TABLE fuel_entries RENAME COLUMN cost_cents TO cost_milli;
+        UPDATE fuel_entries SET cost_milli = cost_milli * 10;
+        ALTER TABLE service_types ADD COLUMN vehicle_kinds TEXT;
+      `),
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

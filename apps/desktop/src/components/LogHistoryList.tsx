@@ -1,5 +1,5 @@
 import { useState, useMemo, ChangeEvent, useEffect } from "react";
-import { todayISO } from "@carbaddie/core";
+import { MILLI_PER_UNIT, currencyDecimals, todayISO } from "@carbaddie/core";
 import { ServiceEventRead } from "../types";
 import { VisitCard } from "./VisitCard";
 import { save } from "@tauri-apps/plugin-dialog";
@@ -130,7 +130,7 @@ export function LogHistoryList({
           Date: log.date,
           "Service type": log.service_type?.name || "No service type",
           [`Mileage (${units.unit})`]: units.toDisplay(log.mileage),
-          [`Cost (${units.currency})`]: (log.cost_cents / 100).toFixed(2),
+          [`Cost (${units.currency})`]: (log.cost_milli / MILLI_PER_UNIT).toFixed(currencyDecimals(units.currency)),
           Shop: shop || "",
           Notes: log.notes || "",
         };

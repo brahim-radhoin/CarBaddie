@@ -9,6 +9,7 @@
 // Both show as chips under the outline, not on it.
 
 import type { DueStatus } from "./status.ts";
+import { describeVehicleKinds } from "../vehicles/kinds.ts";
 
 export type ZoneId = "engine" | "wheels" | "underbody" | "cabin" | "lights" | "whole" | "other";
 
@@ -59,6 +60,15 @@ export const ZONE_OF_SLUG: Readonly<Record<string, ZoneId>> = {
   "minor-service": "whole",
   "multi-point-inspection": "whole",
   "general-repairs": "whole",
+  "chain-lube": "wheels",
+  "chain-sprockets-replacement": "wheels",
+  "fork-oil-change": "wheels",
+  "valve-clearance-check": "engine",
+  "drive-belt-replacement": "engine",
+  "chaincase-oil-change": "underbody",
+  "track-adjustment": "wheels",
+  "ski-carbides-replacement": "wheels",
+  "clutch-service": "engine",
 };
 
 /** The part a service type is in: the one chosen, else its built-in's, else "other". */
@@ -132,7 +142,13 @@ export function groupByZone(
 
 /** One line under a service type in the lists: "Every 10,000 km or 365 days · 2 fields". The same on both apps. */
 export function serviceTypeSummary(
-  type: { recommended_interval_km?: number | null; recommended_interval_days?: number | null; fields?: readonly unknown[] },
+  type: {
+    recommended_interval_km?: number | null;
+    recommended_interval_days?: number | null;
+    fields?: readonly unknown[];
+    slug?: string | null;
+    vehicle_kinds?: string | null;
+  },
   formatDistance: (km: number) => string,
 ): string {
   const every = [
@@ -142,5 +158,8 @@ export function serviceTypeSummary(
   const parts = [every.length ? `Every ${every.join(" or ")}` : "No interval"];
   const fields = type.fields?.length ?? 0;
   if (fields > 0) parts.push(`${fields} ${fields === 1 ? "field" : "fields"}`);
+  // Who it is for, when that isn't every kind of vehicle ("Motorbikes", "Cars and motorbikes").
+  const kinds = describeVehicleKinds(type);
+  if (kinds) parts.unshift(kinds);
   return parts.join(" · ");
 }

@@ -121,6 +121,19 @@ export const BUILTIN_SERVICE_TYPES: readonly BuiltinServiceType[] = [
   { slug: "minor-service", name: "Minor Service", km: 8000, days: 180 },
   { slug: "multi-point-inspection", name: "Multi-Point Inspection", km: 8000, days: 180 },
 
+  // --- MOTORBIKES (vehicles/kinds.ts says which kinds each built-in is for) ---
+  { slug: "chain-lube", name: "Chain Clean and Lube", km: 1000, days: 90 },
+  { slug: "chain-sprockets-replacement", name: "Chain and Sprockets Replacement", km: 25000, days: null },
+  { slug: "fork-oil-change", name: "Fork Oil Change", km: 20000, days: 730 },
+  { slug: "valve-clearance-check", name: "Valve Clearance Check", km: 24000, days: null },
+
+  // --- SNOWMOBILES ---
+  { slug: "drive-belt-replacement", name: "Drive Belt Replacement", km: 3000, days: null },
+  { slug: "chaincase-oil-change", name: "Chaincase Oil Change", km: 2000, days: 365 },
+  { slug: "track-adjustment", name: "Track Tension and Alignment", km: 800, days: 180 },
+  { slug: "ski-carbides-replacement", name: "Ski Carbides Replacement", km: 2000, days: 365 },
+  { slug: "clutch-service", name: "Clutch Service", km: 4000, days: 365 },
+
   // --- ANYTHING ELSE ---
   // The default service of a new visit (every service needs a type): repairs that fit no other type.
   { slug: "general-repairs", name: "General Repairs", km: null, days: null },
@@ -144,6 +157,7 @@ export const BUILTIN_RESETS: Readonly<Record<string, readonly string[]>> = {
   ],
   "minor-service": ["oil-change", "oil-filter-replacement", "tire-rotation", "multi-point-inspection"],
   "brake-rotors": ["brake-pads-front", "brake-pads-rear"],
+  "chain-sprockets-replacement": ["chain-lube"],
 };
 
 /** Services suggested alongside the key when logging it. */
@@ -155,6 +169,8 @@ export const BUILTIN_SUGGESTIONS: Readonly<Record<string, readonly string[]>> = 
   "brake-pads-rear": ["brake-rotors", "brake-fluid-flush"],
   "engine-air-filter-replacement": ["cabin-air-filter-replacement"],
   "cabin-air-filter-replacement": ["wiper-blade-replacement"],
+  "chain-lube": ["tire-replacement"],
+  "drive-belt-replacement": ["clutch-service"],
 };
 
 /**

@@ -217,8 +217,9 @@ test("every migration says whether older apps can keep syncing after it", () => 
   for (const m of MIGRATIONS) assert.ok(m.compat === "additive" || m.compat === "breaking", `migration v${m.version} has no compat`);
   assert.ok(MIN_READER_VERSION <= LATEST_SCHEMA_VERSION);
   assert.equal(MIGRATIONS.find((m) => m.version === 8)?.compat, "additive");
-  // Migrations that shipped before the rule are breaking, so the floor is the last of them.
-  assert.equal(MIN_READER_VERSION, 7);
+  // v12 (money in thousandths) is breaking: an older app would read every amount ten times too big.
+  assert.equal(MIGRATIONS.find((m) => m.version === 12)?.compat, "breaking");
+  assert.equal(MIN_READER_VERSION, 12);
 });
 
 // ── files written by released versions must stay readable forever ──────────────────────────
@@ -254,7 +255,7 @@ test("a device that skipped a new table's rows while behind gets them after it u
   const drive = memoryDrive();
   const ahead = await device();
   const v = await ahead.repo.createVehicle({ make: "Dacia", model: "Sandero" });
-  const fill = { date: "2026-01-02", mileage: 15000, volume_ml: 40000, cost_cents: 7000, full_tank: true };
+  const fill = { date: "2026-01-02", mileage: 15000, volume_ml: 40000, cost_milli: 7000, full_tank: true };
   await ahead.repo.addFuelEntry(v.id, fill);
   await ahead.sync(drive.transport);
 
@@ -262,7 +263,10 @@ test("a device that skipped a new table's rows while behind gets them after it u
   // marks the file as read. Simulated by reading it, then losing the table and the version.
   const behind = await device();
   await behind.sync(drive.transport);
-  behind.db.raw.exec("DROP TABLE fuel_entries; ALTER TABLE vehicles DROP COLUMN fuel_type; PRAGMA user_version = 9");
+  behind.db.raw.exec(
+    "DROP TABLE fuel_entries; ALTER TABLE vehicles DROP COLUMN fuel_type; ALTER TABLE service_types DROP COLUMN vehicle_kinds; " +
+      "ALTER TABLE maintenance_logs RENAME COLUMN cost_milli TO cost_cents; PRAGMA user_version = 9",
+  );
   assert.equal((await behind.db.all("SELECT 1 FROM app_settings WHERE key = 'sync.seen'")).length, 1);
 
   // The app update: opening migrates to v10, then the next sync reads the old file again.
@@ -296,7 +300,7 @@ test("a device behind v11 keeps a vehicle's fuel type and sends it back", async 
   assert.equal(after?.fuel_type, "diesel", "and the fuel type it didn't know survived");
 });
 
-for (const name of ["sync-file-v7.json", "sync-file-v8.json", "sync-file-v9.json", "sync-file-v10.json", "sync-file-v11.json"]) {
+for (const name of ["sync-file-v7.json", "sync-file-v8.json", "sync-file-v9.json", "sync-file-v10.json", "sync-file-v11.json", "sync-file-v12.json"]) {
   test(`the committed ${name} still applies`, async () => {
     const f = JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
     const drive = memoryDrive();
@@ -307,18 +311,24 @@ for (const name of ["sync-file-v7.json", "sync-file-v8.json", "sync-file-v9.json
     const vehicles = await d.repo.getAllVehicles();
     assert.equal(vehicles.length, 1);
     assert.equal(vehicles[0].make, "Ford");
-    if (name.includes("v11")) {
+    if (name.includes("v12")) {
+      const log = vehicles[0].maintenance_logs[0];
+      assert.equal(log.cost_milli, 12345, "a third decimal survives");
+      const types = await d.repo.getAllServiceTypes();
+      assert.equal(types.find((t) => t.name === "Wheel bearings")?.vehicle_kinds, "car,motorbike");
+    }
+    if (name.includes("v11") || name.includes("v12")) {
       assert.equal(vehicles[0].fuel_type, "diesel");
       assert.equal(await d.repo.getFuelPrice("diesel"), 2_050_000);
     }
-    if (name.includes("v10") || name.includes("v11")) {
-      assert.deepEqual(vehicles[0].fuel_entries.map((f) => [f.mileage, f.volume_ml, f.cost_cents, f.full_tank]), [
-        [120550, 33000, 5900, true],
-        [120000, 38000, 6650, true],
+    if (name.includes("v10") || name.includes("v11") || name.includes("v12")) {
+      assert.deepEqual(vehicles[0].fuel_entries.map((f) => [f.mileage, f.volume_ml, f.cost_milli, f.full_tank]), [
+        [120550, 33000, 59000, true],
+        [120000, 38000, 66500, true],
       ]);
       assert.equal(vehicles[0].fuel_entries[1].station, "Esso");
     }
-    if (name.includes("v9") || name.includes("v10") || name.includes("v11")) {
+    if (name.includes("v9") || name.includes("v10") || name.includes("v11") || name.includes("v12")) {
       const types = await d.repo.getAllServiceTypes();
       assert.equal(types.find((t) => t.name === "Wheel bearings")?.zone, "wheels");
     }

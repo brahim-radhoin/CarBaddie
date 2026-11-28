@@ -19,7 +19,7 @@ import { Text, TextInput } from "@/components/Themed";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { FieldError, useFieldErrors } from "@/components/FieldError";
 import type { CustomFieldValueCreate } from "@/src/types";
-import { centsToInput, defaultServiceTypeId, parseMoney, parseWholeNumber } from "@carbaddie/core";
+import { moneyPlaceholder, moneyToInput, defaultServiceTypeId, parseMoney, parseWholeNumber, serviceTypesForVehicle } from "@carbaddie/core";
 import { useUnits } from "@/src/hooks/useUnits";
 import { useHistoryChecks } from "@/src/hooks/useHistoryChecks";
 
@@ -57,7 +57,7 @@ export default function EditLogScreen() {
       setServiceTypeId(log.service_type_id ?? (defaultServiceTypeId(serviceTypes ?? []) || null));
       setDate(log.date);
       setMileage(String(units.toDisplay(log.mileage)));
-      setCost(centsToInput(log.cost_cents));
+      setCost(moneyToInput(log.cost_milli, units.currency));
       setNotes(log.notes ?? "");
       const fv: Record<string, string> = {};
       (log.custom_field_values || []).forEach((cfv) => {
@@ -90,8 +90,8 @@ export default function EditLogScreen() {
     if (!mileage.trim()) problems.mileage = "Enter the odometer reading";
     else if (numMileage === null) problems.mileage = "Enter the odometer reading as a whole number, e.g. 55000";
     if (!serviceTypeId) problems.service_type_id = "Pick a service type";
-    const costCents = parseMoney(cost);
-    if (costCents === null) problems.cost_cents = "Enter the cost as an amount, e.g. 45.90";
+    const costMilli = parseMoney(cost, units.currency);
+    if (costMilli === null) problems.cost_milli = "Enter the cost as an amount, e.g. 45.90";
     if (Object.keys(problems).length > 0) {
       form.fail(problems);
       return;
@@ -107,7 +107,7 @@ export default function EditLogScreen() {
         data: {
           date: date.trim(),
           mileage: units.fromDisplay(numMileage!, log?.mileage),
-          cost_cents: costCents!,
+          cost_milli: costMilli!,
           notes: notes.trim() || null,
           service_type_id: serviceTypeId,
           custom_field_values: cfv,
@@ -168,7 +168,7 @@ export default function EditLogScreen() {
           title="Service type"
           placeholder="Select a service type"
           value={serviceTypeId}
-          options={serviceTypeOptions(serviceTypes ?? [])}
+          options={serviceTypeOptions(serviceTypesForVehicle(serviceTypes ?? [], vehicle, serviceTypeId))}
           onChange={(id) => {
             if (!id) return;
             form.clear("service_type_id");
@@ -222,13 +222,13 @@ export default function EditLogScreen() {
 
       {/* Cost Input */}
       <Text style={[styles.label, { color: colors.text }]}>Total cost ({units.currency})</Text>
-      <FieldError form={form} field="cost_cents">
+      <FieldError form={form} field="cost_milli">
         <TextInput
           style={inputStyle}
           value={cost}
-          onChangeText={(t) => { form.clear("cost_cents"); setCost(t); }}
+          onChangeText={(t) => { form.clear("cost_milli"); setCost(t); }}
           keyboardType="decimal-pad"
-          placeholder="0.00"
+          placeholder={moneyPlaceholder(units.currency)}
           placeholderTextColor={colors.textMuted}
         />
       </FieldError>

@@ -65,7 +65,7 @@ test("current_mileage is the highest of initial mileage, logs and readings", asy
 
   const v = await repo.createVehicle({ make: "Fiat", model: "500", initial_mileage: 20000 });
   assert.equal(v.current_mileage, 20000);
-  await repo.createMaintenanceLog(v.id, { date: "2025-01-01", mileage: 25000, cost_cents: 0 });
+  await repo.createMaintenanceLog(v.id, { date: "2025-01-01", mileage: 25000, cost_milli: 0 });
   assert.equal((await repo.getVehicleById(v.id))?.current_mileage, 25000);
   const reading = await repo.addOdometerReading(v.id, { date: "2025-06-01", mileage: 31000 });
   assert.equal((await repo.getVehicleById(v.id))?.current_mileage, 31000);

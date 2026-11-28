@@ -1,7 +1,6 @@
 // The Stats view: the same figures as the phone's Stats tab, from core `summariseCosts`.
-import { formatDaysAgo, formatISO, type CostSummary, type DrivingPace, type DueForecast, type MonthActivity, type ShopSpend, type SpendingForecast, type ZoneSpend } from "@carbaddie/core";
-import { MonthByMonth, PaceAndForecast, WhereMoneyGoes } from "./Insights";
-import { Tooltip as RechartsTooltip, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid } from "recharts";
+import { formatDaysAgo, formatISO, spendingByYear, todayISO, type CostSummary, type DrivingPace, type DueForecast, type MonthActivity, type ShopSpend, type SpendingForecast, type ZoneSpend } from "@carbaddie/core";
+import { MonthByMonth, PaceAndForecast, SpentByYear, WhereMoneyGoes } from "./Insights";
 import { Gauge, Calendar, DollarSign, Activity } from "lucide-react";
 import type { VehicleRead } from "../types";
 import { useUnits } from "../hooks/useUnits";
@@ -26,7 +25,7 @@ export interface VehicleInsights {
 
 export function VehicleStatistics({ vehicle, summary, insights }: VehicleStatisticsProps) {
   const units = useUnits();
-  const topTotal = summary.top_service_types[0]?.total_cents ?? 0;
+  const topTotal = summary.top_service_types[0]?.total_milli ?? 0;
 
   return (
     <div className="space-y-6">
@@ -51,9 +50,9 @@ export function VehicleStatistics({ vehicle, summary, insights }: VehicleStatist
             <DollarSign className="h-3.5 w-3.5 opacity-60" />
           </div>
           <div className="mt-2">
-            <RollingNumber text={units.amount(summary.total_cents)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
+            <RollingNumber text={units.amount(summary.total_milli)} className="font-mono text-xl font-semibold text-foreground tracking-tight" />
             <p className="text-sm text-foreground-secondary mt-0.5 font-mono">
-              {summary.cost_per_km_cents != null ? units.perThousand(summary.cost_per_km_cents) : `${units.money(summary.this_year_cents)} this year`}
+              {summary.cost_per_km_milli != null ? units.perThousand(summary.cost_per_km_milli) : `${units.money(summary.this_year_milli)} this year`}
             </p>
           </div>
         </div>
@@ -65,7 +64,7 @@ export function VehicleStatistics({ vehicle, summary, insights }: VehicleStatist
           </div>
           <div className="mt-2">
             <div className="font-mono text-xl font-semibold text-foreground tracking-tight">{summary.log_count}</div>
-            <p className="text-sm text-foreground-secondary mt-0.5 font-mono">{units.money(summary.average_cents)} on average</p>
+            <p className="text-sm text-foreground-secondary mt-0.5 font-mono">{units.money(summary.average_milli)} on average</p>
           </div>
         </div>
 
@@ -87,40 +86,7 @@ export function VehicleStatistics({ vehicle, summary, insights }: VehicleStatist
 
       {summary.log_count > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-lg border border-border bg-card p-4">
-            <div className="flex items-center justify-between pb-3 border-b border-border text-xs">
-              <span className="font-medium text-foreground">Spent over time</span>
-              <span className="font-mono text-muted-foreground text-xs">{units.money(summary.this_year_cents)} this year</span>
-            </div>
-            <div className="h-56 mt-4 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={summary.cumulative} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.15} vertical={false} />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fontSize: 12 }}
-                    tickFormatter={(d) => formatISO(String(d))}
-                    tickLine={false}
-                    axisLine={{ stroke: "var(--border)" }}
-                  />
-                  <YAxis tick={{ fontSize: 12 }} tickLine={false} axisLine={false} tickFormatter={(val) => units.money(Number(val))} />
-                  <RechartsTooltip
-                    contentStyle={{ backgroundColor: "var(--card)", borderColor: "var(--border)", fontSize: "12px", borderRadius: "6px" }}
-                    labelFormatter={(d) => formatISO(String(d))}
-                    formatter={(val) => [units.money(Number(val ?? 0)), "Total spent"]}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="cumulative_cents"
-                    stroke="var(--brand-accent)"
-                    strokeWidth={1.5}
-                    dot={{ r: 2.5, fill: "var(--brand-accent)" }}
-                    activeDot={{ r: 4 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+          <SpentByYear years={spendingByYear(vehicle, todayISO())} units={units} />
 
           <div className="rounded-lg border border-border bg-card p-4">
             <div className="flex items-center justify-between pb-3 border-b border-border text-xs">
@@ -135,10 +101,10 @@ export function VehicleStatistics({ vehicle, summary, insights }: VehicleStatist
                   <li key={t.service_type_id} className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-foreground">{t.name}</span>
-                      <span className="font-mono font-medium text-foreground">{units.money(t.total_cents)}</span>
+                      <span className="font-mono font-medium text-foreground">{units.money(t.total_milli)}</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
-                      <div className="h-full rounded-full" style={{ width: `${(t.total_cents / topTotal) * 100}%`, backgroundColor: "var(--brand-accent)" }} />
+                      <div className="h-full rounded-full" style={{ width: `${(t.total_milli / topTotal) * 100}%`, backgroundColor: "var(--brand-accent)" }} />
                     </div>
                     <p className="text-muted-foreground">{t.log_count} {t.log_count === 1 ? "log" : "logs"}</p>
                   </li>

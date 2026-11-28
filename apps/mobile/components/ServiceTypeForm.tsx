@@ -16,7 +16,8 @@ import {
 import { Text, TextInput } from "@/components/Themed";
 import { Icon } from "@/components/Controls";
 import { PickerField } from "@/components/PickerField";
-import { ZONE_IDS, ZONE_LABEL, parseWholeNumber, serviceTypeZone } from "@carbaddie/core";
+import { VEHICLE_KINDS, ZONE_IDS, ZONE_LABEL, parseWholeNumber, serializeVehicleKinds, serviceTypeKinds, serviceTypeZone } from "@carbaddie/core";
+import { Toggle } from "@/components/Toggle";
 import type { CustomFieldCreate } from "@/src/types";
 import { useUnits } from "@/src/hooks/useUnits";
 
@@ -57,6 +58,9 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
   // Only a part the user picks is sent, so one a newer app set is kept.
   const [pickedZone, setPickedZone] = useState<string | null>(null);
   const zone = pickedZone ?? serviceTypeZone(existing ?? { slug: null, zone: null });
+  // Which kinds of vehicle it is for; sent only when changed, so kinds a newer app set are kept.
+  const [pickedKinds, setPickedKinds] = useState<string[] | null>(null);
+  const kinds = pickedKinds ?? serviceTypeKinds(existing ?? { slug: null, vehicle_kinds: null });
 
   useEffect(() => {
     if (existing) {
@@ -132,6 +136,7 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
       recommended_interval_km: km != null ? units.fromDisplay(km, existing?.recommended_interval_km) : undefined,
       recommended_interval_days: days ?? undefined,
       ...(pickedZone !== null ? { zone: pickedZone } : {}),
+      ...(pickedKinds !== null ? { vehicle_kinds: serializeVehicleKinds(pickedKinds) } : {}),
       fields: cleanedFields,
       resets,
       suggestions,
@@ -210,6 +215,25 @@ export default function ServiceTypeForm({ serviceTypeId }: { serviceTypeId?: str
       <Text style={[styles.label, { color: colors.text }]}>Part of the vehicle</Text>
       <PickerField title="Part of the vehicle" value={zone} options={PART_OPTIONS} onChange={(z) => setPickedZone(z ?? "other")} />
       <Text style={[styles.hint, { color: colors.textSecondary }]}>Groups it in lists and marks that part on the garage outline</Text>
+
+      {/* Which vehicles it is for: the others don't list it, remind about it or offer it */}
+      <Text style={[styles.label, { color: colors.text }]}>For</Text>
+      {VEHICLE_KINDS.map((k) => {
+        const on = kinds.includes(k.id);
+        const last = on && kinds.filter((x) => VEHICLE_KINDS.some((v) => v.id === x)).length === 1;
+        return (
+          <View key={k.id} style={styles.kindRow}>
+            <Text style={[styles.kindText, { color: colors.text }]}>{k.plural}</Text>
+            <Toggle
+              value={on}
+              disabled={last}
+              accessibilityLabel={k.plural}
+              onValueChange={(v) => setPickedKinds(v ? [...kinds, k.id] : kinds.filter((x) => x !== k.id))}
+            />
+          </View>
+        );
+      })}
+      <Text style={[styles.hint, { color: colors.textSecondary }]}>Vehicles of other kinds don't list it, unless they already have it logged</Text>
 
       {/* Interval Targets */}
       <View style={styles.row}>
@@ -472,6 +496,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   content: { padding: 20, paddingBottom: 50 },
   label: { ...TEXT.label, marginBottom: 6, marginTop: 14 },
   hint: { ...TEXT.caption, marginTop: 6 },
+  kindRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
+  kindText: { ...TEXT.body },
   subLabel: { ...TEXT.label, marginBottom: 4, marginTop: 10 },
   row: { flexDirection: "row", gap: 12 },
   halfCol: { flex: 1 },

@@ -17,7 +17,7 @@ export interface FuelFillUp {
   date: string;
   mileage: number;
   volume_ml: number;
-  cost_cents: number;
+  cost_milli: number;
   full_tank: boolean;
   missed_previous?: boolean;
 }
@@ -25,7 +25,7 @@ export interface FuelFillUp {
 export interface FuelStats {
   fill_ups: number;
   total_volume_ml: number;
-  total_cost_cents: number;
+  total_cost_milli: number;
   /** Average over every measured stretch: their fuel over their distance. Null until two full tanks. */
   average_l_per_100km: number | null;
   /** The most recent measured stretch. */
@@ -33,7 +33,7 @@ export interface FuelStats {
   /** Distance covered by measured stretches. */
   measured_km: number;
   /** Fuel cost per km over measured stretches, in cents (fractional). */
-  cost_per_km_cents: number | null;
+  cost_per_km_milli: number | null;
   /** Litres per 100 km for each full tank that closes a measured stretch, by fill-up id. */
   consumption: ReadonlyMap<Id, number>;
 }
@@ -58,12 +58,12 @@ export function computeFuelStats(entries: readonly FuelFillUp[]): FuelStats {
 
   for (const e of ordered) {
     totalVolume += e.volume_ml;
-    totalCost += e.cost_cents;
+    totalCost += e.cost_milli;
 
     if (e.missed_previous) anchor = null;
     if (anchor) {
       stretchMl += e.volume_ml;
-      stretchCost += e.cost_cents;
+      stretchCost += e.cost_milli;
     }
     if (!e.full_tank) continue;
 
@@ -84,11 +84,11 @@ export function computeFuelStats(entries: readonly FuelFillUp[]): FuelStats {
   return {
     fill_ups: ordered.length,
     total_volume_ml: totalVolume,
-    total_cost_cents: totalCost,
+    total_cost_milli: totalCost,
     average_l_per_100km: measuredKm > 0 ? measuredMl / 1000 / measuredKm * 100 : null,
     last_l_per_100km: last,
     measured_km: measuredKm,
-    cost_per_km_cents: measuredKm > 0 ? measuredCost / measuredKm : null,
+    cost_per_km_milli: measuredKm > 0 ? measuredCost / measuredKm : null,
     consumption,
   };
 }
