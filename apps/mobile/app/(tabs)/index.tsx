@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PixelRatio, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { Tap } from "@/components/Tap";
@@ -25,6 +25,11 @@ const SIDE = 16;
 // after every swipe (the cards are the same, so it doesn't show). 400 copies in a virtualized list built a
 // fresh card (queries, the due engine, the outline) on every swipe, which is what made looping lag.
 const LOOP_ROUNDS = 3;
+/** The round the looping deck opens in and comes back to after each swipe. */
+const MIDDLE_ROUND = Math.floor(LOOP_ROUNDS / 2);
+/** How long a card's other copies wait before they are drawn, one after the other (see DeckCell). */
+const COPY_DELAY = 250;
+const COPY_STEP = 120;
 /** Height kept under the cards for the dots (shown with two cards or more). */
 const DOTS_ROW = 28;
 /** Unstarring the card in view: it slides a little left and fades (leave, accelerating), the change is saved,
@@ -33,7 +38,8 @@ const DECK_LEAVE = 180;
 const DECK_ARRIVE = 320;
 const DECK_SHIFT = 24;
 
-type DeckItem = { kind: "vehicle"; vehicle: VehicleRead; key: string } | { kind: "add"; key: string };
+/** `copy`: which round of the looping deck the card is in (0 when not looping). */
+type DeckItem = { kind: "vehicle"; vehicle: VehicleRead; key: string; copy: number } | { kind: "add"; key: string };
 
 /**
  * The home screen: your favourite vehicles as big cards you swipe between, the rest behind one
@@ -160,7 +166,10 @@ export default function GarageScreen() {
     }),
     [deckFx],
   );
-  useEffect(() => {
+  // A layout effect, so the list moves in the same frame as the cards change. A star adds or removes a card,
+  // which shifts every card after it by one place; moved a frame later (as it was), the list showed the card now
+  // at its old offset, half-way between two (shrunk and dimmed), then jumped back to the one in view.
+  useLayoutEffect(() => {
     // Stay on the same vehicle if it is still on the deck, else on the card now at its place. The list is
     // moved there too: resetting only the position left the list where it was (on the Add vehicle tile,
     // or between cards) while the Add visit bar named another vehicle.
@@ -175,8 +184,11 @@ export default function GarageScreen() {
     scrollX.setValue(p * interval);
     const arrive = leaving.current;
     leaving.current = false;
+    // Once the list exists, at once; on first show it opens there itself (initialScrollIndex).
+    const list = listRef.current;
+    list?.scrollToOffset({ offset: p * interval, animated: false });
     const frame = requestAnimationFrame(() => {
-      listRef.current?.scrollToOffset({ offset: p * interval, animated: false });
+      if (!list) listRef.current?.scrollToOffset({ offset: p * interval, animated: false });
       if (arrive) {
         deckFx.setValue(1);
         Animated.timing(deckFx, { toValue: 0, duration: DECK_ARRIVE, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
@@ -190,9 +202,9 @@ export default function GarageScreen() {
   const data: DeckItem[] = useMemo(() => {
     // Keyed by vehicle and copy, not by place: when a star adds or removes a card, every other card keeps its
     // key and stays built (keyed by place, all 3 × n cards were rebuilt at once, a 600 ms frame on the phone).
-    if (loop) return Array.from({ length: n * LOOP_ROUNDS }, (_, i) => ({ kind: "vehicle" as const, vehicle: deck[i % n], key: `${deck[i % n].id}-${Math.floor(i / n)}` }));
+    if (loop) return Array.from({ length: n * LOOP_ROUNDS }, (_, i) => ({ kind: "vehicle" as const, vehicle: deck[i % n], key: `${deck[i % n].id}-${Math.floor(i / n)}`, copy: Math.floor(i / n) }));
     return [
-      ...deck.map((vehicle): DeckItem => ({ kind: "vehicle", vehicle, key: vehicle.id })),
+      ...deck.map((vehicle): DeckItem => ({ kind: "vehicle", vehicle, key: vehicle.id, copy: MIDDLE_ROUND })),
       ...(several ? [{ kind: "add", key: "add" } as DeckItem] : []),
     ];
   }, [deck, loop, n, several]);
@@ -399,6 +411,17 @@ const DeckCell = memo(function DeckCell({
   onAdd: () => void;
 }) {
   const { colors } = useTheme();
+  // A card is heavy to draw. The middle round's copy (the one in view) is drawn at once; the other copies a
+  // moment later, one after the other, so a star (which adds all three) costs one card's frame, not three.
+  const copy = item.kind === "vehicle" ? item.copy : MIDDLE_ROUND;
+  const [built, setBuilt] = useState(copy === MIDDLE_ROUND);
+  useEffect(() => {
+    if (built) return;
+    // One card per step: the round before the middle first, then the one after, each card in deck order.
+    const order = (copy < MIDDLE_ROUND ? 0 : Math.max(1, cycle)) + slot;
+    const t = setTimeout(() => setBuilt(true), COPY_DELAY + order * COPY_STEP);
+    return () => clearTimeout(t);
+  }, [built, copy, cycle, slot]);
   const motion = useMemo(() => {
     if (!animate) return null;
     // Looping, the first card is also in view as the round wraps back to 0 (like the first dot).
@@ -423,7 +446,12 @@ const DeckCell = memo(function DeckCell({
   }
   const card = (
     <View style={{ width: interval }}>
-      <GarageCard vehicle={item.vehicle} width={cardWidth} height={cardHeight} onSheet={onSheet} beforeUnstar={beforeUnstar} />
+      {built ? (
+        <GarageCard vehicle={item.vehicle} width={cardWidth} height={cardHeight} onSheet={onSheet} beforeUnstar={beforeUnstar} />
+      ) : (
+        // An empty card in its place: what a neighbour peeking in shows for that moment.
+        <View style={[styles.pending, { width: cardWidth, height: cardHeight, backgroundColor: colors.card, borderColor: colors.border }]} />
+      )}
     </View>
   );
   return motion ? <Animated.View style={motion}>{card}</Animated.View> : card;
@@ -431,6 +459,7 @@ const DeckCell = memo(function DeckCell({
 
 const styles = StyleSheet.create({
   deckFx: { flex: 1 },
+  pending: { borderRadius: 24, borderWidth: 1 },
   screen: { flex: 1 },
   grow: { flexGrow: 1 },
   others: { minHeight: 48, marginHorizontal: SIDE, marginTop: 10, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
